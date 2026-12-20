@@ -18,16 +18,10 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+        env:
+          GIT_LFS_SKIP_SMUDGE: "1"
         with:
-          lfs: true
-      
-      - name: Pull Git LFS files
-        shell: cmd
-        run: |
-          git lfs install
-          git lfs pull
-          if errorlevel 1 exit /b 1
-          git lfs status
+          lfs: false
 
       - name: Check available disk space
         shell: pwsh
@@ -53,6 +47,26 @@ jobs:
       - name: Update Blender dependencies
         shell: cmd
         run: make.bat update
+
+      - name: Verify startup blend LFS checkout
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:GITHUB_WORKSPACE 'release\datafiles\startup.blend'
+
+          if (-not (Test-Path -LiteralPath $file)) {
+            throw "startup.blend is missing"
+          }
+
+          $size = (Get-Item -LiteralPath $file).Length
+          Write-Host "startup.blend size: $size bytes"
+
+          if ($size -lt 1024) {
+            Write-Host "File contents:"
+            Get-Content -LiteralPath $file -TotalCount 3
+            git remote -v
+            git config --show-origin --get-regexp '^lfs\.'
+            throw "startup.blend is still an LFS pointer."
+          }
 
       - name: Build Blender
         shell: cmd
