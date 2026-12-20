@@ -6,6 +6,7 @@ set(INC
   .
   ..
   ../intern
+  ../../editors/include
   ../../makesrna
   ${CMAKE_BINARY_DIR}/source/blender/makesrna
 )
@@ -30,6 +31,7 @@ set(LIB
   PRIVATE bf::dna
   PRIVATE bf::intern::guardedalloc
   PRIVATE bf::blenloader
+  PRIVATE bf::windowmanager
 )
 
 add_node_discovery(
