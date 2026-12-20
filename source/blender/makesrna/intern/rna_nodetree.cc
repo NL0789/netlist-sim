@@ -10926,7 +10926,6 @@ void RNA_def_nodetree(BlenderRNA *brna)
   rna_def_compositor_node(brna);
   rna_def_texture_node(brna);
   rna_def_geometry_node(brna);
-  rna_def_netlist_nodetree(brna);
   rna_def_function_node(brna);
 
   rna_def_nodetree(brna);
@@ -10935,6 +10934,7 @@ void RNA_def_nodetree(BlenderRNA *brna)
   rna_def_shader_nodetree(brna);
   rna_def_texture_nodetree(brna);
   rna_def_geometry_nodetree(brna);
+  rna_def_netlist_nodetree(brna);
 
   rna_def_nodes(brna);
 
