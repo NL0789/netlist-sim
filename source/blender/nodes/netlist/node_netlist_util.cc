@@ -22,11 +22,11 @@ static void node_storage_free(bNode *node)
   }
 
   if (storage->signal_name != nullptr) {
-    MEM_freeN(storage->signal_name);
+    MEM_delete(storage->signal_name);
   }
 
   if (storage->value != nullptr) {
-    MEM_freeN(storage->value);
+    MEM_delete(storage->value);
   }
 
   MEM_delete(storage);
