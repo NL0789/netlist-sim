@@ -1674,6 +1674,7 @@ bNode *create_proxy_const_input_node(const eNodeSocketDatatype socket_type,
           return node;
         }
         case NTREE_TEXTURE:
+        case NTREE_NETLIST:
         case NTREE_UNDEFINED:
         case NTREE_CUSTOM:
           break;

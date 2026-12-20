@@ -3071,6 +3071,30 @@ struct NodeInputString {
   TextboxState textbox_state;
 };
 
+/**
+ * Storage shared by Netlist nodes.
+ */
+struct NodeNetlistData {
+  DNA_DEFINE_CXX_METHODS(NodeNetlistData)
+
+  /* External signal name, used by Input and Output nodes. */
+  char *signal_name = nullptr;
+
+  /* Binary value, used by Constant nodes. */
+  char *value = nullptr;
+
+  /* Bit index, used by SELECT. */
+  int index = 0;
+
+  /* Inclusive bit range, used by SLICE. */
+  int slice_start = 0;
+  int slice_end = 0;
+
+  /* Memory configuration, used by RAM and ROM. */
+  int address_size = 1;
+  int word_size = 1;
+};
+
 struct NodeGeometryExtrudeMesh {
   DNA_DEFINE_CXX_METHODS(NodeGeometryExtrudeMesh)
 

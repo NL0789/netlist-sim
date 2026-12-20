@@ -20,6 +20,7 @@ void register_function_nodes();
 void register_geometry_nodes();
 void register_shader_nodes();
 void register_texture_nodes();
+void register_netlist_nodes();
 
 /**
  * This macro has three purposes:

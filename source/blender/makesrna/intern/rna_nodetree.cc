@@ -9102,6 +9102,94 @@ static void rna_def_function_node(BlenderRNA *brna)
   RNA_def_struct_register_funcs(srna, "rna_FunctionNode_register", "rna_Node_unregister", nullptr);
 }
 
+static void rna_def_netlist_node(BlenderRNA *brna)
+{
+  StructRNA *srna;
+
+  srna = RNA_def_struct(brna, "NetlistNode", "NodeInternal");
+  RNA_def_struct_ui_text(srna, "Netlist Node", "Digital logic netlist node");
+  RNA_def_struct_sdna(srna, "bNode");
+}
+
+static void def_netlist_string_property(StructRNA *srna,
+                                        const char *identifier,
+                                        const char *ui_name,
+                                        const char *description)
+{
+  RNA_def_struct_sdna_from(srna, "NodeNetlistData", "storage");
+
+  PropertyRNA *prop = RNA_def_property(srna, identifier, PROP_STRING, PROP_NONE);
+  RNA_def_property_ui_text(prop, ui_name, description);
+  RNA_def_property_flag(prop, PROP_TEXTEDIT_UPDATE);
+  RNA_def_property_update(prop, NC_NODE | NA_EDITED, "rna_Node_update");
+}
+
+static void def_netlist_int_property(StructRNA *srna,
+                                     const char *identifier,
+                                     const char *ui_name,
+                                     const char *description,
+                                     const char *sdna_member,
+                                     const int default_value,
+                                     const int minimum)
+{
+  RNA_def_struct_sdna_from(srna, "NodeNetlistData", "storage");
+
+  PropertyRNA *prop = RNA_def_property(srna, identifier, PROP_INT, PROP_NONE);
+  RNA_def_property_int_sdna(prop, nullptr, sdna_member);
+  RNA_def_property_ui_text(prop, ui_name, description);
+  RNA_def_property_int_default(prop, default_value);
+  RNA_def_property_range(prop, minimum, INT_MAX);
+  RNA_def_property_update(prop, NC_NODE | NA_EDITED, "rna_Node_update");
+}
+
+static void def_netlist_input(BlenderRNA * /*brna*/, StructRNA *srna)
+{
+  def_netlist_string_property(
+      srna, "signal_name", "Signal Name", "Name of the external input signal");
+}
+
+static void def_netlist_output(BlenderRNA * /*brna*/, StructRNA *srna)
+{
+  def_netlist_string_property(
+      srna, "signal_name", "Signal Name", "Name of the external output signal");
+}
+
+static void def_netlist_constant(BlenderRNA * /*brna*/, StructRNA *srna)
+{
+  def_netlist_string_property(
+      srna, "value", "Value", "Binary signal value consisting of 0 and 1 characters");
+}
+
+static void def_netlist_select(BlenderRNA * /*brna*/, StructRNA *srna)
+{
+  def_netlist_int_property(
+      srna, "index", "Index", "Bit index to select", "index", 0, 0);
+}
+
+static void def_netlist_slice(BlenderRNA * /*brna*/, StructRNA *srna)
+{
+  def_netlist_int_property(
+      srna, "slice_start", "Start", "First bit index (inclusive)", "slice_start", 0, 0);
+  def_netlist_int_property(
+      srna, "slice_end", "End", "Last bit index (inclusive)", "slice_end", 0, 0);
+}
+
+static void def_netlist_rom(BlenderRNA * /*brna*/, StructRNA *srna)
+{
+  def_netlist_int_property(
+      srna, "address_size", "Address Size", "Number of address bits", "address_size", 1, 1);
+  def_netlist_int_property(
+      srna, "word_size", "Word Size", "Number of bits per memory word", "word_size", 1, 1);
+}
+
+static void def_netlist_ram(BlenderRNA * /*brna*/, StructRNA *srna)
+{
+  def_netlist_int_property(
+      srna, "address_size", "Address Size", "Number of address bits", "address_size", 1, 1);
+  def_netlist_int_property(
+      srna, "word_size", "Word Size", "Number of bits per memory word", "word_size", 1, 1);
+}
+
 /* -------------------------------------------------------------------------- */
 
 static void def_reroute(BlenderRNA * /*brna*/, StructRNA *srna)
@@ -10904,7 +10992,21 @@ static void rna_def_nodes(BlenderRNA *brna)
   define("GeometryNode", "GeometryNodeVolumeToMesh");
   define("GeometryNode", "GeometryNodeWarning");
   define("GeometryNode", "GeometryNodeXPBDSolver");
-
+  define("NetlistNode", "NetlistNodeAnd");
+  define("NetlistNode", "NetlistNodeConstant", def_netlist_constant);
+  define("NetlistNode", "NetlistNodeConcat");
+  define("NetlistNode", "NetlistNodeInput", def_netlist_input);
+  define("NetlistNode", "NetlistNodeMux");
+  define("NetlistNode", "NetlistNodeNand");
+  define("NetlistNode", "NetlistNodeNot");
+  define("NetlistNode", "NetlistNodeOr");
+  define("NetlistNode", "NetlistNodeOutput", def_netlist_output);
+  define("NetlistNode", "NetlistNodeRam", def_netlist_ram);
+  define("NetlistNode", "NetlistNodeReg");
+  define("NetlistNode", "NetlistNodeRom", def_netlist_rom);
+  define("NetlistNode", "NetlistNodeSelect", def_netlist_select);
+  define("NetlistNode", "NetlistNodeSlice", def_netlist_slice);
+  define("NetlistNode", "NetlistNodeXor");
 
   /* Node group types are currently defined for each tree type individually. */
   define("ShaderNode", "ShaderNodeGroup", def_group);
@@ -10927,6 +11029,7 @@ void RNA_def_nodetree(BlenderRNA *brna)
   rna_def_texture_node(brna);
   rna_def_geometry_node(brna);
   rna_def_function_node(brna);
+  rna_def_netlist_node(brna);
 
   rna_def_nodetree(brna);
 

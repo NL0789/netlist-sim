@@ -34,6 +34,7 @@ jobs:
             Format-Table -AutoSize
 
       - name: Fetch Blender Windows libraries
+        id: fetch-windows-libs
         shell: cmd
         run: |
           git config --local "submodule.lib/windows_x64.update" "checkout"
@@ -43,6 +44,13 @@ jobs:
           set GIT_LFS_SKIP_SMUDGE=
           git -C lib/windows_x64 lfs pull
           if errorlevel 1 exit /b 1
+
+      - name: Save Windows library cache
+        if: steps.fetch-windows-libs.outcome == 'success' && steps.windows-libs-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .git/modules/lib/windows_x64
+          key: windows-libs-${{ steps.windows-libs-revision.outputs.revision }}
 
       - name: Update Blender dependencies
         shell: cmd

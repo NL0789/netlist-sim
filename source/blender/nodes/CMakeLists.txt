@@ -44,6 +44,7 @@ add_subdirectory(function)
 add_subdirectory(geometry)
 add_subdirectory(shader)
 add_subdirectory(texture)
+add_subdirectory(netlist)
 
 set(INC
   PUBLIC .
@@ -206,6 +207,7 @@ set(LIB
   bf_nodes_geometry
   bf_nodes_shader
   bf_nodes_texture
+  bf_nodes_netlist
   PRIVATE bf::extern::xxhash
   PRIVATE bf::render
   PRIVATE bf::sequencer
