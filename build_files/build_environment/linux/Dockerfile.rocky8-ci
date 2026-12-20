@@ -1,0 +1,12 @@
+
+FROM rockylinux:8
+
+# Use Blender's official Rocky Linux build environment.
+COPY linux_rocky8_setup.sh /tmp/linux_rocky8_setup.sh
+
+RUN chmod +x /tmp/linux_rocky8_setup.sh && \
+    /tmp/linux_rocky8_setup.sh && \
+    git lfs install --system && \
+    dnf clean all && \
+    rm -rf /var/cache/dnf
+
