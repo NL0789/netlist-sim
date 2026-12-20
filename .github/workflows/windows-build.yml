@@ -31,9 +31,20 @@ jobs:
               @{Name='SizeGB';Expression={[math]::Round($_.Size / 1GB, 1)}} |
             Format-Table -AutoSize
 
+      - name: Fetch Blender Windows libraries
+        shell: cmd
+        run: |
+          git config --local "submodule.lib/windows_x64.update" "checkout"
+          set GIT_LFS_SKIP_SMUDGE=1
+          git submodule update --progress --init lib/windows_x64
+          if errorlevel 1 exit /b 1
+          set GIT_LFS_SKIP_SMUDGE=
+          git -C lib/windows_x64 lfs pull
+          if errorlevel 1 exit /b 1
+
       - name: Update Blender dependencies
         shell: cmd
-        run: echo y | make.bat update
+        run: make.bat update
 
       - name: Build Blender
         shell: cmd
