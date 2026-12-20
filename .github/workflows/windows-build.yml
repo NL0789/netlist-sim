@@ -1,0 +1,63 @@
+name: Windows Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Blender (Windows x64)
+    runs-on: windows-2022
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Check available disk space
+        shell: pwsh
+        run: |
+          Write-Host "Workspace: $env:GITHUB_WORKSPACE"
+          Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" |
+            Select-Object DeviceID,
+              @{Name='FreeGB';Expression={[math]::Round($_.FreeSpace / 1GB, 1)}},
+              @{Name='SizeGB';Expression={[math]::Round($_.Size / 1GB, 1)}} |
+            Format-Table -AutoSize
+
+      - name: Update Blender dependencies
+        shell: cmd
+        run: make.bat update
+
+      - name: Build Blender
+        shell: cmd
+        run: make.bat x64 2022 builddir "%GITHUB_WORKSPACE%\build_windows_ci"
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE 'build_windows_ci\bin\Release\blender.exe'
+
+          if (-not (Test-Path -LiteralPath $exe)) {
+            Get-ChildItem (Join-Path $env:GITHUB_WORKSPACE 'build_windows_ci') `
+              -Filter blender.exe -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -ExpandProperty FullName
+
+            throw "blender.exe was not found at the expected location: $exe"
+          }
+
+          Write-Host "Found Blender: $exe"
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-windows-x64
+          path: build_windows_ci/bin/Release/
+          if-no-files-found: error
+          retention-days: 7
