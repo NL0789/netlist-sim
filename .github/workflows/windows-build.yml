@@ -33,7 +33,7 @@ jobs:
 
       - name: Update Blender dependencies
         shell: cmd
-        run: echo "y" | make.bat update
+        run: echo y | make.bat update
 
       - name: Build Blender
         shell: cmd
