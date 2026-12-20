@@ -20,6 +20,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           lfs: true
+      
+      - name: Pull Git LFS files
+        shell: cmd
+        run: |
+          git lfs install
+          git lfs pull
+          if errorlevel 1 exit /b 1
+          git lfs status
 
       - name: Check available disk space
         shell: pwsh
