@@ -3093,6 +3093,9 @@ struct NodeNetlistData {
   /* Memory configuration, used by RAM and ROM. */
   int address_size = 1;
   int word_size = 1;
+
+  /* Explicit padding for 64-bit DNA structure alignment. */
+  int _pad = 0;
 };
 
 struct NodeGeometryExtrudeMesh {
