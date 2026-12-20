@@ -10266,6 +10266,19 @@ static void rna_def_geometry_nodetree(BlenderRNA *brna)
   RNA_def_property_update(prop, NC_NODE | ND_DISPLAY, "rna_NodeTree_update");
 }
 
+static void rna_def_netlist_nodetree(BlenderRNA *brna)
+{
+  StructRNA *srna;
+
+  srna = RNA_def_struct(brna, "NetlistNodeTree", "NodeTree");
+  RNA_def_struct_ui_text(
+      srna,
+      "Netlist Node Tree",
+      "Node tree consisting of linked nodes used for digital logic netlists");
+  RNA_def_struct_sdna(srna, "bNodeTree");
+  RNA_def_struct_ui_icon(srna, ICON_NODETREE);
+}
+
 static StructRNA *define_specific_node(BlenderRNA *brna,
                                        const char *struct_name,
                                        const char *base_name)
@@ -10913,6 +10926,7 @@ void RNA_def_nodetree(BlenderRNA *brna)
   rna_def_compositor_node(brna);
   rna_def_texture_node(brna);
   rna_def_geometry_node(brna);
+  rna_def_netlist_nodetree(brna);
   rna_def_function_node(brna);
 
   rna_def_nodetree(brna);

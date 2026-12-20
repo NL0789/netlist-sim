@@ -50,6 +50,7 @@ set(INC
   composite
   function
   geometry
+  netlist
   intern
   shader
   texture
@@ -89,6 +90,7 @@ set(SRC
   intern/geometry_nodes_physics_bundles.cc
   intern/geometry_nodes_srna.cc
   intern/geometry_nodes_warning.cc
+  netlist/node_netlist_tree.cc
   intern/inverse_eval.cc
   intern/list_function_eval.cc
   intern/math_functions.cc
@@ -145,6 +147,7 @@ set(SRC
   NOD_geometry_nodes_srna.hh
   NOD_geometry_nodes_values.hh
   NOD_geometry_nodes_warning.hh
+  NOD_netlist.hh
   NOD_inverse_eval_params.hh
   NOD_inverse_eval_path.hh
   NOD_inverse_eval_run.hh

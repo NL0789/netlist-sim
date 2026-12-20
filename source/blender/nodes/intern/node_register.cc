@@ -6,6 +6,7 @@
 #include "NOD_geometry.hh"
 #include "NOD_register.hh"
 #include "NOD_socket.hh"
+#include "NOD_netlist.hh"
 
 #include "BKE_node.hh"
 #include "BKE_node_legacy_types.hh"
@@ -144,7 +145,8 @@ void register_nodes()
 
   register_node_tree_type_geo();
   register_node_tree_type_cmp();
-
+  register_node_tree_type_netlist();
+  
   register_node_type_frame();
   register_node_type_reroute();
   register_node_type_implicit_conversion();
