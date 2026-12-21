@@ -11013,6 +11013,7 @@ static void rna_def_nodes(BlenderRNA *brna)
   define("CompositorNode", "CompositorNodeGroup", def_group);
   define("TextureNode", "TextureNodeGroup", def_group);
   define("GeometryNode", "GeometryNodeGroup", def_group);
+  define("NetlistNode", "NetlistNodeGroup", def_group);
 
   /* clang-format on */
 }

@@ -56,6 +56,7 @@
 #include "NOD_shader.h"
 #include "NOD_socket.hh"
 #include "NOD_texture.h"
+#include "NOD_netlist.hh"
 
 #include "node_intern.hh" /* own include */
 
@@ -77,6 +78,7 @@ static bool node_group_operator_active_poll(bContext *C)
                  "ShaderNodeTree",
                  "CompositorNodeTree",
                  "TextureNodeTree",
+                 "NetlistNodeTree",
                  "GeometryNodeTree"))
     {
       return true;
@@ -94,7 +96,7 @@ static bool node_group_operator_editable(bContext *C)
      * Disabled otherwise to allow python-nodes define their own operators
      * with same key-map. */
     if (ED_node_is_shader(snode) || ED_node_is_compositor(snode) || ED_node_is_texture(snode) ||
-        ED_node_is_geometry(snode))
+        ED_node_is_geometry(snode) || ED_node_is_netlist(snode))
     {
       return true;
     }
@@ -123,6 +125,9 @@ UString node_group_idname(const bContext *C)
   }
   if (ED_node_is_geometry(snode)) {
     return ntreeType_Geometry->group_idname;
+  }
+  if (ED_node_is_netlist(snode)) {
+    return ntreeType_Netlist->group_idname;
   }
 
   return ""_ustr;

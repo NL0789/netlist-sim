@@ -19,6 +19,7 @@ set(SRC
   nodes/node_netlist_boolean.cc
   nodes/node_netlist_bus.cc
   nodes/node_netlist_memory.cc
+  nodes/node_netlist_group.cc
 
   node_netlist_util.cc
   node_netlist_util.hh

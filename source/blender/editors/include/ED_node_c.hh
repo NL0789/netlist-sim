@@ -73,6 +73,7 @@ bool ED_node_is_compositor(const SpaceNode *snode);
 bool ED_node_is_shader(SpaceNode *snode);
 bool ED_node_is_texture(SpaceNode *snode);
 bool ED_node_is_geometry(const SpaceNode *snode);
+bool ED_node_is_netlist(const SpaceNode *snode);
 bool ED_node_supports_preview(SpaceNode *snode);
 
 /**

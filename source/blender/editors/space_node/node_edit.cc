@@ -75,6 +75,7 @@
 
 #include "NOD_composite.hh"
 #include "NOD_geometry.hh"
+#include "NOD_netlist.hh"
 #include "NOD_shader.h"
 #include "NOD_socket.hh"
 #include "NOD_texture.h"
@@ -150,6 +151,11 @@ bool ED_node_is_texture(SpaceNode *snode)
 bool ED_node_is_geometry(const SpaceNode *snode)
 {
   return snode->tree_idname == ntreeType_Geometry->idname;
+}
+
+bool ED_node_is_netlist(const SpaceNode *snode)
+{
+  return snode->tree_idname == ntreeType_Netlist->idname;
 }
 
 bool ED_node_supports_preview(SpaceNode *snode)
