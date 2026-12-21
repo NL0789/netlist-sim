@@ -144,7 +144,7 @@ jobs:
 
       - name: Build Blender
         shell: cmd
-        run: make.bat x64 2022 lite ninja sccache builddir "%GITHUB_WORKSPACE%\build_windows_ci"
+        run: make.bat x64 2022 lite ninja sccache builddir %GITHUB_WORKSPACE%\build_windows_ci
 
       # Save even if compilation fails, so the next run can reuse
       # any intermediate files produced before the failure.
