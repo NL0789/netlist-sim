@@ -9129,7 +9129,6 @@ static void def_netlist_int_property(StructRNA *srna,
                                      const char *ui_name,
                                      const char *description,
                                      const char *sdna_member,
-                                     const int default_value,
                                      const int minimum)
 {
   RNA_def_struct_sdna_from(srna, "NodeNetlistData", "storage");
@@ -9137,7 +9136,6 @@ static void def_netlist_int_property(StructRNA *srna,
   PropertyRNA *prop = RNA_def_property(srna, identifier, PROP_INT, PROP_NONE);
   RNA_def_property_int_sdna(prop, nullptr, sdna_member);
   RNA_def_property_ui_text(prop, ui_name, description);
-  RNA_def_property_int_default(prop, default_value);
   RNA_def_property_range(prop, minimum, INT_MAX);
   RNA_def_property_update(prop, NC_NODE | NA_EDITED, "rna_Node_update");
 }
@@ -9163,31 +9161,31 @@ static void def_netlist_constant(BlenderRNA * /*brna*/, StructRNA *srna)
 static void def_netlist_select(BlenderRNA * /*brna*/, StructRNA *srna)
 {
   def_netlist_int_property(
-      srna, "index", "Index", "Bit index to select", "index", 0, 0);
+      srna, "index", "Index", "Bit index to select", "index", 0);
 }
 
 static void def_netlist_slice(BlenderRNA * /*brna*/, StructRNA *srna)
 {
   def_netlist_int_property(
-      srna, "slice_start", "Start", "First bit index (inclusive)", "slice_start", 0, 0);
+      srna, "slice_start", "Start", "First bit index (inclusive)", "slice_start", 0);
   def_netlist_int_property(
-      srna, "slice_end", "End", "Last bit index (inclusive)", "slice_end", 0, 0);
+      srna, "slice_end", "End", "Last bit index (inclusive)", "slice_end", 0);
 }
 
 static void def_netlist_rom(BlenderRNA * /*brna*/, StructRNA *srna)
 {
   def_netlist_int_property(
-      srna, "address_size", "Address Size", "Number of address bits", "address_size", 1, 1);
+      srna, "address_size", "Address Size", "Number of address bits", "address_size", 1);
   def_netlist_int_property(
-      srna, "word_size", "Word Size", "Number of bits per memory word", "word_size", 1, 1);
+      srna, "word_size", "Word Size", "Number of bits per memory word", "word_size", 1);
 }
 
 static void def_netlist_ram(BlenderRNA * /*brna*/, StructRNA *srna)
 {
   def_netlist_int_property(
-      srna, "address_size", "Address Size", "Number of address bits", "address_size", 1, 1);
+      srna, "address_size", "Address Size", "Number of address bits", "address_size", 1);
   def_netlist_int_property(
-      srna, "word_size", "Word Size", "Number of bits per memory word", "word_size", 1, 1);
+      srna, "word_size", "Word Size", "Number of bits per memory word", "word_size", 1);
 }
 
 /* -------------------------------------------------------------------------- */
