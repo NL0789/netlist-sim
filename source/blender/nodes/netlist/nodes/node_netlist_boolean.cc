@@ -29,8 +29,8 @@ static bool netlist_node_poll(const bke::bNodeType * /*ntype*/,
 
 static void node_declare_not(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void register_node_type_netlist_not()
@@ -55,9 +55,9 @@ NOD_REGISTER_NODE(register_node_type_netlist_not)
 
 static void node_declare_and(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_input<decl::String>("B"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_input<decl::Custom>("B"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void register_node_type_netlist_and()
@@ -82,9 +82,9 @@ NOD_REGISTER_NODE(register_node_type_netlist_and)
 
 static void node_declare_or(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_input<decl::String>("B"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_input<decl::Custom>("B"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void register_node_type_netlist_or()
@@ -109,9 +109,9 @@ NOD_REGISTER_NODE(register_node_type_netlist_or)
 
 static void node_declare_nand(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_input<decl::String>("B"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_input<decl::Custom>("B"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void register_node_type_netlist_nand()
@@ -136,9 +136,9 @@ NOD_REGISTER_NODE(register_node_type_netlist_nand)
 
 static void node_declare_xor(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_input<decl::String>("B"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_input<decl::Custom>("B"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void register_node_type_netlist_xor()
@@ -163,10 +163,10 @@ NOD_REGISTER_NODE(register_node_type_netlist_xor)
 
 static void node_declare_mux(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("Choice"_ustr);
-  b.add_input<decl::String>("A"_ustr);
-  b.add_input<decl::String>("B"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("Choice"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_input<decl::Custom>("B"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void register_node_type_netlist_mux()

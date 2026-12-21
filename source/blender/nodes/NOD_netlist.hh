@@ -11,5 +11,4 @@ namespace blender {
 extern bke::bNodeTreeType *ntreeType_Netlist;
 
 void register_node_tree_type_netlist();
-
 }  // namespace blender

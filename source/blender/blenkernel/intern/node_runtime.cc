@@ -380,6 +380,16 @@ static void toposort_from_start_node(const bNodeTree &ntree,
         item.link_index++;
         continue;
       }
+
+      /* Netlist state sockets mark sequential state-update boundaries.
+       * Links entering these sockets do not create combinational dependencies.
+       */
+      if (ntree.type == NTREE_NETLIST &&
+          link.tosock->idname == "NodeSocketNetlistState"_ustr)
+      {
+        item.link_index++;
+        continue;
+      }
       bNodeSocket &linked_socket = *socket.runtime->directly_linked_sockets[item.link_index];
       bNode &linked_node = *linked_socket.runtime->owner_node;
       if (handle_linked_node(linked_node)) {

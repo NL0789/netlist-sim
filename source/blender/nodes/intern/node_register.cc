@@ -8,6 +8,8 @@
 #include "NOD_socket.hh"
 #include "NOD_netlist.hh"
 
+#include "netlist/node_netlist_socket.hh"
+
 #include "BKE_node.hh"
 #include "BKE_node_legacy_types.hh"
 
@@ -142,6 +144,7 @@ void register_nodes()
   register_undefined_types();
 
   register_standard_node_socket_types();
+  register_netlist_socket_types();
 
   register_node_tree_type_geo();
   register_node_tree_type_cmp();

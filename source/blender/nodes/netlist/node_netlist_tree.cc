@@ -22,7 +22,8 @@ static bool netlist_node_tree_socket_type_valid(
     bke::bNodeTreeType * /*treetype*/,
     bke::bNodeSocketType *socket_type)
 {
-  return socket_type->idname == "NodeSocketString"_ustr;
+  return socket_type->idname == "NodeSocketNetlistSignal"_ustr ||
+         socket_type->idname == "NodeSocketNetlistState"_ustr;
 }
 
 void register_node_tree_type_netlist()

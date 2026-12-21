@@ -33,8 +33,8 @@ static bool netlist_node_poll(const bke::bNodeType * /*ntype*/,
 
 static void node_declare_reg(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistState");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void register_node_type_netlist_reg()
@@ -59,8 +59,8 @@ NOD_REGISTER_NODE(register_node_type_netlist_reg)
 
 static void node_declare_rom(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("Read Address"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("Read Address"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void node_layout_rom(ui::Layout &layout, bContext * /*C*/, PointerRNA *ptr)
@@ -95,11 +95,11 @@ NOD_REGISTER_NODE(register_node_type_netlist_rom)
 
 static void node_declare_ram(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("Read Address"_ustr);
-  b.add_input<decl::String>("Write Enable"_ustr);
-  b.add_input<decl::String>("Write Address"_ustr);
-  b.add_input<decl::String>("Write Data"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("Read Address"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_input<decl::Custom>("Write Enable"_ustr).idname("NodeSocketNetlistState");
+  b.add_input<decl::Custom>("Write Address"_ustr).idname("NodeSocketNetlistState");
+  b.add_input<decl::Custom>("Write Data"_ustr).idname("NodeSocketNetlistState");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void node_layout_ram(ui::Layout &layout, bContext * /*C*/, PointerRNA *ptr)

@@ -10,6 +10,9 @@
 
 #include "DNA_node_types.h"
 
+#include "BKE_idprop.hh"
+
+#include "RNA_access.hh"
 #include "RNA_define.hh"
 #include "RNA_enum_types.hh"
 #include "RNA_types.hh"
@@ -21,6 +24,8 @@
 #include "WM_api.hh"
 
 #include "CLG_log.h"
+
+#include <cstring>
 
 namespace blender {
 
@@ -1633,6 +1638,63 @@ static void rna_def_node_socket_interface_color(BlenderRNA *brna, const char *id
   rna_def_node_tree_interface_socket_builtin(srna);
 }
 
+/* Netlist socket values are binary strings stored in RNA system ID-properties.
+ * The same callbacks are used by node sockets and node-tree interface sockets.
+ */
+
+static const IDProperty *rna_netlist_default_value_property(PointerRNA *ptr)
+{
+  const IDProperty *properties = RNA_struct_system_idprops(ptr, false);
+  if (properties == nullptr) {
+    return nullptr;
+  }
+
+  const IDProperty *value_prop = IDP_GetPropertyFromGroup_null(properties, "default_value");
+  if (value_prop == nullptr || value_prop->type != IDP_STRING) {
+    return nullptr;
+  }
+
+  return value_prop;
+}
+
+static void rna_NetlistSocket_default_value_get(PointerRNA *ptr, char *value)
+{
+  const IDProperty *value_prop = rna_netlist_default_value_property(ptr);
+  const char *stored_value = value_prop ? IDP_string_get(value_prop) : "";
+
+  std::memcpy(value, stored_value, std::strlen(stored_value) + 1);
+}
+
+static int rna_NetlistSocket_default_value_length(PointerRNA *ptr)
+{
+  const IDProperty *value_prop = rna_netlist_default_value_property(ptr);
+  return value_prop ? int(std::strlen(IDP_string_get(value_prop))) : 0;
+}
+
+static void rna_NetlistSocket_default_value_set(PointerRNA *ptr, const char *value)
+{
+  for (const char *character = value; *character != '\0'; character++) {
+    if (*character != '0' && *character != '1') {
+      return;
+    }
+  }
+
+  IDProperty *properties = RNA_struct_system_idprops(ptr, true);
+  if (properties == nullptr) {
+    return;
+  }
+
+  IDProperty *value_prop = IDP_GetPropertyFromGroup_null(properties, "default_value");
+  if (value_prop != nullptr) {
+    if (value_prop->type == IDP_STRING) {
+      IDP_AssignString(value_prop, value);
+    }
+    return;
+  }
+
+  IDP_AddToGroup(properties, IDP_NewString(value, "default_value"));
+}
+
 static void rna_def_node_socket_string(BlenderRNA *brna,
                                        const char *identifier,
                                        PropertySubType subtype)
@@ -2301,6 +2363,44 @@ struct bNodeSocketStaticTypeInfo {
   const char *label;
 };
 
+static void rna_def_netlist_socket_default_value(StructRNA *srna,
+                                                 const char *update_function)
+{
+  PropertyRNA *prop = RNA_def_property(srna, "default_value", PROP_STRING, PROP_NONE);
+  RNA_def_property_string_funcs(prop,
+                                "rna_NetlistSocket_default_value_get",
+                                "rna_NetlistSocket_default_value_length",
+                                "rna_NetlistSocket_default_value_set");
+  RNA_def_property_ui_text(
+      prop, "Default Value", "Binary signal value containing only zeroes and ones");
+  RNA_def_property_update(prop, NC_NODE | NA_EDITED, update_function);
+  RNA_def_property_flag(prop, PROP_CONTEXT_UPDATE);
+}
+
+static void rna_def_node_socket_netlist(BlenderRNA *brna,
+                                        const char *identifier,
+                                        const char *name)
+{
+  StructRNA *srna = RNA_def_struct(brna, identifier, "NodeSocket");
+  RNA_def_struct_ui_text(srna, name, "Netlist binary signal socket");
+  RNA_def_struct_ui_icon(srna, ICON_NODE_SOCKET_STRING);
+  RNA_def_struct_sdna(srna, "bNodeSocket");
+
+  rna_def_netlist_socket_default_value(srna, "rna_NodeSocketStandard_value_update");
+}
+
+static void rna_def_node_socket_interface_netlist(BlenderRNA *brna,
+                                                   const char *identifier,
+                                                   const char *name)
+{
+  StructRNA *srna = RNA_def_struct(brna, identifier, "NodeTreeInterfaceSocket");
+  RNA_def_struct_ui_text(srna, name, "Netlist binary signal interface socket");
+  RNA_def_struct_sdna(srna, "bNodeTreeInterfaceSocket");
+
+  rna_def_netlist_socket_default_value(srna, "rna_NodeTreeInterfaceItem_update");
+  rna_def_node_tree_interface_socket_builtin(srna);
+}
+
 /* NOTE: Socket and interface subtypes could be defined from a single central list,
  * but makesrna cannot have a dependency on BKE, so this list would have to live in RNA itself,
  * with BKE etc. accessing the RNA API to get the subtypes info. */
@@ -2588,6 +2688,8 @@ static void rna_def_node_socket_subtypes(BlenderRNA *brna)
   }
 
   rna_def_node_socket_virtual(brna, "NodeSocketVirtual");
+  rna_def_node_socket_netlist(brna, "NodeSocketNetlistSignal", "Netlist Signal");
+  rna_def_node_socket_netlist(brna, "NodeSocketNetlistState", "Netlist State");
 }
 
 void rna_def_node_socket_interface_subtypes(BlenderRNA *brna)
@@ -2690,6 +2792,10 @@ void rna_def_node_socket_interface_subtypes(BlenderRNA *brna)
         break;
     }
   }
+  rna_def_node_socket_interface_netlist(
+      brna, "NodeTreeInterfaceSocketNetlistSignal", "Netlist Signal");
+  rna_def_node_socket_interface_netlist(
+      brna, "NodeTreeInterfaceSocketNetlistState", "Netlist State");
 }
 
 void RNA_def_node_socket_subtypes(BlenderRNA *brna)

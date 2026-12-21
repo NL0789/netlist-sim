@@ -21,6 +21,8 @@ set(SRC
   nodes/node_netlist_memory.cc
   nodes/node_netlist_group.cc
 
+  node_netlist_socket.cc
+  node_netlist_socket.hh
   node_netlist_util.cc
   node_netlist_util.hh
 )

@@ -33,9 +33,9 @@ static bool netlist_node_poll(const bke::bNodeType * /*ntype*/,
 
 static void node_declare_concat(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_input<decl::String>("B"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_input<decl::Custom>("B"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void register_node_type_netlist_concat()
@@ -60,8 +60,8 @@ NOD_REGISTER_NODE(register_node_type_netlist_concat)
 
 static void node_declare_select(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void node_layout_select(ui::Layout &layout, bContext * /*C*/, PointerRNA *ptr)
@@ -95,8 +95,8 @@ NOD_REGISTER_NODE(register_node_type_netlist_select)
 
 static void node_declare_slice(NodeDeclarationBuilder &b)
 {
-  b.add_input<decl::String>("A"_ustr);
-  b.add_output<decl::String>("X"_ustr);
+  b.add_input<decl::Custom>("A"_ustr).idname("NodeSocketNetlistSignal");
+  b.add_output<decl::Custom>("X"_ustr).idname("NodeSocketNetlistSignal");
 }
 
 static void node_layout_slice(ui::Layout &layout, bContext * /*C*/, PointerRNA *ptr)
