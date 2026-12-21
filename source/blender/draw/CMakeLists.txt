@@ -92,37 +92,7 @@ set(SRC
   engines/image/image_drawing_mode_screen_space.cc
   engines/image/image_engine.cc
   engines/image/image_shader.cc
-  engines/eevee/eevee_ambient_occlusion.cc
-  engines/eevee/eevee_camera.cc
-  engines/eevee/eevee_cryptomatte.cc
-  engines/eevee/eevee_depth_of_field.cc
-  engines/eevee/eevee_engine.cc
-  engines/eevee/eevee_film.cc
-  engines/eevee/eevee_hizbuffer.cc
-  engines/eevee/eevee_instance.cc
-  engines/eevee/eevee_light.cc
-  engines/eevee/eevee_lightcache.cc
-  engines/eevee/eevee_lightprobe.cc
-  engines/eevee/eevee_lightprobe_planar.cc
-  engines/eevee/eevee_lightprobe_sphere.cc
-  engines/eevee/eevee_lightprobe_volume.cc
-  engines/eevee/eevee_lookdev.cc
   engines/eevee/eevee_lut.cc
-  engines/eevee/eevee_material.cc
-  engines/eevee/eevee_motion_blur.cc
-  engines/eevee/eevee_pipeline.cc
-  engines/eevee/eevee_precompute.cc
-  engines/eevee/eevee_raytrace.cc
-  engines/eevee/eevee_renderbuffers.cc
-  engines/eevee/eevee_sampling.cc
-  engines/eevee/eevee_shader.cc
-  engines/eevee/eevee_shadow.cc
-  engines/eevee/eevee_subsurface.cc
-  engines/eevee/eevee_sync.cc
-  engines/eevee/eevee_velocity.cc
-  engines/eevee/eevee_view.cc
-  engines/eevee/eevee_volume.cc
-  engines/eevee/eevee_world.cc
   engines/workbench/workbench_effect_antialiasing.cc
   engines/workbench/workbench_effect_cavity.cc
   engines/workbench/workbench_effect_dof.cc
@@ -188,38 +158,7 @@ set(SRC
   intern/draw_view_data.hh
   intern/mesh_extractors/extract_mesh.hh
   engines/compositor/compositor_engine.h
-  engines/eevee/eevee_ambient_occlusion.hh
-  engines/eevee/eevee_camera.hh
-  engines/eevee/eevee_cryptomatte.hh
-  engines/eevee/eevee_depth_of_field.hh
-  engines/eevee/eevee_engine.h
-  engines/eevee/eevee_film.hh
-  engines/eevee/eevee_gbuffer.hh
-  engines/eevee/eevee_hizbuffer.hh
-  engines/eevee/eevee_instance.hh
-  engines/eevee/eevee_light.hh
-  engines/eevee/eevee_lightcache.hh
-  engines/eevee/eevee_lightprobe.hh
-  engines/eevee/eevee_lightprobe_planar.hh
-  engines/eevee/eevee_lightprobe_sphere.hh
-  engines/eevee/eevee_lightprobe_volume.hh
-  engines/eevee/eevee_lookdev.hh
   engines/eevee/eevee_lut.hh
-  engines/eevee/eevee_material.hh
-  engines/eevee/eevee_motion_blur.hh
-  engines/eevee/eevee_pipeline.hh
-  engines/eevee/eevee_precompute.hh
-  engines/eevee/eevee_raytrace.hh
-  engines/eevee/eevee_renderbuffers.hh
-  engines/eevee/eevee_sampling.hh
-  engines/eevee/eevee_shader.hh
-  engines/eevee/eevee_shadow.hh
-  engines/eevee/eevee_subsurface.hh
-  engines/eevee/eevee_sync.hh
-  engines/eevee/eevee_velocity.hh
-  engines/eevee/eevee_view.hh
-  engines/eevee/eevee_volume.hh
-  engines/eevee/eevee_world.hh
   engines/external/external_engine.h
   engines/gpencil/gpencil_engine.hh
   engines/gpencil/gpencil_engine_private.hh
@@ -291,6 +230,73 @@ set(SRC
   engines/workbench/workbench_private.hh
   engines/workbench/workbench_shader_shared.hh
 )
+
+if(WITH_DRAW_ENGINE_EEVEE)
+  list(APPEND SRC
+    engines/eevee/eevee_ambient_occlusion.cc
+    engines/eevee/eevee_camera.cc
+    engines/eevee/eevee_cryptomatte.cc
+    engines/eevee/eevee_depth_of_field.cc
+    engines/eevee/eevee_engine.cc
+    engines/eevee/eevee_film.cc
+    engines/eevee/eevee_hizbuffer.cc
+    engines/eevee/eevee_instance.cc
+    engines/eevee/eevee_light.cc
+    engines/eevee/eevee_lightcache.cc
+    engines/eevee/eevee_lightprobe.cc
+    engines/eevee/eevee_lightprobe_planar.cc
+    engines/eevee/eevee_lightprobe_sphere.cc
+    engines/eevee/eevee_lightprobe_volume.cc
+    engines/eevee/eevee_lookdev.cc
+    engines/eevee/eevee_material.cc
+    engines/eevee/eevee_motion_blur.cc
+    engines/eevee/eevee_pipeline.cc
+    engines/eevee/eevee_precompute.cc
+    engines/eevee/eevee_raytrace.cc
+    engines/eevee/eevee_renderbuffers.cc
+    engines/eevee/eevee_sampling.cc
+    engines/eevee/eevee_shader.cc
+    engines/eevee/eevee_shadow.cc
+    engines/eevee/eevee_subsurface.cc
+    engines/eevee/eevee_sync.cc
+    engines/eevee/eevee_velocity.cc
+    engines/eevee/eevee_view.cc
+    engines/eevee/eevee_volume.cc
+    engines/eevee/eevee_world.cc
+
+    engines/eevee/eevee_ambient_occlusion.hh
+    engines/eevee/eevee_camera.hh
+    engines/eevee/eevee_cryptomatte.hh
+    engines/eevee/eevee_depth_of_field.hh
+    engines/eevee/eevee_engine.h
+    engines/eevee/eevee_film.hh
+    engines/eevee/eevee_gbuffer.hh
+    engines/eevee/eevee_hizbuffer.hh
+    engines/eevee/eevee_instance.hh
+    engines/eevee/eevee_light.hh
+    engines/eevee/eevee_lightcache.hh
+    engines/eevee/eevee_lightprobe.hh
+    engines/eevee/eevee_lightprobe_planar.hh
+    engines/eevee/eevee_lightprobe_sphere.hh
+    engines/eevee/eevee_lightprobe_volume.hh
+    engines/eevee/eevee_lookdev.hh
+    engines/eevee/eevee_material.hh
+    engines/eevee/eevee_motion_blur.hh
+    engines/eevee/eevee_pipeline.hh
+    engines/eevee/eevee_precompute.hh
+    engines/eevee/eevee_raytrace.hh
+    engines/eevee/eevee_renderbuffers.hh
+    engines/eevee/eevee_sampling.hh
+    engines/eevee/eevee_shader.hh
+    engines/eevee/eevee_shadow.hh
+    engines/eevee/eevee_subsurface.hh
+    engines/eevee/eevee_sync.hh
+    engines/eevee/eevee_velocity.hh
+    engines/eevee/eevee_view.hh
+    engines/eevee/eevee_volume.hh
+    engines/eevee/eevee_world.hh
+  )
+endif()
 
 set(LIB
   PRIVATE bf::blenfont
@@ -764,6 +770,11 @@ set(GLSL_SRC_TEST
   engines/eevee/shaders/eevee_test_occupancy.bsl.hh
 )
 
+if(NOT WITH_DRAW_ENGINE_EEVEE)
+  list(FILTER GLSL_SRC EXCLUDE REGEX "^engines/eevee/")
+  list(FILTER GLSL_SRC_TEST EXCLUDE REGEX "^engines/eevee/")
+endif()
+
 if(WITH_GTESTS)
   if(WITH_GPU_BACKEND_TESTS)
     list(APPEND GLSL_SRC ${GLSL_SRC_TEST})
@@ -783,9 +794,6 @@ set(GLSL_INC
   engines/workbench
   engines/workbench/shaders
   engines/workbench/shaders/infos
-  engines/eevee
-  engines/eevee/shaders
-  engines/eevee/shaders/infos
   engines/overlay
   engines/overlay/shaders
   engines/overlay/shaders/infos
@@ -799,6 +807,14 @@ set(GLSL_INC
   intern
   intern/shaders
 )
+
+if(WITH_DRAW_ENGINE_EEVEE)
+  list(APPEND GLSL_INC
+    engines/eevee
+    engines/eevee/shaders
+    engines/eevee/shaders/infos
+  )
+endif()
 
 set(GLSL_C "")
 foreach(GLSL_FILE ${GLSL_SRC})
@@ -891,6 +907,11 @@ if(WITH_GTESTS)
 
       tests/draw_testing.hh
     )
+    if(WITH_DRAW_ENGINE_EEVEE)
+      list(APPEND TEST_SRC
+        tests/eevee_test.cc
+      )
+    endif()
     set(TEST_INC
       ${INC}
       ../../../intern/ghost

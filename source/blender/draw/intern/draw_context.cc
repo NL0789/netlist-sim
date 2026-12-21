@@ -94,7 +94,9 @@
 #include "draw_cache_impl.hh"
 
 #include "engines/compositor/compositor_engine.h"
-#include "engines/eevee/eevee_engine.h"
+#ifdef WITH_DRAW_ENGINE_EEVEE
+#  include "engines/eevee/eevee_engine.h"
+#endif
 #include "engines/external/external_engine.h"
 #include "engines/gpencil/gpencil_engine.hh"
 #include "engines/image/image_engine.h"
@@ -1202,10 +1204,13 @@ void DRWContext::enable_engines(bool gpencil_engine_needed, RenderEngineType *re
       case OB_MATERIAL:
       case OB_RENDER:
       default:
+#ifdef WITH_DRAW_ENGINE_EEVEE
         if (render_engine_type == &DRW_engine_viewport_eevee_type) {
           view_data.eevee.set_used(true);
         }
-        else if (render_engine_type == &DRW_engine_viewport_workbench_type) {
+        else
+#endif
+        if (render_engine_type == &DRW_engine_viewport_workbench_type) {
           view_data.workbench.set_used(true);
         }
         else if ((render_engine_type->flag & RE_INTERNAL) == 0) {
@@ -2285,13 +2290,17 @@ bool DRWContext::is_viewport_compositor_enabled() const
 
 void DRW_engines_register()
 {
+#ifdef WITH_DRAW_ENGINE_EEVEE
   RE_engines_register(&DRW_engine_viewport_eevee_type);
+#endif
   RE_engines_register(&DRW_engine_viewport_workbench_type);
 }
 
 void DRW_engines_free()
 {
+#ifdef WITH_DRAW_ENGINE_EEVEE
   eevee::Engine::free_static();
+#endif
   workbench::Engine::free_static();
   draw::gpencil::Engine::free_static();
   image_engine::Engine::free_static();

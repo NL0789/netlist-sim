@@ -16,8 +16,6 @@ set(INC
 
   # For `*_info.hh` includes.
   ../compositor/shaders/infos
-  ../draw/engines/eevee
-  ../draw/engines/eevee/shaders/infos
   ../draw/engines/gpencil
   ../draw/engines/gpencil/shaders/infos
   ../draw/engines/image/shaders/infos
@@ -41,6 +39,13 @@ set(INC
   ../../../intern/mantaflow/extern
   ../../../intern/opensubdiv
 )
+
+if(WITH_DRAW_ENGINE_EEVEE)
+  list(APPEND INC
+    ../draw/engines/eevee
+    ../draw/engines/eevee/shaders/infos
+  )
+endif()
 
 if(WITH_BUILDINFO)
   add_definitions(-DWITH_BUILDINFO)
@@ -752,6 +757,11 @@ set(GLSL_SRC
 
   GPU_shader_shared_utils.hh
 )
+
+# Material node shaders are only needed by the Eevee material renderer.
+if(NOT WITH_DRAW_ENGINE_EEVEE)
+  list(FILTER GLSL_SRC EXCLUDE REGEX "^shaders/material/")
+endif()
 
 set(GLSL_TEST_SRC
   shaders/infos/gpu_shader_test_infos.hh

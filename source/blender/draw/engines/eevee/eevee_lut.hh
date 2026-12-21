@@ -12,6 +12,7 @@
 
 namespace blender::eevee::lut {
 
+#ifdef WITH_DRAW_ENGINE_EEVEE
 /* LTC matrix components for isotropic GGX. */
 extern const float ltc_mat_ggx[64][64][4];
 /* LTC magnitude components for isotropic GGX. */
@@ -24,12 +25,18 @@ extern const float brdf_ggx[64][64][3];
 extern const float bsdf_ggx[16][64][64][3];
 /* Precomputed Schlick transmittance factor of glass material with IOR > 1. */
 extern const float btdf_ggx[16][64][64][1];
-/* 4 different blue noise, one per channel. */
+#endif
+
+/* 4 different blue noise, one per channel.
+ * Always available because Workbench uses it. */
 extern const float blue_noise[64][64][4];
+
+#ifdef WITH_DRAW_ENGINE_EEVEE
 /* Precomputed translucency profile of a slab of material with varying thickness. */
 extern const float burley_sss_profile[64][1];
 /* Precomputed translucency profile of a slab of material with varying thickness. */
 extern const float random_walk_sss_profile[64][1];
+#endif
 
 #ifdef CYCLES_REFERENCE_LUT
 /* Precomputed translucency profile of a slab of material with varying thickness. */

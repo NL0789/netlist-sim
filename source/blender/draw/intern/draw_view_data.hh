@@ -18,7 +18,9 @@
 #include "draw_context_private.hh"
 
 #include "engines/compositor/compositor_engine.h"
-#include "engines/eevee/eevee_engine.h"
+#ifdef WITH_DRAW_ENGINE_EEVEE
+#  include "engines/eevee/eevee_engine.h"
+#endif
 #include "engines/external/external_engine.h"
 #include "engines/gpencil/gpencil_engine.hh"
 #include "engines/image/image_engine.h"
@@ -70,7 +72,9 @@ struct DRWViewData {
   int2 texture_list_size = {0, 0};
 
   /** Engines running for this viewport. nullptr if not enabled. */
+#ifdef WITH_DRAW_ENGINE_EEVEE
   eevee::Engine eevee;
+#endif
   workbench::Engine workbench;
   draw::external::Engine external;
   image_engine::Engine image;
@@ -105,8 +109,9 @@ struct DRWViewData {
     /* IMPORTANT: Order here defines the draw order. */
 
     /* Render engines. Output to the render result frame-buffer. Mutually exclusive. */
-
+#ifdef WITH_DRAW_ENGINE_EEVEE
     callback(eevee);
+#endif
     callback(workbench);
     callback(external);
     callback(image);

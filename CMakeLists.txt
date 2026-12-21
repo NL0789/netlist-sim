@@ -596,6 +596,12 @@ endif()
 option(WITH_COMPILER_SIMD "Add the recommended Blender default SIMD flags to the compiler's C_FLAGS/CXX_FLAGS" ON)
 mark_as_advanced(WITH_COMPILER_SIMD)
 
+# Eevee
+option(WITH_DRAW_ENGINE_EEVEE "Build Eevee Render Engine" ON)
+if(WITH_DRAW_ENGINE_EEVEE)
+  add_definitions(-DWITH_DRAW_ENGINE_EEVEE)
+endif()
+
 # Cycles
 option(WITH_CYCLES "Enable Cycles Render Engine" ON)
 option(WITH_CYCLES_OSL "Build Cycles with OpenShadingLanguage support" ON)
