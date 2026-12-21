@@ -139,12 +139,54 @@ jobs:
             blender-ninja-win2022-vs2022-x64-lite-
 
       # ------------------------------------------------------------
+      # Force CMake reconfiguration
+      # ------------------------------------------------------------
+
+      - name: Force CMake reconfiguration
+        shell: pwsh
+        run: |
+          $buildNinja = Join-Path $env:GITHUB_WORKSPACE 'build_windows_ci\build.ninja'
+
+          if (Test-Path -LiteralPath $buildNinja) {
+            Remove-Item -LiteralPath $buildNinja -Force
+            Write-Host "Removed old build.ninja. CMake will reconfigure the build."
+          }
+          else {
+            Write-Host "No existing build.ninja found. CMake will configure normally."
+          }
+
+      # ------------------------------------------------------------
       # Build
       # ------------------------------------------------------------
 
       - name: Build Blender
         shell: cmd
         run: make.bat x64 2022 lite ninja sccache builddir %GITHUB_WORKSPACE%\build_windows_ci
+
+      - name: Verify Eevee is disabled
+        shell: pwsh
+        run: |
+          $cache = Join-Path $env:GITHUB_WORKSPACE 'build_windows_ci\CMakeCache.txt'
+
+          if (-not (Test-Path -LiteralPath $cache)) {
+            throw "CMakeCache.txt was not generated."
+          }
+
+          $entry = Get-Content -LiteralPath $cache |
+            Where-Object { $_ -match '^WITH_DRAW_ENGINE_EEVEE:BOOL=' } |
+            Select-Object -First 1
+
+          if (-not $entry) {
+            throw "WITH_DRAW_ENGINE_EEVEE is missing from CMakeCache.txt."
+          }
+
+          Write-Host "CMake setting: $entry"
+
+          if ($entry -ne 'WITH_DRAW_ENGINE_EEVEE:BOOL=OFF') {
+            throw "Eevee is still enabled! Refusing to accept this build."
+          }
+
+          Write-Host "Confirmed: Eevee is disabled."
 
       # Save even if compilation fails, so the next run can reuse
       # any intermediate files produced before the failure.
