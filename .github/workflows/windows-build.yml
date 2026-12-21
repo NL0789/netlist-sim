@@ -33,6 +33,36 @@ jobs:
               @{Name='SizeGB';Expression={[math]::Round($_.Size / 1GB, 1)}} |
             Format-Table -AutoSize
 
+      # ------------------------------------------------------------
+      # Windows libraries cache
+      # ------------------------------------------------------------
+
+      - name: Determine Windows library revision
+        id: windows-libs-revision
+        shell: pwsh
+        run: |
+          $entry = git ls-tree HEAD lib/windows_x64
+
+          if (-not $entry) {
+            throw "Could not determine Windows library submodule revision."
+          }
+
+          $revision = ($entry -split '\s+')[2]
+
+          if (-not $revision) {
+            throw "Windows library revision is empty."
+          }
+
+          Write-Host "Windows libraries revision: $revision"
+          "revision=$revision" >> $env:GITHUB_OUTPUT
+
+      - name: Restore Windows library cache
+        id: windows-libs-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .git/modules/lib/windows_x64
+          key: windows-libs-${{ steps.windows-libs-revision.outputs.revision }}
+
       - name: Fetch Blender Windows libraries
         id: fetch-windows-libs
         shell: cmd
@@ -47,10 +77,14 @@ jobs:
 
       - name: Save Windows library cache
         if: steps.fetch-windows-libs.outcome == 'success' && steps.windows-libs-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .git/modules/lib/windows_x64
           key: windows-libs-${{ steps.windows-libs-revision.outputs.revision }}
+
+      # ------------------------------------------------------------
+      # Blender dependencies
+      # ------------------------------------------------------------
 
       - name: Update Blender dependencies
         shell: cmd
@@ -76,6 +110,10 @@ jobs:
             throw "startup.blend is still an LFS pointer."
           }
 
+      # ------------------------------------------------------------
+      # sccache
+      # ------------------------------------------------------------
+
       - name: Set up sccache
         uses: mozilla-actions/sccache-action@v0.0.11
 
@@ -87,11 +125,42 @@ jobs:
             core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
             core.exportVariable('SCCACHE_GHA_ENABLED', 'true')
 
+      # ------------------------------------------------------------
+      # Ninja build directory cache
+      # ------------------------------------------------------------
+
+      - name: Restore previous Ninja build directory
+        id: ninja-build-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: build_windows_ci
+          key: blender-ninja-win2022-vs2022-x64-lite-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            blender-ninja-win2022-vs2022-x64-lite-
+
+      # ------------------------------------------------------------
+      # Build
+      # ------------------------------------------------------------
+
       - name: Build Blender
         shell: cmd
         run: make.bat x64 2022 lite ninja sccache builddir "%GITHUB_WORKSPACE%\build_windows_ci"
 
+      # Save even if compilation fails, so the next run can reuse
+      # any intermediate files produced before the failure.
+      - name: Save updated Ninja build directory
+        if: always() && !cancelled()
+        uses: actions/cache/save@v6
+        with:
+          path: build_windows_ci
+          key: blender-ninja-win2022-vs2022-x64-lite-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # ------------------------------------------------------------
+      # Results
+      # ------------------------------------------------------------
+
       - name: Show compiler cache statistics
+        if: success()
         shell: pwsh
         run: |
           if (-not $env:SCCACHE_PATH) {
