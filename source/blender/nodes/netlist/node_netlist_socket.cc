@@ -45,11 +45,14 @@ static void netlist_socket_interface_draw(ID *id,
 }
 
 static void netlist_socket_interface_init_socket(
+    ID * /*id*/,
     const bNodeTreeInterfaceSocket *interface_socket,
+    bNode * /*node*/,
     bNodeSocket *sock,
-    const char * /* data_path */)
+    StringRefNull /*data_path*/)
 {
   sock->type = sock->typeinfo->type;
+
   node_socket_init_default_value_data(
       sock->type, sock->typeinfo->subtype, &sock->default_value);
   node_socket_copy_default_value_data(
@@ -57,7 +60,10 @@ static void netlist_socket_interface_init_socket(
 }
 
 static void netlist_socket_interface_from_socket(
-    const bNodeSocket *sock, bNodeTreeInterfaceSocket *interface_socket)
+    ID * /*id*/,
+    bNodeTreeInterfaceSocket *interface_socket,
+    const bNode * /*node*/,
+    const bNodeSocket *sock)
 {
   interface_socket->init_from_socket_instance(sock);
 }
@@ -98,12 +104,12 @@ static bke::bNodeSocketType *make_netlist_socket_type(const char *socket_idname,
 
 void register_netlist_socket_types()
 {
-  bke::register_node_socket_type(*make_netlist_socket_type(
+  bke::node_register_socket_type(*make_netlist_socket_type(
       "NodeSocketNetlistSignal",
       "NodeTreeInterfaceSocketNetlistSignal",
       "Netlist Signal"));
 
-  bke::register_node_socket_type(*make_netlist_socket_type(
+  bke::node_register_socket_type(*make_netlist_socket_type(
       "NodeSocketNetlistState",
       "NodeTreeInterfaceSocketNetlistState",
       "Netlist State"));
