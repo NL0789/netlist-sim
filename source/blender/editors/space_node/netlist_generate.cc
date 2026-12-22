@@ -13,6 +13,7 @@
 #include <optional>
 #include <queue>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -21,6 +22,8 @@
 #include <fmt/ranges.h>
 
 #include "BKE_context.hh"
+#include "BLI_string_ref.hh"
+#include "BLI_utildefines.h"
 #include "BKE_lib_id.hh"
 #include "BKE_main.hh"
 #include "BKE_node.hh"
@@ -33,6 +36,7 @@
 #include "DNA_space_types.h"
 #include "DNA_text_types.h"
 
+#include "ED_node_c.hh"
 #include "ED_screen.hh"
 
 #include "RNA_access.hh"
@@ -463,7 +467,7 @@ class NetlistCodeGenerator {
                                 name,
                                 source_node.name));
       }
-      output_targets_[&source_node].append(name);
+      output_targets_[&source_node].push_back(name);
     }
     return true;
   }
@@ -973,7 +977,7 @@ class NetlistCodeGenerator {
     variable_declarations.reserve(variable_names_.size());
     for (const std::string &name : variable_names_) {
       const int width = variable_widths_.at(name);
-      variable_declarations.append(width == 1 ? name : fmt::format("{}:{}", name, width));
+      variable_declarations.push_back(width == 1 ? name : fmt::format("{}:{}", name, width));
     }
 
     std::string code;
