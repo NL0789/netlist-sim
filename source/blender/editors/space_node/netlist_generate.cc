@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <functional>
 #include <optional>
 #include <queue>
 #include <string>
@@ -760,7 +761,7 @@ class NetlistCodeGenerator {
     return true;
   }
 
-  std::string input_expression(const bNode &node, const StringRef socket_name)
+  std::string input_expression(const bNode &node, const char *socket_name)
   {
     const bNodeSocket *socket = find_input_socket(node, socket_name);
     if (socket == nullptr) {
