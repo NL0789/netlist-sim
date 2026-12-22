@@ -24,6 +24,7 @@
 
 #include "BKE_context.hh"
 #include "BKE_idprop.hh"
+#include "BLI_listbase_wrapper.hh"
 #include "BLI_string_ref.hh"
 #include "BLI_utildefines.h"
 #include "BKE_lib_id.hh"
