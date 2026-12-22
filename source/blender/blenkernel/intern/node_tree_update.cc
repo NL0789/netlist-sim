@@ -1484,8 +1484,12 @@ class NodeTreeMainUpdater {
       }
       const bNode &from_node = *link.fromnode;
       const bNode &to_node = *link.tonode;
-      if (from_node.runtime->toposort_left_to_right_index >
-          to_node.runtime->toposort_left_to_right_index)
+      const bool is_sequential_state_link =
+          ntree.type == NTREE_NETLIST &&
+          link.tosock->idname == "NodeSocketNetlistState"_ustr;
+      if (!is_sequential_state_link &&
+          from_node.runtime->toposort_left_to_right_index >
+              to_node.runtime->toposort_left_to_right_index)
       {
         link.flag &= ~NODE_LINK_VALID;
         ntree.runtime->link_errors.add(
