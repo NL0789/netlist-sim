@@ -23,6 +23,7 @@
 #include <fmt/ranges.h>
 
 #include "BKE_context.hh"
+#include "BKE_idprop.hh"
 #include "BLI_string_ref.hh"
 #include "BLI_utildefines.h"
 #include "BKE_lib_id.hh"
@@ -198,6 +199,9 @@ static const bNodeSocket *resolve_source_socket(const bNodeSocket &output_socket
 
   const bNodeLink *link = find_input_link(links, *input_socket);
   if (link == nullptr) {
+    if (r_error.empty()) {
+      r_error = fmt::format("Reroute node '{}' has an unconnected input socket.", node.name);
+    }
     return nullptr;
   }
   return resolve_source_socket(*link->fromsock, links, kinds, visited, r_error);
@@ -211,15 +215,6 @@ static const bNodeSocket *resolve_source_socket(const bNodeSocket &output_socket
 {
   std::unordered_set<const bNode *> visited;
   return resolve_source_socket(output_socket, links, kinds, visited, r_error);
-}
-
-static std::string socket_default_value(const bNodeSocket &socket)
-{
-  const auto *value = static_cast<const bNodeSocketValueString *>(socket.default_value);
-  if (value == nullptr || value->value[0] == '\0') {
-    return "0";
-  }
-  return value->value;
 }
 
 static bool is_binary_literal(const std::string &value)
@@ -290,6 +285,9 @@ class NetlistCodeGenerator {
     if (!collect_links()) {
       return false;
     }
+    if (!validate_input_sockets()) {
+      return false;
+    }
     if (!collect_ports()) {
       return false;
     }
@@ -332,8 +330,6 @@ class NetlistCodeGenerator {
   std::vector<std::string> variable_names_;
   std::unordered_map<std::string, int> variable_widths_;
   std::unordered_set<std::string> used_names_;
-  std::vector<std::string> zero_output_names_;
-
   bool fail(const std::string &message)
   {
     if (error_->empty()) {
@@ -370,8 +366,12 @@ class NetlistCodeGenerator {
         case NetlistNodeKind::Concat:
         case NetlistNodeKind::Select:
         case NetlistNodeKind::Slice:
-        case NetlistNodeKind::Reg:
         case NetlistNodeKind::Rom:
+          return fail(fmt::format(
+              "ROM node '{}' cannot be generated because ROM initialization data is not "
+              "implemented yet.",
+              node.name));
+        case NetlistNodeKind::Reg:
         case NetlistNodeKind::Ram:
           operation_nodes_.push_back(&node);
           break;
@@ -393,6 +393,22 @@ class NetlistCodeGenerator {
       }
       if (!input_links_.emplace(link.tosock, &link).second) {
         return fail(fmt::format("Input socket '{}' has multiple links.", link.tosock->name));
+      }
+    }
+    return true;
+  }
+
+  bool validate_input_sockets()
+  {
+    for (const bNode &node : tree_.nodes) {
+      for (const bNodeSocket &socket : node.inputs) {
+        if (find_input_link(input_links_, socket) == nullptr) {
+          return fail(fmt::format(
+              "Input socket '{}' on node '{}' is not connected. Every Netlist input socket "
+              "must have a source.",
+              socket.name,
+              node.name));
+        }
       }
     }
     return true;
@@ -435,13 +451,10 @@ class NetlistCodeGenerator {
       }
       const bNodeLink *link = find_input_link(input_links_, *input);
       if (link == nullptr) {
-        if (std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end()) {
-          return fail(fmt::format("Output '{}' reuses an input name but is not connected to that "
-                                  "input.",
-                                  name));
-        }
-        zero_output_names_.push_back(name);
-        continue;
+        return fail(fmt::format(
+            "Output socket on node '{}' is not connected. Every Netlist input socket must "
+            "have a source.",
+            node->name));
       }
 
       const bNodeSocket *source = resolve_source_socket(*link->fromsock,
@@ -449,16 +462,11 @@ class NetlistCodeGenerator {
                                                          kinds_,
                                                          *error_);
       if (source == nullptr) {
-        if (!error_->empty()) {
-          return false;
+        if (error_->empty()) {
+          return fail(fmt::format(
+              "Could not resolve the source of output '{}' on node '{}'.", name, node->name));
         }
-        if (std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end()) {
-          return fail(fmt::format("Output '{}' reuses an input name but is not connected to that "
-                                  "input.",
-                                  name));
-        }
-        zero_output_names_.push_back(name);
-        continue;
+        return false;
       }
 
       const bNode &source_node = source->owner_node();
@@ -547,8 +555,8 @@ class NetlistCodeGenerator {
   {
     const bNodeLink *link = find_input_link(input_links_, socket);
     if (link == nullptr) {
-      return literal_width(socket_default_value(socket),
-                           fmt::format("Default value of socket '{}'", socket.name));
+      fail(fmt::format("Input socket '{}' is not connected.", socket.name));
+      return 0;
     }
 
     const bNodeSocket *source = resolve_source_socket(*link->fromsock,
@@ -556,11 +564,10 @@ class NetlistCodeGenerator {
                                                        kinds_,
                                                        *error_);
     if (source == nullptr) {
-      if (!error_->empty()) {
-        return 0;
+      if (error_->empty()) {
+        fail(fmt::format("Could not resolve the source of input socket '{}'.", socket.name));
       }
-      return literal_width(socket_default_value(socket),
-                           fmt::format("Default value of socket '{}'", socket.name));
+      return 0;
     }
     return output_width(*source);
   }
@@ -771,13 +778,10 @@ class NetlistCodeGenerator {
 
     const bNodeLink *link = find_input_link(input_links_, *socket);
     if (link == nullptr) {
-      const std::string value = socket_default_value(*socket);
-      if (!is_binary_literal(value)) {
-        fail(fmt::format("Default value of socket '{}' on node '{}' is not binary.",
-                         socket_name,
-                         node.name));
-      }
-      return value;
+      fail(fmt::format("Input socket '{}' on node '{}' is not connected.",
+                       socket_name,
+                       node.name));
+      return {};
     }
 
     const bNodeSocket *source = resolve_source_socket(*link->fromsock,
@@ -786,7 +790,9 @@ class NetlistCodeGenerator {
                                                        *error_);
     if (source == nullptr) {
       if (error_->empty()) {
-        return socket_default_value(*socket);
+        fail(fmt::format("Could not resolve the source of input '{}' on node '{}'.",
+                         socket_name,
+                         node.name));
       }
       return {};
     }
@@ -933,15 +939,14 @@ class NetlistCodeGenerator {
 
       const std::vector<std::string> &targets = output_targets_[node];
       if (targets.size() > 1) {
+        /* Evaluate the node exactly once. This matters for stateful REG/RAM nodes: duplicating
+         * their right-hand side would create multiple independent state elements. */
         for (const std::string &target : targets) {
-          r_equations.push_back(fmt::format("{} = {}", target, rhs));
+          r_equations.push_back(fmt::format("{} = {}", target, symbols_.at(node)));
         }
       }
     }
 
-    for (const std::string &name : zero_output_names_) {
-      r_equations.push_back(fmt::format("{} = 0", name));
-    }
     return true;
   }
 
@@ -1054,6 +1059,30 @@ static std::string netlist_text_datablock_name(const bNodeTree &tree)
   return name;
 }
 
+static constexpr const char *NETLIST_GENERATED_TREE_PROPERTY = "_netlist_generated_tree";
+
+static Text *find_generated_text(Main &bmain, const std::string &tree_key)
+{
+  for (Text &candidate : bmain.texts) {
+    if (candidate.id.properties == nullptr) {
+      continue;
+    }
+    const std::optional<StringRefNull> value = IDP_group_lookup_string(
+        *candidate.id.properties, NETLIST_GENERATED_TREE_PROPERTY);
+    if (value && *value == StringRef(tree_key)) {
+      return &candidate;
+    }
+  }
+  return nullptr;
+}
+
+static void mark_generated_text(Text &text, const std::string &tree_key)
+{
+  IDProperty *properties = IDP_EnsureProperties(&text.id);
+  IDP_ReplaceInGroup(properties,
+                     IDP_NewString(tree_key.c_str(), NETLIST_GENERATED_TREE_PROPERTY));
+}
+
 static ScrArea *open_generated_text_area(bContext *C, ScrArea *node_area, Text *text)
 {
   bScreen *screen = CTX_wm_screen(C);
@@ -1124,12 +1153,17 @@ static wmOperatorStatus node_netlist_generate_exec(bContext *C, wmOperator *op)
   }
 
   Main *bmain = CTX_data_main(C);
+  const std::string tree_key = BKE_id_name(tree.id);
   const std::string text_name = netlist_text_datablock_name(tree);
-  Text *text = static_cast<Text *>(BKE_libblock_find_name(
-      bmain, ID_TXT, text_name.c_str(), std::optional<Library *>{nullptr}));
+  Text *text = find_generated_text(*bmain, tree_key);
   const bool is_new_text = text == nullptr;
   if (text == nullptr) {
+    /* BKE_text_add() ensures a unique name. If a user already owns the preferred name, preserve
+     * that datablock and let Blender append a numeric suffix to the generated one. */
     text = BKE_text_add(bmain, text_name.c_str());
+    if (text != nullptr) {
+      mark_generated_text(*text, tree_key);
+    }
   }
   else {
     BKE_text_clear(text);
