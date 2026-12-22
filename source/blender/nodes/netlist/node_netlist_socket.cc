@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 #include "BKE_node.hh"
+#include "BKE_node_runtime.hh"
 
 #include "MEM_guardedalloc.h"
 
@@ -23,6 +24,17 @@ static void netlist_socket_draw(bContext * /*C*/,
                                 PointerRNA * /*node_ptr*/,
                                 StringRef text)
 {
+  bNodeSocket *socket = static_cast<bNodeSocket *>(ptr->data);
+
+  /* Output sockets and linked inputs do not have an editable default value. Match the standard
+   * node socket drawing behavior used by Blender's built-in sockets. */
+  if (socket->is_output() || (socket->flag & SOCK_HIDE_VALUE) ||
+      socket->is_logically_linked())
+  {
+    layout->label(text, ICON_NONE);
+    return;
+  }
+
   layout->prop(ptr, "default_value", UI_ITEM_NONE, text, ICON_NONE);
 }
 
