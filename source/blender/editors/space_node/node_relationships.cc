@@ -1450,6 +1450,17 @@ static void node_link_cancel(bContext *C, wmOperator *op)
   BKE_main_ensure_invariants(*CTX_data_main(C), snode->edittree->id);
 }
 
+static bool node_link_is_netlist_reg_feedback(const bNodeTree &ntree,
+                                              const bNode &node,
+                                              const bNodeSocket &input_socket,
+                                              const bNodeSocket &output_socket)
+{
+  return ntree.type == NTREE_NETLIST &&
+         node.typeinfo->idname == "NetlistNodeReg"_ustr &&
+         input_socket.idname == "NodeSocketNetlistState"_ustr &&
+         output_socket.idname == "NodeSocketNetlistSignal"_ustr;
+}
+
 static void node_link_find_socket(bContext &C, wmOperator &op, const float2 &cursor)
 {
   SpaceNode &snode = *CTX_wm_space_node(&C);
@@ -1461,8 +1472,11 @@ static void node_link_find_socket(bContext &C, wmOperator &op, const float2 &cur
       nldrag.hovered_socket = tsock;
       bNode &tnode = tsock->owner_node();
       for (bNodeLink &link : nldrag.links) {
-        /* Skip if socket is on the same node as the fromsock. */
-        if (link.fromnode == &tnode) {
+        /* Same-node links are normally disallowed, except for REG feedback. */
+        if (link.fromnode == &tnode &&
+            !node_link_is_netlist_reg_feedback(
+                *snode.edittree, tnode, *tsock, *link.fromsock))
+        {
           continue;
         }
 
@@ -1509,8 +1523,11 @@ static void node_link_find_socket(bContext &C, wmOperator &op, const float2 &cur
         if (link.fromsock == tsock) {
           continue;
         }
-        /* Skip if socket is on the same node as the `fromsock`. */
-        if (link.tonode == &node) {
+        /* Same-node links are normally disallowed, except for REG feedback. */
+        if (link.tonode == &node &&
+            !node_link_is_netlist_reg_feedback(
+                *snode.edittree, node, *link.tosock, *tsock))
+        {
           continue;
         }
 
