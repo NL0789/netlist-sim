@@ -1,0 +1,1124 @@
+/* SPDX-FileCopyrightText: 2026 Netlist Tree Authors
+ *
+ * SPDX-License-Identifier: GPL-2.0-or-later */
+
+/** \file
+ * \ingroup spnode
+ *
+ * Generate the textual Netlist representation from a Netlist node tree.
+ */
+
+#include <algorithm>
+#include <cctype>
+#include <optional>
+#include <queue>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+#include <fmt/format.h>
+
+#include "BKE_context.hh"
+#include "BKE_lib_id.hh"
+#include "BKE_main.hh"
+#include "BKE_node.hh"
+#include "BKE_report.hh"
+#include "BKE_text.h"
+
+#include "DNA_ID.h"
+#include "DNA_node_types.h"
+#include "DNA_screen_types.h"
+#include "DNA_space_types.h"
+#include "DNA_text_types.h"
+
+#include "ED_screen.hh"
+
+#include "RNA_access.hh"
+
+#include "WM_api.hh"
+#include "WM_types.hh"
+
+#include "node_intern.hh"
+
+namespace blender::ed::space_node {
+
+enum class NetlistNodeKind {
+  Unknown,
+  Frame,
+  Reroute,
+  Input,
+  Output,
+  Constant,
+  Not,
+  And,
+  Or,
+  Nand,
+  Xor,
+  Mux,
+  Concat,
+  Select,
+  Slice,
+  Reg,
+  Rom,
+  Ram,
+  Group,
+};
+
+static NetlistNodeKind netlist_node_kind(const bNode &node)
+{
+  if (node.typeinfo == nullptr) {
+    return NetlistNodeKind::Unknown;
+  }
+
+  const StringRef idname = node.typeinfo->idname;
+  if (idname == "NodeFrame") {
+    return NetlistNodeKind::Frame;
+  }
+  if (idname == "NodeReroute") {
+    return NetlistNodeKind::Reroute;
+  }
+  if (idname == "NetlistNodeInput") {
+    return NetlistNodeKind::Input;
+  }
+  if (idname == "NetlistNodeOutput") {
+    return NetlistNodeKind::Output;
+  }
+  if (idname == "NetlistNodeConstant") {
+    return NetlistNodeKind::Constant;
+  }
+  if (idname == "NetlistNodeNot") {
+    return NetlistNodeKind::Not;
+  }
+  if (idname == "NetlistNodeAnd") {
+    return NetlistNodeKind::And;
+  }
+  if (idname == "NetlistNodeOr") {
+    return NetlistNodeKind::Or;
+  }
+  if (idname == "NetlistNodeNand") {
+    return NetlistNodeKind::Nand;
+  }
+  if (idname == "NetlistNodeXor") {
+    return NetlistNodeKind::Xor;
+  }
+  if (idname == "NetlistNodeMux") {
+    return NetlistNodeKind::Mux;
+  }
+  if (idname == "NetlistNodeConcat") {
+    return NetlistNodeKind::Concat;
+  }
+  if (idname == "NetlistNodeSelect") {
+    return NetlistNodeKind::Select;
+  }
+  if (idname == "NetlistNodeSlice") {
+    return NetlistNodeKind::Slice;
+  }
+  if (idname == "NetlistNodeReg") {
+    return NetlistNodeKind::Reg;
+  }
+  if (idname == "NetlistNodeRom") {
+    return NetlistNodeKind::Rom;
+  }
+  if (idname == "NetlistNodeRam") {
+    return NetlistNodeKind::Ram;
+  }
+  if (idname == "NetlistNodeGroup") {
+    return NetlistNodeKind::Group;
+  }
+  return NetlistNodeKind::Unknown;
+}
+
+static const NodeNetlistData *netlist_node_data(const bNode &node)
+{
+  return static_cast<const NodeNetlistData *>(node.storage);
+}
+
+static const bNodeSocket *first_socket(const ListBaseT<bNodeSocket> &sockets)
+{
+  for (const bNodeSocket &socket : sockets) {
+    return &socket;
+  }
+  return nullptr;
+}
+
+static const bNodeSocket *find_input_socket(const bNode &node, const StringRef name)
+{
+  for (const bNodeSocket &socket : node.inputs) {
+    if (socket.name == name) {
+      return &socket;
+    }
+  }
+  return nullptr;
+}
+
+using InputLinks = std::unordered_map<const bNodeSocket *, const bNodeLink *>;
+
+static const bNodeLink *find_input_link(const InputLinks &links, const bNodeSocket &socket)
+{
+  const auto it = links.find(&socket);
+  return it == links.end() ? nullptr : it->second;
+}
+
+static bool is_state_socket(const bNodeSocket &socket)
+{
+  return socket.typeinfo != nullptr &&
+         socket.typeinfo->idname == "NodeSocketNetlistState"_ustr;
+}
+
+static const bNodeSocket *resolve_source_socket(const bNodeSocket &output_socket,
+                                                const InputLinks &links,
+                                                const std::unordered_map<const bNode *, NetlistNodeKind>
+                                                    &kinds,
+                                                std::unordered_set<const bNode *> &visited,
+                                                std::string &r_error)
+{
+  const bNode &node = output_socket.owner_node();
+  const auto kind_it = kinds.find(&node);
+  const NetlistNodeKind kind = kind_it == kinds.end() ? netlist_node_kind(node) : kind_it->second;
+  if (kind != NetlistNodeKind::Reroute) {
+    return &output_socket;
+  }
+
+  if (!visited.insert(&node).second) {
+    r_error = "A reroute cycle was found while resolving a signal.";
+    return nullptr;
+  }
+
+  const bNodeSocket *input_socket = first_socket(node.inputs);
+  if (input_socket == nullptr) {
+    r_error = "A reroute node has no input socket.";
+    return nullptr;
+  }
+
+  const bNodeLink *link = find_input_link(links, *input_socket);
+  if (link == nullptr) {
+    return nullptr;
+  }
+  return resolve_source_socket(*link->fromsock, links, kinds, visited, r_error);
+}
+
+static const bNodeSocket *resolve_source_socket(const bNodeSocket &output_socket,
+                                                const InputLinks &links,
+                                                const std::unordered_map<const bNode *, NetlistNodeKind>
+                                                    &kinds,
+                                                std::string &r_error)
+{
+  std::unordered_set<const bNode *> visited;
+  return resolve_source_socket(output_socket, links, kinds, visited, r_error);
+}
+
+static std::string socket_default_value(const bNodeSocket &socket)
+{
+  const auto *value = static_cast<const bNodeSocketValueString *>(socket.default_value);
+  if (value == nullptr || value->value[0] == '\0') {
+    return "0";
+  }
+  return value->value;
+}
+
+static bool is_binary_literal(const StringRef value)
+{
+  if (value.is_empty()) {
+    return false;
+  }
+  for (const char character : value) {
+    if (character != '0' && character != '1') {
+      return false;
+    }
+  }
+  return true;
+}
+
+static bool is_valid_identifier(const StringRef identifier)
+{
+  if (identifier.is_empty()) {
+    return false;
+  }
+  const auto is_first = [](const unsigned char character) {
+    return std::isalpha(character) || character == '_';
+  };
+  const auto is_rest = [](const unsigned char character) {
+    return std::isalnum(character) || character == '_';
+  };
+
+  if (!is_first(static_cast<unsigned char>(identifier[0]))) {
+    return false;
+  }
+  for (const char character : identifier.substr(1)) {
+    if (!is_rest(static_cast<unsigned char>(character))) {
+      return false;
+    }
+  }
+
+  static const std::unordered_set<std::string> reserved = {
+      "INPUT", "OUTPUT", "VAR", "IN", "NOT", "AND", "OR", "NAND", "XOR",
+      "MUX",   "CONCAT", "SELECT", "SLICE", "REG", "ROM", "RAM"};
+  return !reserved.contains(identifier);
+}
+
+static std::string signal_name(const bNode &node)
+{
+  const NodeNetlistData *data = netlist_node_data(node);
+  return data && data->signal_name ? data->signal_name : "";
+}
+
+static std::string constant_value(const bNode &node)
+{
+  const NodeNetlistData *data = netlist_node_data(node);
+  if (data == nullptr || data->value == nullptr || data->value[0] == '\0') {
+    return "0";
+  }
+  return data->value;
+}
+
+class NetlistCodeGenerator {
+ public:
+  explicit NetlistCodeGenerator(const bNodeTree &tree) : tree_(tree) {}
+
+  bool generate(std::string &r_code, std::string &r_error)
+  {
+    error_ = &r_error;
+    if (!collect_nodes()) {
+      return false;
+    }
+    if (!collect_links()) {
+      return false;
+    }
+    if (!collect_ports()) {
+      return false;
+    }
+    if (!build_symbols()) {
+      return false;
+    }
+
+    std::vector<const bNode *> ordered_nodes;
+    if (!topological_order(ordered_nodes)) {
+      return false;
+    }
+
+    std::vector<std::string> equations;
+    if (!generate_equations(ordered_nodes, equations)) {
+      return false;
+    }
+    if (!collect_variables()) {
+      return false;
+    }
+
+    r_code = format_netlist(equations);
+    return true;
+  }
+
+ private:
+  const bNodeTree &tree_;
+  std::string *error_ = nullptr;
+
+  InputLinks input_links_;
+  std::unordered_map<const bNode *, NetlistNodeKind> kinds_;
+  std::vector<const bNode *> input_nodes_;
+  std::vector<const bNode *> output_nodes_;
+  std::vector<const bNode *> operation_nodes_;
+  std::vector<std::string> input_names_;
+  std::vector<std::string> output_names_;
+  std::unordered_map<const bNode *, std::vector<std::string>> output_targets_;
+  std::unordered_map<const bNode *, std::string> symbols_;
+  std::unordered_map<const bNodeSocket *, const bNodeSocket *> resolved_outputs_;
+  std::unordered_map<const bNodeSocket *, int> width_cache_;
+  std::unordered_set<const bNode *> width_visiting_;
+  std::vector<std::string> variable_names_;
+  std::unordered_map<std::string, int> variable_widths_;
+  std::unordered_set<std::string> used_names_;
+
+  bool fail(const std::string &message)
+  {
+    if (error_->empty()) {
+      *error_ = message;
+    }
+    return false;
+  }
+
+  bool collect_nodes()
+  {
+    for (const bNode &node : tree_.nodes) {
+      const NetlistNodeKind kind = netlist_node_kind(node);
+      kinds_.emplace(&node, kind);
+
+      switch (kind) {
+        case NetlistNodeKind::Frame:
+        case NetlistNodeKind::Reroute:
+          break;
+        case NetlistNodeKind::Input:
+          input_nodes_.append(&node);
+          break;
+        case NetlistNodeKind::Output:
+          output_nodes_.append(&node);
+          break;
+        case NetlistNodeKind::Group:
+          return fail("Netlist node groups are not supported by the first code generator.");
+        case NetlistNodeKind::Constant:
+        case NetlistNodeKind::Not:
+        case NetlistNodeKind::And:
+        case NetlistNodeKind::Or:
+        case NetlistNodeKind::Nand:
+        case NetlistNodeKind::Xor:
+        case NetlistNodeKind::Mux:
+        case NetlistNodeKind::Concat:
+        case NetlistNodeKind::Select:
+        case NetlistNodeKind::Slice:
+        case NetlistNodeKind::Reg:
+        case NetlistNodeKind::Rom:
+        case NetlistNodeKind::Ram:
+          operation_nodes_.append(&node);
+          break;
+        case NetlistNodeKind::Unknown:
+          return fail(fmt::format("Unsupported node type on node '{}'.", node.name));
+      }
+    }
+    return true;
+  }
+
+  bool collect_links()
+  {
+    for (const bNodeLink &link : tree_.links) {
+      if (!link.is_used()) {
+        continue;
+      }
+      if (link.tosock == nullptr || link.fromsock == nullptr) {
+        return fail("A link is missing a source or destination socket.");
+      }
+      if (!input_links_.emplace(link.tosock, &link).second) {
+        return fail(fmt::format("Input socket '{}' has multiple links.", link.tosock->name));
+      }
+    }
+    return true;
+  }
+
+  bool add_external_name(const std::string &name,
+                         std::vector<std::string> &names,
+                         const char *description)
+  {
+    if (!is_valid_identifier(name)) {
+      return fail(fmt::format("{} name '{}' is not a valid Netlist identifier.",
+                              description,
+                              name));
+    }
+    if (std::find(names.begin(), names.end(), name) != names.end()) {
+      return fail(fmt::format("Duplicate {} name '{}'.", description, name));
+    }
+    names.append(name);
+    used_names_.insert(name);
+    return true;
+  }
+
+  bool collect_ports()
+  {
+    for (const bNode *node : input_nodes_) {
+      const std::string name = signal_name(*node);
+      if (!add_external_name(name, input_names_, "Input")) {
+        return false;
+      }
+    }
+    for (const bNode *node : output_nodes_) {
+      const std::string name = signal_name(*node);
+      if (!add_external_name(name, output_names_, "Output")) {
+        return false;
+      }
+
+      const bNodeSocket *input = find_input_socket(*node, "Signal");
+      if (input == nullptr) {
+        return fail(fmt::format("Output node '{}' has no Signal input.", node->name));
+      }
+      const bNodeLink *link = find_input_link(input_links_, *input);
+      if (link == nullptr) {
+        continue;
+      }
+
+      const bNodeSocket *source = resolve_source_socket(*link->fromsock,
+                                                         input_links_,
+                                                         kinds_,
+                                                         *error_);
+      if (source == nullptr) {
+        if (!error_->empty()) {
+          return false;
+        }
+        continue;
+      }
+
+      const bNode &source_node = source->owner_node();
+      const NetlistNodeKind source_kind = kinds_.at(&source_node);
+      if (source_kind == NetlistNodeKind::Input) {
+        if (signal_name(source_node) != name) {
+          return fail(fmt::format(
+              "Output '{}' is connected directly to input '{}'. The Netlist syntax has no wire "
+              "alias operation, so direct input/output connections must use the same name.",
+              name,
+              signal_name(source_node)));
+        }
+        continue;
+      }
+      if (!is_operation(source_kind)) {
+        return fail(fmt::format("Output '{}' is connected to an unsupported source node '{}'.",
+                                name,
+                                source_node.name));
+      }
+      output_targets_[&source_node].append(name);
+    }
+    return true;
+  }
+
+  static bool is_operation(const NetlistNodeKind kind)
+  {
+    return ELEM(kind,
+                NetlistNodeKind::Constant,
+                NetlistNodeKind::Not,
+                NetlistNodeKind::And,
+                NetlistNodeKind::Or,
+                NetlistNodeKind::Nand,
+                NetlistNodeKind::Xor,
+                NetlistNodeKind::Mux,
+                NetlistNodeKind::Concat,
+                NetlistNodeKind::Select,
+                NetlistNodeKind::Slice,
+                NetlistNodeKind::Reg,
+                NetlistNodeKind::Rom,
+                NetlistNodeKind::Ram);
+  }
+
+  std::string make_internal_name()
+  {
+    for (int index = 0;; index++) {
+      const std::string name = fmt::format("_n{}", index);
+      if (used_names_.insert(name).second) {
+        return name;
+      }
+    }
+  }
+
+  bool build_symbols()
+  {
+    for (const bNode *node : operation_nodes_) {
+      const std::vector<std::string> &targets = output_targets_[node];
+      if (targets.size() == 1) {
+        symbols_[node] = targets.front();
+      }
+      else {
+        symbols_[node] = make_internal_name();
+      }
+    }
+    return true;
+  }
+
+  int literal_width(const std::string &value, const std::string &description)
+  {
+    if (!is_binary_literal(value)) {
+      fail(fmt::format("{} must be a non-empty binary value (only '0' and '1').", description));
+      return 0;
+    }
+    return int(value.size());
+  }
+
+  int input_width(const bNodeSocket &socket)
+  {
+    const bNodeLink *link = find_input_link(input_links_, socket);
+    if (link == nullptr) {
+      return literal_width(socket_default_value(socket),
+                           fmt::format("Default value of socket '{}'", socket.name));
+    }
+
+    const bNodeSocket *source = resolve_source_socket(*link->fromsock,
+                                                       input_links_,
+                                                       kinds_,
+                                                       *error_);
+    if (source == nullptr) {
+      if (!error_->empty()) {
+        return 0;
+      }
+      return literal_width(socket_default_value(socket),
+                           fmt::format("Default value of socket '{}'", socket.name));
+    }
+    return output_width(*source);
+  }
+
+  int output_width(const bNodeSocket &socket)
+  {
+    const auto cache_it = width_cache_.find(&socket);
+    if (cache_it != width_cache_.end()) {
+      return cache_it->second;
+    }
+
+    const bNode &node = socket.owner_node();
+    const NetlistNodeKind kind = kinds_.at(&node);
+    if (kind == NetlistNodeKind::Input) {
+      width_cache_[&socket] = 1;
+      return 1;
+    }
+    if (kind == NetlistNodeKind::Reroute) {
+      std::unordered_set<const bNode *> visited;
+      const bNodeSocket *source = resolve_source_socket(socket, input_links_, kinds_, visited, *error_);
+      const int width = source ? output_width(*source) : 1;
+      width_cache_[&socket] = width;
+      return width;
+    }
+    if (kind == NetlistNodeKind::Constant) {
+      const int width = literal_width(constant_value(node), fmt::format("Constant on node '{}'", node.name));
+      width_cache_[&socket] = width;
+      return width;
+    }
+    if (kind == NetlistNodeKind::Rom || kind == NetlistNodeKind::Ram) {
+      const NodeNetlistData *data = netlist_node_data(node);
+      const int address_size = data ? data->address_size : 1;
+      const int word_size = data ? data->word_size : 1;
+      if (address_size < 1 || word_size < 1) {
+        fail(fmt::format("Memory node '{}' has an invalid address or word size.", node.name));
+        return 0;
+      }
+      width_cache_[&socket] = word_size;
+      return word_size;
+    }
+    if (width_visiting_.contains(&node)) {
+      /* A feedback path through REG is a sequential boundary. The minimum legal width is one bit. */
+      return 1;
+    }
+
+    width_visiting_.insert(&node);
+    int width = 1;
+    const NodeNetlistData *data = netlist_node_data(node);
+
+    switch (kind) {
+      case NetlistNodeKind::Not:
+      case NetlistNodeKind::Reg: {
+        const bNodeSocket *a = find_input_socket(node, "A");
+        width = a ? input_width(*a) : 1;
+        break;
+      }
+      case NetlistNodeKind::And:
+      case NetlistNodeKind::Or:
+      case NetlistNodeKind::Nand:
+      case NetlistNodeKind::Xor: {
+        const bNodeSocket *a = find_input_socket(node, "A");
+        const bNodeSocket *b = find_input_socket(node, "B");
+        const int width_a = a ? input_width(*a) : 1;
+        const int width_b = b ? input_width(*b) : 1;
+        if (width_a != width_b) {
+          fail(fmt::format("Bitwise node '{}' has inputs with different widths ({} and {}).",
+                           node.name,
+                           width_a,
+                           width_b));
+          width = 0;
+        }
+        else {
+          width = width_a;
+        }
+        break;
+      }
+      case NetlistNodeKind::Mux: {
+        const bNodeSocket *choice = find_input_socket(node, "Choice");
+        const bNodeSocket *a = find_input_socket(node, "A");
+        const bNodeSocket *b = find_input_socket(node, "B");
+        const int choice_width = choice ? input_width(*choice) : 1;
+        const int width_a = a ? input_width(*a) : 1;
+        const int width_b = b ? input_width(*b) : 1;
+        if (choice_width != 1 || width_a != width_b) {
+          fail(fmt::format(
+              "MUX node '{}' requires a one-bit Choice and equal-width A/B inputs.", node.name));
+          width = 0;
+        }
+        else {
+          width = width_a;
+        }
+        break;
+      }
+      case NetlistNodeKind::Concat: {
+        const bNodeSocket *a = find_input_socket(node, "A");
+        const bNodeSocket *b = find_input_socket(node, "B");
+        width = (a ? input_width(*a) : 1) + (b ? input_width(*b) : 1);
+        break;
+      }
+      case NetlistNodeKind::Select:
+        width = 1;
+        break;
+      case NetlistNodeKind::Slice: {
+        const int start = data ? data->slice_start : 0;
+        const int end = data ? data->slice_end : 0;
+        if (end < start) {
+          fail(fmt::format("SLICE node '{}' has an end index smaller than its start index.",
+                           node.name));
+          width = 0;
+        }
+        else {
+          width = end - start + 1;
+        }
+        break;
+      }
+      default:
+        width = 1;
+        break;
+    }
+
+    width_visiting_.erase(&node);
+    if (width > 0) {
+      width_cache_[&socket] = width;
+    }
+    return width;
+  }
+
+  bool topological_order(std::vector<const bNode *> &r_order)
+  {
+    std::unordered_map<const bNode *, int> node_indices;
+    node_indices.reserve(operation_nodes_.size());
+    for (int i = 0; i < int(operation_nodes_.size()); i++) {
+      node_indices[operation_nodes_[i]] = i;
+    }
+
+    std::vector<std::unordered_set<int>> outgoing(operation_nodes_.size());
+    std::vector<int> indegree(operation_nodes_.size(), 0);
+
+    for (const auto &[input_socket, link] : input_links_) {
+      const bNode &to_node = input_socket->owner_node();
+      const auto to_it = node_indices.find(&to_node);
+      if (to_it == node_indices.end() || is_state_socket(*input_socket)) {
+        continue;
+      }
+
+      const bNodeSocket *source = resolve_source_socket(
+          *link->fromsock, input_links_, kinds_, *error_);
+      if (source == nullptr) {
+        if (!error_->empty()) {
+          return false;
+        }
+        continue;
+      }
+
+      const auto from_it = node_indices.find(&source->owner_node());
+      if (from_it == node_indices.end()) {
+        continue;
+      }
+
+      if (outgoing[from_it->second].insert(to_it->second).second) {
+        indegree[to_it->second]++;
+      }
+    }
+
+    std::priority_queue<int, std::vector<int>, std::greater<int>> ready;
+    for (int i = 0; i < int(indegree.size()); i++) {
+      if (indegree[i] == 0) {
+        ready.push(i);
+      }
+    }
+
+    while (!ready.empty()) {
+      const int index = ready.top();
+      ready.pop();
+      r_order.append(operation_nodes_[index]);
+
+      for (const int destination : outgoing[index]) {
+        indegree[destination]--;
+        if (indegree[destination] == 0) {
+          ready.push(destination);
+        }
+      }
+    }
+
+    if (r_order.size() != operation_nodes_.size()) {
+      return fail("The graph contains a combinational cycle. Use a REG node to break feedback "
+                  "cycles.");
+    }
+    return true;
+  }
+
+  std::string input_expression(const bNode &node, const StringRef socket_name)
+  {
+    const bNodeSocket *socket = find_input_socket(node, socket_name);
+    if (socket == nullptr) {
+      fail(fmt::format("Node '{}' is missing input socket '{}'.", node.name, socket_name));
+      return {};
+    }
+
+    const bNodeLink *link = find_input_link(input_links_, *socket);
+    if (link == nullptr) {
+      const std::string value = socket_default_value(*socket);
+      if (!is_binary_literal(value)) {
+        fail(fmt::format("Default value of socket '{}' on node '{}' is not binary.",
+                         socket_name,
+                         node.name));
+      }
+      return value;
+    }
+
+    const bNodeSocket *source = resolve_source_socket(*link->fromsock,
+                                                       input_links_,
+                                                       kinds_,
+                                                       *error_);
+    if (source == nullptr) {
+      if (error_->empty()) {
+        return socket_default_value(*socket);
+      }
+      return {};
+    }
+
+    const bNode &source_node = source->owner_node();
+    const NetlistNodeKind source_kind = kinds_.at(&source_node);
+    if (source_kind == NetlistNodeKind::Input) {
+      return signal_name(source_node);
+    }
+    if (is_operation(source_kind)) {
+      const auto symbol_it = symbols_.find(&source_node);
+      if (symbol_it != symbols_.end()) {
+        return symbol_it->second;
+      }
+    }
+
+    fail(fmt::format("Input '{}' on node '{}' is connected to an unsupported source.",
+                     socket_name,
+                     node.name));
+    return {};
+  }
+
+  std::string equation_rhs(const bNode &node)
+  {
+    const NodeNetlistData *data = netlist_node_data(node);
+    const NetlistNodeKind kind = kinds_.at(&node);
+
+    switch (kind) {
+      case NetlistNodeKind::Constant: {
+        const std::string value = constant_value(node);
+        if (!is_binary_literal(value)) {
+          fail(fmt::format("Constant on node '{}' is not a binary value.", node.name));
+          return {};
+        }
+        return value;
+      }
+      case NetlistNodeKind::Not:
+        return fmt::format("NOT {}", input_expression(node, "A"));
+      case NetlistNodeKind::And:
+        return fmt::format("AND {} {}", input_expression(node, "A"), input_expression(node, "B"));
+      case NetlistNodeKind::Or:
+        return fmt::format("OR {} {}", input_expression(node, "A"), input_expression(node, "B"));
+      case NetlistNodeKind::Nand:
+        return fmt::format("NAND {} {}", input_expression(node, "A"), input_expression(node, "B"));
+      case NetlistNodeKind::Xor:
+        return fmt::format("XOR {} {}", input_expression(node, "A"), input_expression(node, "B"));
+      case NetlistNodeKind::Mux:
+        return fmt::format("MUX {} {} {}",
+                           input_expression(node, "Choice"),
+                           input_expression(node, "A"),
+                           input_expression(node, "B"));
+      case NetlistNodeKind::Concat:
+        return fmt::format(
+            "CONCAT {} {}", input_expression(node, "A"), input_expression(node, "B"));
+      case NetlistNodeKind::Select:
+        return fmt::format("SELECT {} {}",
+                           data ? data->index : 0,
+                           input_expression(node, "A"));
+      case NetlistNodeKind::Slice:
+        return fmt::format("SLICE {} {} {}",
+                           data ? data->slice_start : 0,
+                           data ? data->slice_end : 0,
+                           input_expression(node, "A"));
+      case NetlistNodeKind::Reg:
+        return fmt::format("REG {}", input_expression(node, "A"));
+      case NetlistNodeKind::Rom: {
+        const int address_size = data ? data->address_size : 1;
+        const int word_size = data ? data->word_size : 1;
+        const bNodeSocket *address = find_input_socket(node, "Read Address");
+        if (address == nullptr || input_width(*address) != address_size) {
+          fail(fmt::format("ROM node '{}' expects a {}-bit read address.",
+                           node.name,
+                           address_size));
+          return {};
+        }
+        return fmt::format(
+            "ROM {} {} {}", address_size, word_size, input_expression(node, "Read Address"));
+      }
+      case NetlistNodeKind::Ram: {
+        const int address_size = data ? data->address_size : 1;
+        const int word_size = data ? data->word_size : 1;
+        const bNodeSocket *read_address = find_input_socket(node, "Read Address");
+        const bNodeSocket *write_enable = find_input_socket(node, "Write Enable");
+        const bNodeSocket *write_address = find_input_socket(node, "Write Address");
+        const bNodeSocket *write_data = find_input_socket(node, "Write Data");
+        if (read_address == nullptr || write_enable == nullptr || write_address == nullptr ||
+            write_data == nullptr || input_width(*read_address) != address_size ||
+            input_width(*write_enable) != 1 || input_width(*write_address) != address_size ||
+            input_width(*write_data) != word_size)
+        {
+          fail(fmt::format("RAM node '{}' has input widths incompatible with its address and word "
+                           "sizes.",
+                           node.name));
+          return {};
+        }
+        return fmt::format("RAM {} {} {} {} {} {}",
+                           address_size,
+                           word_size,
+                           input_expression(node, "Read Address"),
+                           input_expression(node, "Write Enable"),
+                           input_expression(node, "Write Address"),
+                           input_expression(node, "Write Data"));
+      }
+      default:
+        fail(fmt::format("Cannot generate an equation for node '{}'.", node.name));
+        return {};
+    }
+  }
+
+  bool generate_equations(const std::vector<const bNode *> &ordered_nodes,
+                          std::vector<std::string> &r_equations)
+  {
+    for (const bNode *node : ordered_nodes) {
+      const bNodeSocket *output = first_socket(node->outputs);
+      if (output == nullptr) {
+        return fail(fmt::format("Node '{}' has no output socket.", node->name));
+      }
+
+      const int width = output_width(*output);
+      if (width < 1) {
+        return false;
+      }
+      const std::string rhs = equation_rhs(*node);
+      if (!error_->empty()) {
+        return false;
+      }
+
+      r_equations.append(fmt::format("{} = {}", symbols_.at(node), rhs));
+
+      const std::vector<std::string> &targets = output_targets_[node];
+      if (targets.size() > 1) {
+        for (const std::string &target : targets) {
+          r_equations.append(fmt::format("{} = {}", target, rhs));
+        }
+      }
+    }
+
+    for (const bNode *node : output_nodes_) {
+      const bNodeSocket *input = find_input_socket(*node, "Signal");
+      if (input == nullptr) {
+        continue;
+      }
+      const bNodeLink *link = find_input_link(input_links_, *input);
+      if (link == nullptr) {
+        r_equations.append(fmt::format("{} = 0", signal_name(*node)));
+      }
+    }
+    return true;
+  }
+
+  bool add_variable(const std::string &name, const int width)
+  {
+    if (width < 1) {
+      return fail(fmt::format("Variable '{}' has an invalid width.", name));
+    }
+    const auto it = variable_widths_.find(name);
+    if (it != variable_widths_.end()) {
+      if (it->second != width) {
+        return fail(fmt::format("Variable '{}' is used with conflicting widths ({} and {}).",
+                                name,
+                                it->second,
+                                width));
+      }
+      return true;
+    }
+    variable_widths_[name] = width;
+    variable_names_.append(name);
+    return true;
+  }
+
+  bool collect_variables()
+  {
+    for (const std::string &name : input_names_) {
+      if (!add_variable(name, 1)) {
+        return false;
+      }
+    }
+
+    for (const bNode *node : output_nodes_) {
+      const bNodeSocket *input = find_input_socket(*node, "Signal");
+      int width = 1;
+      if (input != nullptr) {
+        const bNodeLink *link = find_input_link(input_links_, *input);
+        if (link != nullptr) {
+          const bNodeSocket *source = resolve_source_socket(
+              *link->fromsock, input_links_, kinds_, *error_);
+          if (source == nullptr) {
+            if (!error_->empty()) {
+              return false;
+            }
+          }
+          else {
+            width = output_width(*source);
+          }
+        }
+      }
+      if (!add_variable(signal_name(*node), width)) {
+        return false;
+      }
+    }
+
+    for (const bNode *node : operation_nodes_) {
+      const bNodeSocket *output = first_socket(node->outputs);
+      const int width = output ? output_width(*output) : 1;
+      if (!add_variable(symbols_.at(node), width)) {
+        return false;
+      }
+      for (const std::string &target : output_targets_[node]) {
+        if (!add_variable(target, width)) {
+          return false;
+        }
+      }
+    }
+    return error_->empty();
+  }
+
+  std::string format_netlist(const std::vector<std::string> &equations) const
+  {
+    std::vector<std::string> variable_declarations;
+    variable_declarations.reserve(variable_names_.size());
+    for (const std::string &name : variable_names_) {
+      const int width = variable_widths_.at(name);
+      variable_declarations.append(width == 1 ? name : fmt::format("{}:{}", name, width));
+    }
+
+    std::string code;
+    code += "INPUT";
+    if (!input_names_.empty()) {
+      code += " " + fmt::format("{}", fmt::join(input_names_, ", "));
+    }
+    code += "\nOUTPUT";
+    if (!output_names_.empty()) {
+      code += " " + fmt::format("{}", fmt::join(output_names_, ", "));
+    }
+    code += "\nVAR\n  ";
+    code += fmt::format("{}", fmt::join(variable_declarations, ", "));
+    code += "\nIN\n";
+    for (const std::string &equation : equations) {
+      code += "  " + equation + "\n";
+    }
+    return code;
+  }
+};
+
+static std::string netlist_text_datablock_name(const bNodeTree &tree)
+{
+  std::string name = fmt::format("Netlist_{}", BKE_id_name(tree.id));
+  for (char &character : name) {
+    const unsigned char value = static_cast<unsigned char>(character);
+    if (!std::isalnum(value) && character != '_') {
+      character = '_';
+    }
+  }
+  name += ".net";
+  return name;
+}
+
+static ScrArea *open_generated_text_area(bContext *C, ScrArea *node_area, Text *text)
+{
+  bScreen *screen = CTX_wm_screen(C);
+  if (screen == nullptr) {
+    return nullptr;
+  }
+
+  /* Reuse the Text Editor that already displays this generated datablock. */
+  for (ScrArea &area : screen->areabase) {
+    if (area.spacetype != SPACE_TEXT || area.spacedata.first == nullptr) {
+      continue;
+    }
+    SpaceText *space_text = static_cast<SpaceText *>(area.spacedata.first);
+    if (space_text->text == text) {
+      ED_area_tag_redraw(&area);
+      return &area;
+    }
+  }
+
+  /* Keep the node editor intact and use a side-by-side Text Editor. */
+  ScrArea *text_area = ED_screen_area_split(C, node_area, true, 0.62f);
+  if (text_area == nullptr) {
+    return nullptr;
+  }
+
+  ED_area_newspace(C, text_area, SPACE_TEXT, false);
+  SpaceText *space_text = static_cast<SpaceText *>(text_area->spacedata.first);
+  if (space_text == nullptr || space_text->spacetype != SPACE_TEXT) {
+    return nullptr;
+  }
+
+  space_text->text = text;
+  space_text->left = 0;
+  space_text->top = 0;
+
+  ED_area_tag_redraw(text_area);
+  ED_area_tag_refresh(text_area);
+  WM_event_add_mousemove(CTX_wm_window(C));
+  return text_area;
+}
+
+static bool node_netlist_generate_poll(bContext *C)
+{
+  SpaceNode *snode = CTX_wm_space_node(C);
+  return snode != nullptr && snode->edittree != nullptr &&
+         snode->edittree->type == NTREE_NETLIST;
+}
+
+static wmOperatorStatus node_netlist_generate_exec(bContext *C, wmOperator *op)
+{
+  SpaceNode *snode = CTX_wm_space_node(C);
+  if (snode == nullptr || snode->edittree == nullptr ||
+      snode->edittree->type != NTREE_NETLIST)
+  {
+    BKE_report(op->reports, RPT_ERROR, "The active editor does not contain a Netlist tree.");
+    return OPERATOR_CANCELLED;
+  }
+
+  bNodeTree &tree = *snode->edittree;
+  tree.ensure_topology_cache();
+
+  std::string code;
+  std::string error;
+  NetlistCodeGenerator generator(tree);
+  if (!generator.generate(code, error)) {
+    BKE_report(op->reports, RPT_ERROR, error.c_str());
+    return OPERATOR_CANCELLED;
+  }
+
+  Main *bmain = CTX_data_main(C);
+  const std::string text_name = netlist_text_datablock_name(tree);
+  Text *text = static_cast<Text *>(BKE_libblock_find_name(
+      bmain, ID_TXT, text_name.c_str(), std::optional<Library *>{nullptr}));
+  const bool is_new_text = text == nullptr;
+  if (text == nullptr) {
+    text = BKE_text_add(bmain, text_name.c_str());
+  }
+  else {
+    BKE_text_clear(text);
+  }
+  if (text == nullptr) {
+    BKE_report(op->reports, RPT_ERROR, "Could not create the generated Text datablock.");
+    return OPERATOR_CANCELLED;
+  }
+
+  BKE_text_write(text, code.c_str(), int(code.size()));
+  WM_event_add_notifier(C, is_new_text ? NC_TEXT | NA_ADDED : NC_TEXT | NA_EDITED, text);
+
+  ScrArea *text_area = open_generated_text_area(C, CTX_wm_area(C), text);
+  if (text_area == nullptr) {
+    BKE_reportf(op->reports,
+                RPT_WARNING,
+                "Generated '%s', but could not open a side-by-side Text Editor. The Text "
+                "datablock is available in the Text Editor.",
+                BKE_id_name(text->id));
+  }
+
+  return OPERATOR_FINISHED;
+}
+
+void NODE_OT_netlist_generate(wmOperatorType *ot)
+{
+  ot->name = "Generate Netlist";
+  ot->idname = "NODE_OT_netlist_generate";
+  ot->description = "Generate Netlist source from the current node graph";
+
+  ot->exec = node_netlist_generate_exec;
+  ot->poll = node_netlist_generate_poll;
+
+  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+}
+
+}  // namespace blender::ed::space_node
