@@ -431,6 +431,16 @@ static int rna_NodeTreeInterfaceSocket_identifier_length(PointerRNA *ptr)
 static int rna_NodeTreeInterfaceSocket_socket_type_get(PointerRNA *ptr)
 {
   bNodeTreeInterfaceSocket *socket = static_cast<bNodeTreeInterfaceSocket *>(ptr->data);
+  const bNodeTree *ntree = reinterpret_cast<const bNodeTree *>(ptr->owner_id);
+
+  /* Netlist sockets use a string as their storage type, but have distinct socket identifiers.
+   * Keep the selected Netlist socket type visible instead of mapping it back to the base String
+   * socket type. */
+  if (ntree && ntree->type == NTREE_NETLIST) {
+    bke::bNodeSocketType *socket_type = bke::node_socket_type_find(socket->socket_type);
+    return socket_type ? bke::node_socket_types_get().first_index(socket_type) : -1;
+  }
+
   return rna_node_socket_idname_to_enum(socket->socket_type);
 }
 
