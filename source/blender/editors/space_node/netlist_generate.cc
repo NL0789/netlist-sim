@@ -366,15 +366,15 @@ class NetlistCodeGenerator {
         case NetlistNodeKind::Concat:
         case NetlistNodeKind::Select:
         case NetlistNodeKind::Slice:
+        case NetlistNodeKind::Reg:
+        case NetlistNodeKind::Ram:
+          operation_nodes_.push_back(&node);
+          break;
         case NetlistNodeKind::Rom:
           return fail(fmt::format(
               "ROM node '{}' cannot be generated because ROM initialization data is not "
               "implemented yet.",
               node.name));
-        case NetlistNodeKind::Reg:
-        case NetlistNodeKind::Ram:
-          operation_nodes_.push_back(&node);
-          break;
         case NetlistNodeKind::Unknown:
           return fail(fmt::format("Unsupported node type on node '{}'.", node.name));
       }
@@ -510,7 +510,6 @@ class NetlistCodeGenerator {
       case NetlistNodeKind::Select:
       case NetlistNodeKind::Slice:
       case NetlistNodeKind::Reg:
-      case NetlistNodeKind::Rom:
       case NetlistNodeKind::Ram:
         return true;
       default:
