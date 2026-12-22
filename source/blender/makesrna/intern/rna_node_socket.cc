@@ -1638,63 +1638,6 @@ static void rna_def_node_socket_interface_color(BlenderRNA *brna, const char *id
   rna_def_node_tree_interface_socket_builtin(srna);
 }
 
-/* Netlist socket values are binary strings stored in RNA system ID-properties.
- * The same callbacks are used by node sockets and node-tree interface sockets.
- */
-
-static const IDProperty *rna_netlist_default_value_property(PointerRNA *ptr)
-{
-  const IDProperty *properties = RNA_struct_system_idprops(ptr, false);
-  if (properties == nullptr) {
-    return nullptr;
-  }
-
-  const IDProperty *value_prop = IDP_GetPropertyFromGroup_null(properties, "default_value");
-  if (value_prop == nullptr || value_prop->type != IDP_STRING) {
-    return nullptr;
-  }
-
-  return value_prop;
-}
-
-void rna_NetlistSocket_default_value_get(PointerRNA *ptr, char *value)
-{
-  const IDProperty *value_prop = rna_netlist_default_value_property(ptr);
-  const char *stored_value = value_prop ? IDP_string_get(value_prop) : "";
-
-  std::memcpy(value, stored_value, std::strlen(stored_value) + 1);
-}
-
-int rna_NetlistSocket_default_value_length(PointerRNA *ptr)
-{
-  const IDProperty *value_prop = rna_netlist_default_value_property(ptr);
-  return value_prop ? int(std::strlen(IDP_string_get(value_prop))) : 0;
-}
-
-void rna_NetlistSocket_default_value_set(PointerRNA *ptr, const char *value)
-{
-  for (const char *character = value; *character != '\0'; character++) {
-    if (*character != '0' && *character != '1') {
-      return;
-    }
-  }
-
-  IDProperty *properties = RNA_struct_system_idprops(ptr, true);
-  if (properties == nullptr) {
-    return;
-  }
-
-  IDProperty *value_prop = IDP_GetPropertyFromGroup_null(properties, "default_value");
-  if (value_prop != nullptr) {
-    if (value_prop->type == IDP_STRING) {
-      IDP_AssignString(value_prop, value);
-    }
-    return;
-  }
-
-  IDP_AddToGroup(properties, IDP_NewString(value, "default_value"));
-}
-
 static void rna_def_node_socket_string(BlenderRNA *brna,
                                        const char *identifier,
                                        PropertySubType subtype)

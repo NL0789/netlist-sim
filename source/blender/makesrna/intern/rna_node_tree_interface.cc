@@ -448,16 +448,18 @@ static bool is_socket_type_supported(bke::bNodeTreeType *ntreetype,
                                      bke::bNodeSocketType *socket_type)
 {
   /* Check if the node tree supports the socket type. */
-  if (ntreetype->valid_socket_type && !ntreetype->valid_socket_type(ntreetype, socket_type)) {
+  if (ntreetype->valid_socket_type &&
+      !ntreetype->valid_socket_type(ntreetype, socket_type))
+  {
     return false;
   }
 
-  /* Only basic socket types are supported. Custom sockets don't have a base type. */
+  /* Allow tree-specific socket types accepted by the tree validator. */
   if (socket_type->type != SOCK_CUSTOM) {
-    bke::bNodeSocketType *base_socket_type = bke::node_socket_type_find_static(socket_type->type,
-                                                                               PROP_NONE);
+    bke::bNodeSocketType *base_socket_type = bke::node_socket_type_find_static(
+        socket_type->type, PROP_NONE);
     BLI_assert(base_socket_type != nullptr);
-    if (socket_type != base_socket_type) {
+    if (socket_type != base_socket_type && !ntreetype->valid_socket_type) {
       return false;
     }
   }

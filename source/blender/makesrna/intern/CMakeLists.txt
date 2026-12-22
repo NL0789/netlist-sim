@@ -430,6 +430,7 @@ add_custom_command(
 # Build bf_rna
 set(SRC
   rna_access.cc
+  rna_node_socket_netlist.cc
   rna_access_compare_override.cc
   rna_define.cc
   rna_path.cc

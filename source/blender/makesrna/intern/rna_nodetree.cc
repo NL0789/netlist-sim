@@ -9989,7 +9989,8 @@ static void rna_def_nodetree(BlenderRNA *brna)
       {NTREE_TEXTURE, "TEXTURE", ICON_TEXTURE, "Texture", "Texture nodes"},
       {NTREE_COMPOSIT, "COMPOSITING", ICON_RENDERLAYERS, "Compositing", "Compositing nodes"},
       {NTREE_GEOMETRY, "GEOMETRY", ICON_GEOMETRY_NODES, "Geometry", "Geometry nodes"},
-      {0, nullptr, 0, nullptr, nullptr},
+      {NTREE_NETLIST, "NETLIST", ICON_NODETREE, "Netlist", "Netlist node trees"},
+	  {0, nullptr, 0, nullptr, nullptr},
   };
 
   srna = RNA_def_struct(brna, "NodeTree", "ID");

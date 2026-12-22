@@ -2,7 +2,6 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-#include "BKE_idprop.hh"
 #include "BKE_node.hh"
 
 #include "MEM_guardedalloc.h"
@@ -11,6 +10,8 @@
 
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
+
+#include "NOD_socket.hh"
 
 #include "node_netlist_socket.hh"
 
@@ -44,33 +45,21 @@ static void netlist_socket_interface_draw(ID *id,
 }
 
 static void netlist_socket_interface_init_socket(
-    ID * /*id*/,
     const bNodeTreeInterfaceSocket *interface_socket,
-    bNode * /*node*/,
     bNodeSocket *sock,
-    StringRefNull /*data_path*/)
+    const char * /* data_path */)
 {
   sock->type = sock->typeinfo->type;
-
-  if (sock->prop != nullptr) {
-    IDP_FreeProperty(sock->prop);
-  }
-  sock->prop = interface_socket->properties != nullptr ?
-                   IDP_CopyProperty(interface_socket->properties) :
-                   nullptr;
+  node_socket_init_default_value_data(
+      sock->type, sock->typeinfo->subtype, &sock->default_value);
+  node_socket_copy_default_value_data(
+      sock->type, sock->default_value, interface_socket->socket_data);
 }
 
-static void netlist_socket_interface_from_socket(ID * /*id*/,
-                                                 bNodeTreeInterfaceSocket *interface_socket,
-                                                 const bNode * /*node*/,
-                                                 const bNodeSocket *sock)
+static void netlist_socket_interface_from_socket(
+    const bNodeSocket *sock, bNodeTreeInterfaceSocket *interface_socket)
 {
   interface_socket->init_from_socket_instance(sock);
-
-  if (interface_socket->properties != nullptr) {
-    IDP_FreeProperty(interface_socket->properties);
-  }
-  interface_socket->properties = sock->prop != nullptr ? IDP_CopyProperty(sock->prop) : nullptr;
 }
 
 static bke::bNodeSocketType *make_netlist_socket_type(const char *socket_idname,
@@ -82,7 +71,8 @@ static bke::bNodeSocketType *make_netlist_socket_type(const char *socket_idname,
 
   stype->idname = UString(socket_idname);
   stype->label = label;
-  stype->type = SOCK_CUSTOM;
+  stype->type = SOCK_STRING;
+  stype->subtype = PROP_NONE;
 
   stype->ext_socket.srna = RNA_struct_find(socket_idname);
   BLI_assert(stype->ext_socket.srna != nullptr);
