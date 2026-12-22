@@ -259,6 +259,10 @@ class NODE_HT_header(Header):
         sub.active = overlay.show_overlays and row.active
         sub.popover(panel="NODE_PT_overlay", text="")
 
+        # Netlist code generation is a primary action for this custom node tree.
+        if snode.tree_type == 'NetlistNodeTree' and snode.node_tree:
+            layout.operator("node.netlist_generate", text="Generate Netlist", icon='FILE_TEXT')
+
 
 class NODE_PT_gizmo_display(Panel):
     bl_space_type = 'NODE_EDITOR'
