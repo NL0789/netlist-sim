@@ -32,7 +32,6 @@ static void netlist_socket_draw_color_simple(const bke::bNodeSocketType * /*type
   r_color[0] = 0.10f;
   r_color[1] = 0.55f;
   r_color[2] = 0.75f;
-  r_color[3] = 1.0f;
 }
 
 static void netlist_socket_interface_draw(ID *id,
