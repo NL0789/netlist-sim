@@ -327,6 +327,7 @@ class NetlistCodeGenerator {
   std::unordered_map<const bNode *, std::string> symbols_;
   std::unordered_map<const bNodeSocket *, int> width_cache_;
   std::unordered_set<const bNode *> width_visiting_;
+  int width_query_depth_ = 0;
   std::vector<std::string> variable_names_;
   std::unordered_map<std::string, int> variable_widths_;
   std::unordered_set<std::string> used_names_;
@@ -573,6 +574,23 @@ class NetlistCodeGenerator {
 
   int output_width(const bNodeSocket &socket)
   {
+    const bool is_outermost_query = width_query_depth_ == 0;
+    width_query_depth_++;
+    const int width = output_width_impl(socket);
+    width_query_depth_--;
+
+    /* A feedback loop with no external width information defaults to a one-bit REG. */
+    if (is_outermost_query && width == 0 && error_->empty() &&
+        kinds_.at(&socket.owner_node()) == NetlistNodeKind::Reg)
+    {
+      width_cache_[&socket] = 1;
+      return 1;
+    }
+    return width;
+  }
+
+  int output_width_impl(const bNodeSocket &socket)
+  {
     const auto cache_it = width_cache_.find(&socket);
     if (cache_it != width_cache_.end()) {
       return cache_it->second;
@@ -617,12 +635,13 @@ class NetlistCodeGenerator {
       return word_size;
     }
     if (width_visiting_.contains(&node)) {
-      /* A feedback path through REG is a sequential boundary. The minimum legal width is one bit. */
-      return 1;
+      /* Defer the fallback until the outermost REG query, so known input widths can propagate
+       * around the feedback loop first. */
+      return 0;
     }
 
     width_visiting_.insert(&node);
-    int width = 1;
+    int width = 0;
     const NodeNetlistData *data = netlist_node_data(node);
 
     switch (kind) {
@@ -640,15 +659,14 @@ class NetlistCodeGenerator {
         const bNodeSocket *b = find_input_socket(node, "B");
         const int width_a = a ? input_width(*a) : 1;
         const int width_b = b ? input_width(*b) : 1;
-        if (width_a != width_b) {
+        if (width_a > 0 && width_b > 0 && width_a != width_b) {
           fail(fmt::format("Bitwise node '{}' has inputs with different widths ({} and {}).",
                            node.name,
                            width_a,
                            width_b));
-          width = 0;
         }
         else {
-          width = width_a;
+          width = std::max(width_a, width_b);
         }
         break;
       }
@@ -659,20 +677,23 @@ class NetlistCodeGenerator {
         const int choice_width = choice ? input_width(*choice) : 1;
         const int width_a = a ? input_width(*a) : 1;
         const int width_b = b ? input_width(*b) : 1;
-        if (choice_width != 1 || width_a != width_b) {
+        if ((choice_width > 0 && choice_width != 1) ||
+            (width_a > 0 && width_b > 0 && width_a != width_b))
+        {
           fail(fmt::format(
               "MUX node '{}' requires a one-bit Choice and equal-width A/B inputs.", node.name));
-          width = 0;
         }
         else {
-          width = width_a;
+          width = std::max(width_a, width_b);
         }
         break;
       }
       case NetlistNodeKind::Concat: {
         const bNodeSocket *a = find_input_socket(node, "A");
         const bNodeSocket *b = find_input_socket(node, "B");
-        width = (a ? input_width(*a) : 1) + (b ? input_width(*b) : 1);
+        const int width_a = a ? input_width(*a) : 0;
+        const int width_b = b ? input_width(*b) : 0;
+        width = width_a > 0 && width_b > 0 ? width_a + width_b : 0;
         break;
       }
       case NetlistNodeKind::Select:
@@ -814,10 +835,98 @@ class NetlistCodeGenerator {
     return {};
   }
 
-  std::string equation_rhs(const bNode &node)
+  bool validate_operation_widths(const bNode &node, const int output_bus_width)
+  {
+    const NetlistNodeKind kind = kinds_.at(&node);
+    auto get_input_width = [&](const char *socket_name, int &r_width) {
+      const bNodeSocket *socket = find_input_socket(node, socket_name);
+      if (socket == nullptr) {
+        return fail(fmt::format("Node '{}' is missing input socket '{}'.",
+                                node.name,
+                                socket_name));
+      }
+      r_width = input_width(*socket);
+      return error_->empty();
+    };
+
+    int width_a = 0;
+    int width_b = 0;
+    int choice_width = 0;
+    switch (kind) {
+      case NetlistNodeKind::Not:
+      case NetlistNodeKind::Reg:
+        if (!get_input_width("A", width_a)) {
+          return false;
+        }
+        if (width_a != output_bus_width) {
+          return fail(fmt::format(
+              "{} node '{}' has an input width of {} but an output width of {}.",
+              kind == NetlistNodeKind::Reg ? "REG" : "NOT",
+              node.name,
+              width_a,
+              output_bus_width));
+        }
+        break;
+      case NetlistNodeKind::And:
+      case NetlistNodeKind::Or:
+      case NetlistNodeKind::Nand:
+      case NetlistNodeKind::Xor:
+        if (!get_input_width("A", width_a) || !get_input_width("B", width_b)) {
+          return false;
+        }
+        if (width_a != width_b || width_a != output_bus_width) {
+          return fail(fmt::format(
+              "Bitwise node '{}' has incompatible input/output widths (A={}, B={}, output={}).",
+              node.name,
+              width_a,
+              width_b,
+              output_bus_width));
+        }
+        break;
+      case NetlistNodeKind::Mux:
+        if (!get_input_width("Choice", choice_width) || !get_input_width("A", width_a) ||
+            !get_input_width("B", width_b))
+        {
+          return false;
+        }
+        if (choice_width != 1 || width_a != width_b || width_a != output_bus_width) {
+          return fail(fmt::format(
+              "MUX node '{}' requires Choice=1 and matching A/B/output widths (Choice={}, A={}, "
+              "B={}, output={}).",
+              node.name,
+              choice_width,
+              width_a,
+              width_b,
+              output_bus_width));
+        }
+        break;
+      case NetlistNodeKind::Concat:
+        if (!get_input_width("A", width_a) || !get_input_width("B", width_b)) {
+          return false;
+        }
+        if (width_a + width_b != output_bus_width) {
+          return fail(fmt::format(
+              "CONCAT node '{}' has input widths {} and {}, but output width {}.",
+              node.name,
+              width_a,
+              width_b,
+              output_bus_width));
+        }
+        break;
+      default:
+        break;
+    }
+    return true;
+  }
+
+  std::string equation_rhs(const bNode &node, const int output_bus_width)
   {
     const NodeNetlistData *data = netlist_node_data(node);
     const NetlistNodeKind kind = kinds_.at(&node);
+
+    if (!validate_operation_widths(node, output_bus_width)) {
+      return {};
+    }
 
     switch (kind) {
       case NetlistNodeKind::Constant: {
@@ -929,7 +1038,7 @@ class NetlistCodeGenerator {
       if (width < 1) {
         return false;
       }
-      const std::string rhs = equation_rhs(*node);
+      const std::string rhs = equation_rhs(*node, width);
       if (!error_->empty()) {
         return false;
       }
