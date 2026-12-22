@@ -23,6 +23,15 @@ jobs:
         with:
           lfs: false
 
+      - name: Pre-fetch portable configuration from fork LFS
+        shell: pwsh
+        run: |
+          git lfs install --skip-repo
+          git lfs pull --include="portable/**" --exclude=""
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not download portable configuration files from the fork's Git LFS storage."
+          }
+
       - name: Check available disk space
         shell: pwsh
         run: |
