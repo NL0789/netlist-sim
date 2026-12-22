@@ -541,6 +541,7 @@ void NODE_OT_join_nodes(wmOperatorType *ot);
 void NODE_OT_link_viewer(wmOperatorType *ot);
 
 void NODE_OT_insert_offset(wmOperatorType *ot);
+void NODE_OT_netlist_generate(wmOperatorType *ot);
 
 wmKeyMap *node_link_modal_keymap(wmKeyConfig *keyconf);
 wmKeyMap *node_resize_modal_keymap(wmKeyConfig *keyconf);
