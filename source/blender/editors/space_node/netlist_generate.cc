@@ -434,6 +434,11 @@ class NetlistCodeGenerator {
       }
       const bNodeLink *link = find_input_link(input_links_, *input);
       if (link == nullptr) {
+        if (std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end()) {
+          return fail(fmt::format("Output '{}' reuses an input name but is not connected to that "
+                                  "input.",
+                                  name));
+        }
         zero_output_names_.push_back(name);
         continue;
       }
@@ -445,6 +450,11 @@ class NetlistCodeGenerator {
       if (source == nullptr) {
         if (!error_->empty()) {
           return false;
+        }
+        if (std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end()) {
+          return fail(fmt::format("Output '{}' reuses an input name but is not connected to that "
+                                  "input.",
+                                  name));
         }
         zero_output_names_.push_back(name);
         continue;
@@ -466,6 +476,11 @@ class NetlistCodeGenerator {
         return fail(fmt::format("Output '{}' is connected to an unsupported source node '{}'.",
                                 name,
                                 source_node.name));
+      }
+      if (std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end()) {
+        return fail(fmt::format("Output '{}' reuses an input name but is not connected directly to "
+                                "that input.",
+                                name));
       }
       output_targets_[&source_node].push_back(name);
     }
@@ -822,15 +837,30 @@ class NetlistCodeGenerator {
       case NetlistNodeKind::Concat:
         return fmt::format(
             "CONCAT {} {}", input_expression(node, "A"), input_expression(node, "B"));
-      case NetlistNodeKind::Select:
-        return fmt::format("SELECT {} {}",
-                           data ? data->index : 0,
-                           input_expression(node, "A"));
-      case NetlistNodeKind::Slice:
-        return fmt::format("SLICE {} {} {}",
-                           data ? data->slice_start : 0,
-                           data ? data->slice_end : 0,
-                           input_expression(node, "A"));
+      case NetlistNodeKind::Select: {
+        const int index = data ? data->index : 0;
+        const bNodeSocket *input = find_input_socket(node, "A");
+        if (input == nullptr || index >= input_width(*input)) {
+          fail(fmt::format("SELECT node '{}' requests bit {} outside its input width.",
+                           node.name,
+                           index));
+          return {};
+        }
+        return fmt::format("SELECT {} {}", index, input_expression(node, "A"));
+      }
+      case NetlistNodeKind::Slice: {
+        const int start = data ? data->slice_start : 0;
+        const int end = data ? data->slice_end : 0;
+        const bNodeSocket *input = find_input_socket(node, "A");
+        if (input == nullptr || end >= input_width(*input)) {
+          fail(fmt::format("SLICE node '{}' requests bits {}..{} outside its input width.",
+                           node.name,
+                           start,
+                           end));
+          return {};
+        }
+        return fmt::format("SLICE {} {} {}", start, end, input_expression(node, "A"));
+      }
       case NetlistNodeKind::Reg:
         return fmt::format("REG {}", input_expression(node, "A"));
       case NetlistNodeKind::Rom: {
