@@ -3083,6 +3083,9 @@ struct NodeNetlistData {
   /* Width of an external input port. */
   int signal_width = 1;
 
+  /* Explicit padding to align the following pointer on 64-bit platforms. */
+  char _pad0[4] = {};
+
   /* Binary value, used by Constant nodes. */
   char *value = nullptr;
 
