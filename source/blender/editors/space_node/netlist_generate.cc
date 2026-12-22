@@ -559,8 +559,14 @@ class NetlistCodeGenerator {
     const bNode &node = socket.owner_node();
     const NetlistNodeKind kind = kinds_.at(&node);
     if (kind == NetlistNodeKind::Input) {
-      width_cache_[&socket] = 1;
-      return 1;
+      const NodeNetlistData *data = netlist_node_data(node);
+      const int width = data ? data->signal_width : 1;
+      if (width < 1) {
+        fail(fmt::format("Input node '{}' has an invalid signal width.", node.name));
+        return 0;
+      }
+      width_cache_[&socket] = width;
+      return width;
     }
     if (kind == NetlistNodeKind::Reroute) {
       std::unordered_set<const bNode *> visited;
@@ -927,8 +933,10 @@ class NetlistCodeGenerator {
 
   bool collect_variables()
   {
-    for (const std::string &name : input_names_) {
-      if (!add_variable(name, 1)) {
+    for (const bNode *node : input_nodes_) {
+      const bNodeSocket *output = first_socket(node->outputs);
+      const int width = output ? output_width(*output) : 1;
+      if (!add_variable(signal_name(*node), width)) {
         return false;
       }
     }
