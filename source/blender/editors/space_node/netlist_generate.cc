@@ -174,6 +174,24 @@ static bool is_state_socket(const bNodeSocket &socket)
          socket.typeinfo->idname == "NodeSocketNetlistState"_ustr;
 }
 
+static bool is_netlist_value_socket(const bNodeSocket &socket)
+{
+  return socket.typeinfo != nullptr &&
+         (socket.typeinfo->idname == "NodeSocketNetlistSignal"_ustr ||
+          socket.typeinfo->idname == "NodeSocketNetlistState"_ustr);
+}
+
+/* Unlinked Netlist sockets expose a binary-string default value in the node editor. */
+static std::string netlist_socket_default_value(const bNodeSocket &socket)
+{
+  if (!is_netlist_value_socket(socket)) {
+    return {};
+  }
+
+  const bNodeSocketValueString *value = socket.default_value_typed<bNodeSocketValueString>();
+  return value == nullptr ? std::string() : std::string(value->value);
+}
+
 static const bNodeSocket *resolve_source_socket(const bNodeSocket &output_socket,
                                                 const InputLinks &links,
                                                 const std::unordered_map<const bNode *, NetlistNodeKind>
@@ -326,6 +344,7 @@ class NetlistCodeGenerator {
   std::vector<std::string> input_names_;
   std::vector<std::string> output_names_;
   std::unordered_map<const bNode *, std::vector<std::string>> output_targets_;
+  std::unordered_map<const bNode *, std::string> output_constants_;
   std::unordered_map<const bNode *, std::string> symbols_;
   std::unordered_map<const bNodeSocket *, int> width_cache_;
   std::unordered_set<const bNode *> width_visiting_;
@@ -404,11 +423,35 @@ class NetlistCodeGenerator {
   bool validate_input_sockets()
   {
     for (const bNode &node : tree_.nodes) {
+      const NetlistNodeKind kind = kinds_.at(&node);
       for (const bNodeSocket &socket : node.inputs) {
-        if (find_input_link(input_links_, socket) == nullptr) {
+        if (find_input_link(input_links_, socket) != nullptr) {
+          continue;
+        }
+
+        /* Reroutes only forward a linked signal. Operation inputs and the Output node's Signal
+         * input may instead use a binary value entered directly in the socket field. */
+        if (kind == NetlistNodeKind::Reroute ||
+            (kind != NetlistNodeKind::Output && !is_operation(kind)))
+        {
           return fail(fmt::format(
-              "Input socket '{}' on node '{}' is not connected. Every Netlist input socket "
-              "must have a source.",
+              "Input socket '{}' on node '{}' is not connected.",
+              socket.name,
+              node.name));
+        }
+
+        const std::string value = netlist_socket_default_value(socket);
+        if (value.empty()) {
+          return fail(fmt::format(
+              "Input socket '{}' on node '{}' is neither connected nor assigned a binary "
+              "constant.",
+              socket.name,
+              node.name));
+        }
+        if (!is_binary_literal(value)) {
+          return fail(fmt::format(
+              "Default value '{}' on input socket '{}' of node '{}' is not a binary value.",
+              value,
               socket.name,
               node.name));
         }
@@ -454,10 +497,18 @@ class NetlistCodeGenerator {
       }
       const bNodeLink *link = find_input_link(input_links_, *input);
       if (link == nullptr) {
-        return fail(fmt::format(
-            "Output socket on node '{}' is not connected. Every Netlist input socket must "
-            "have a source.",
-            node->name));
+        const std::string value = netlist_socket_default_value(*input);
+        if (!is_binary_literal(value)) {
+          return fail(fmt::format(
+              "Output socket on node '{}' must be connected or contain a binary constant.",
+              node->name));
+        }
+        if (std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end()) {
+          return fail(fmt::format(
+              "Output '{}' reuses an input name but is assigned a constant.", name));
+        }
+        output_constants_[node] = value;
+        continue;
       }
 
       const bNodeSocket *source = resolve_source_socket(*link->fromsock,
@@ -557,8 +608,18 @@ class NetlistCodeGenerator {
   {
     const bNodeLink *link = find_input_link(input_links_, socket);
     if (link == nullptr) {
-      fail(fmt::format("Input socket '{}' is not connected.", socket.name));
-      return 0;
+      const std::string value = netlist_socket_default_value(socket);
+      if (value.empty()) {
+        fail(fmt::format(
+            "Input socket '{}' on node '{}' is neither connected nor assigned a binary "
+            "constant.",
+            socket.name,
+            socket.owner_node().name));
+        return 0;
+      }
+      return literal_width(
+          value, fmt::format("Default value on input '{}' of node '{}'", socket.name,
+                             socket.owner_node().name));
     }
 
     const bNodeSocket *source = resolve_source_socket(*link->fromsock,
@@ -600,6 +661,9 @@ class NetlistCodeGenerator {
     for (const bNodeSocket &input : node.inputs) {
       const bNodeLink *link = find_input_link(input_links_, input);
       if (link == nullptr) {
+        if (!netlist_socket_default_value(input).empty()) {
+          return true;
+        }
         continue;
       }
       std::unordered_set<const bNode *> reroute_visited;
@@ -877,10 +941,24 @@ class NetlistCodeGenerator {
 
     const bNodeLink *link = find_input_link(input_links_, *socket);
     if (link == nullptr) {
-      fail(fmt::format("Input socket '{}' on node '{}' is not connected.",
-                       socket_name,
-                       node.name));
-      return {};
+      const std::string value = netlist_socket_default_value(*socket);
+      if (value.empty()) {
+        fail(fmt::format(
+            "Input socket '{}' on node '{}' is neither connected nor assigned a binary "
+            "constant.",
+            socket_name,
+            node.name));
+        return {};
+      }
+      if (!is_binary_literal(value)) {
+        fail(fmt::format(
+            "Default value '{}' on input socket '{}' of node '{}' is not a binary value.",
+            value,
+            socket_name,
+            node.name));
+        return {};
+      }
+      return value;
     }
 
     const bNodeSocket *source = resolve_source_socket(*link->fromsock,
@@ -1134,6 +1212,15 @@ class NetlistCodeGenerator {
       }
     }
 
+    /* A disconnected Output socket with a user-entered value is a constant output. */
+    for (const bNode *node : output_nodes_) {
+      const auto constant_it = output_constants_.find(node);
+      if (constant_it != output_constants_.end()) {
+        r_equations.push_back(
+            fmt::format("{} = {}", signal_name(*node), constant_it->second));
+      }
+    }
+
     return true;
   }
 
@@ -1170,7 +1257,12 @@ class NetlistCodeGenerator {
     for (const bNode *node : output_nodes_) {
       const bNodeSocket *input = find_input_socket(*node, "Signal");
       int width = 1;
-      if (input != nullptr) {
+      const auto constant_it = output_constants_.find(node);
+      if (constant_it != output_constants_.end()) {
+        width = literal_width(
+            constant_it->second, fmt::format("Constant output '{}'", signal_name(*node)));
+      }
+      else if (input != nullptr) {
         const bNodeLink *link = find_input_link(input_links_, *input);
         if (link != nullptr) {
           const bNodeSocket *source = resolve_source_socket(
@@ -1185,7 +1277,7 @@ class NetlistCodeGenerator {
           }
         }
       }
-      if (!add_variable(signal_name(*node), width)) {
+      if (!error_->empty() || !add_variable(signal_name(*node), width)) {
         return false;
       }
     }
