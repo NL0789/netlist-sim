@@ -614,8 +614,10 @@ class NetlistCodeGenerator {
     if (kind == NetlistNodeKind::Reroute) {
       std::unordered_set<const bNode *> visited;
       const bNodeSocket *source = resolve_source_socket(socket, input_links_, kinds_, visited, *error_);
-      const int width = source ? output_width(*source) : 1;
-      width_cache_[&socket] = width;
+      const int width = source ? output_width(*source) : 0;
+      if (width > 0) {
+        width_cache_[&socket] = width;
+      }
       return width;
     }
     if (kind == NetlistNodeKind::Constant) {
