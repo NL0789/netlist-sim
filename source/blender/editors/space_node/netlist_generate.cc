@@ -575,11 +575,14 @@ class NetlistCodeGenerator {
     const NetlistNodeKind kind = kinds_.at(&node);
     if (kind == NetlistNodeKind::Input) {
       const NodeNetlistData *data = netlist_node_data(node);
-      const int width = data ? data->signal_width : 1;
-      if (width < 1) {
+      /* Older files predate the signal_width field and load it as zero. Treat those as one-bit
+       * inputs, which is the historical default. */
+      const int stored_width = data ? data->signal_width : 1;
+      if (stored_width < 0) {
         fail(fmt::format("Input node '{}' has an invalid signal width.", node.name));
         return 0;
       }
+      const int width = std::max(stored_width, 1);
       width_cache_[&socket] = width;
       return width;
     }
@@ -840,7 +843,7 @@ class NetlistCodeGenerator {
       case NetlistNodeKind::Select: {
         const int index = data ? data->index : 0;
         const bNodeSocket *input = find_input_socket(node, "A");
-        if (input == nullptr || index >= input_width(*input)) {
+        if (input == nullptr || index < 0 || index >= input_width(*input)) {
           fail(fmt::format("SELECT node '{}' requests bit {} outside its input width.",
                            node.name,
                            index));
@@ -852,7 +855,7 @@ class NetlistCodeGenerator {
         const int start = data ? data->slice_start : 0;
         const int end = data ? data->slice_end : 0;
         const bNodeSocket *input = find_input_socket(node, "A");
-        if (input == nullptr || end >= input_width(*input)) {
+        if (input == nullptr || start < 0 || end < start || end >= input_width(*input)) {
           fail(fmt::format("SLICE node '{}' requests bits {}..{} outside its input width.",
                            node.name,
                            start,
@@ -1159,7 +1162,7 @@ void NODE_OT_netlist_generate(wmOperatorType *ot)
   ot->exec = node_netlist_generate_exec;
   ot->poll = node_netlist_generate_poll;
 
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
+  ot->flag = OPTYPE_REGISTER;
 }
 
 }  // namespace blender::ed::space_node
