@@ -18,6 +18,7 @@
 #include <vector>
 
 #include <fmt/format.h>
+#include <fmt/ranges.h>
 
 #include "BKE_context.hh"
 #include "BKE_lib_id.hh"
@@ -71,59 +72,58 @@ static NetlistNodeKind netlist_node_kind(const bNode &node)
     return NetlistNodeKind::Unknown;
   }
 
-  const StringRef idname = node.typeinfo->idname;
-  if (idname == "NodeFrame") {
+  if (node.typeinfo->idname == "NodeFrame"_ustr) {
     return NetlistNodeKind::Frame;
   }
-  if (idname == "NodeReroute") {
+  if (node.typeinfo->idname == "NodeReroute"_ustr) {
     return NetlistNodeKind::Reroute;
   }
-  if (idname == "NetlistNodeInput") {
+  if (node.typeinfo->idname == "NetlistNodeInput"_ustr) {
     return NetlistNodeKind::Input;
   }
-  if (idname == "NetlistNodeOutput") {
+  if (node.typeinfo->idname == "NetlistNodeOutput"_ustr) {
     return NetlistNodeKind::Output;
   }
-  if (idname == "NetlistNodeConstant") {
+  if (node.typeinfo->idname == "NetlistNodeConstant"_ustr) {
     return NetlistNodeKind::Constant;
   }
-  if (idname == "NetlistNodeNot") {
+  if (node.typeinfo->idname == "NetlistNodeNot"_ustr) {
     return NetlistNodeKind::Not;
   }
-  if (idname == "NetlistNodeAnd") {
+  if (node.typeinfo->idname == "NetlistNodeAnd"_ustr) {
     return NetlistNodeKind::And;
   }
-  if (idname == "NetlistNodeOr") {
+  if (node.typeinfo->idname == "NetlistNodeOr"_ustr) {
     return NetlistNodeKind::Or;
   }
-  if (idname == "NetlistNodeNand") {
+  if (node.typeinfo->idname == "NetlistNodeNand"_ustr) {
     return NetlistNodeKind::Nand;
   }
-  if (idname == "NetlistNodeXor") {
+  if (node.typeinfo->idname == "NetlistNodeXor"_ustr) {
     return NetlistNodeKind::Xor;
   }
-  if (idname == "NetlistNodeMux") {
+  if (node.typeinfo->idname == "NetlistNodeMux"_ustr) {
     return NetlistNodeKind::Mux;
   }
-  if (idname == "NetlistNodeConcat") {
+  if (node.typeinfo->idname == "NetlistNodeConcat"_ustr) {
     return NetlistNodeKind::Concat;
   }
-  if (idname == "NetlistNodeSelect") {
+  if (node.typeinfo->idname == "NetlistNodeSelect"_ustr) {
     return NetlistNodeKind::Select;
   }
-  if (idname == "NetlistNodeSlice") {
+  if (node.typeinfo->idname == "NetlistNodeSlice"_ustr) {
     return NetlistNodeKind::Slice;
   }
-  if (idname == "NetlistNodeReg") {
+  if (node.typeinfo->idname == "NetlistNodeReg"_ustr) {
     return NetlistNodeKind::Reg;
   }
-  if (idname == "NetlistNodeRom") {
+  if (node.typeinfo->idname == "NetlistNodeRom"_ustr) {
     return NetlistNodeKind::Rom;
   }
-  if (idname == "NetlistNodeRam") {
+  if (node.typeinfo->idname == "NetlistNodeRam"_ustr) {
     return NetlistNodeKind::Ram;
   }
-  if (idname == "NetlistNodeGroup") {
+  if (node.typeinfo->idname == "NetlistNodeGroup"_ustr) {
     return NetlistNodeKind::Group;
   }
   return NetlistNodeKind::Unknown;
@@ -142,10 +142,10 @@ static const bNodeSocket *first_socket(const ListBaseT<bNodeSocket> &sockets)
   return nullptr;
 }
 
-static const bNodeSocket *find_input_socket(const bNode &node, const StringRef name)
+static const bNodeSocket *find_input_socket(const bNode &node, const char *name)
 {
   for (const bNodeSocket &socket : node.inputs) {
-    if (socket.name == name) {
+    if (STREQ(socket.name, name)) {
       return &socket;
     }
   }
@@ -217,9 +217,9 @@ static std::string socket_default_value(const bNodeSocket &socket)
   return value->value;
 }
 
-static bool is_binary_literal(const StringRef value)
+static bool is_binary_literal(const std::string &value)
 {
-  if (value.is_empty()) {
+  if (value.empty()) {
     return false;
   }
   for (const char character : value) {
@@ -230,9 +230,9 @@ static bool is_binary_literal(const StringRef value)
   return true;
 }
 
-static bool is_valid_identifier(const StringRef identifier)
+static bool is_valid_identifier(const std::string &identifier)
 {
-  if (identifier.is_empty()) {
+  if (identifier.empty()) {
     return false;
   }
   const auto is_first = [](const unsigned char character) {
@@ -245,7 +245,7 @@ static bool is_valid_identifier(const StringRef identifier)
   if (!is_first(static_cast<unsigned char>(identifier[0]))) {
     return false;
   }
-  for (const char character : identifier.substr(1)) {
+  for (const char character : std::string_view(identifier).substr(1)) {
     if (!is_rest(static_cast<unsigned char>(character))) {
       return false;
     }
@@ -322,12 +322,12 @@ class NetlistCodeGenerator {
   std::vector<std::string> output_names_;
   std::unordered_map<const bNode *, std::vector<std::string>> output_targets_;
   std::unordered_map<const bNode *, std::string> symbols_;
-  std::unordered_map<const bNodeSocket *, const bNodeSocket *> resolved_outputs_;
   std::unordered_map<const bNodeSocket *, int> width_cache_;
   std::unordered_set<const bNode *> width_visiting_;
   std::vector<std::string> variable_names_;
   std::unordered_map<std::string, int> variable_widths_;
   std::unordered_set<std::string> used_names_;
+  std::vector<std::string> zero_output_names_;
 
   bool fail(const std::string &message)
   {
@@ -348,10 +348,10 @@ class NetlistCodeGenerator {
         case NetlistNodeKind::Reroute:
           break;
         case NetlistNodeKind::Input:
-          input_nodes_.append(&node);
+          input_nodes_.push_back(&node);
           break;
         case NetlistNodeKind::Output:
-          output_nodes_.append(&node);
+          output_nodes_.push_back(&node);
           break;
         case NetlistNodeKind::Group:
           return fail("Netlist node groups are not supported by the first code generator.");
@@ -368,7 +368,7 @@ class NetlistCodeGenerator {
         case NetlistNodeKind::Reg:
         case NetlistNodeKind::Rom:
         case NetlistNodeKind::Ram:
-          operation_nodes_.append(&node);
+          operation_nodes_.push_back(&node);
           break;
         case NetlistNodeKind::Unknown:
           return fail(fmt::format("Unsupported node type on node '{}'.", node.name));
@@ -405,7 +405,7 @@ class NetlistCodeGenerator {
     if (std::find(names.begin(), names.end(), name) != names.end()) {
       return fail(fmt::format("Duplicate {} name '{}'.", description, name));
     }
-    names.append(name);
+    names.push_back(name);
     used_names_.insert(name);
     return true;
   }
@@ -430,6 +430,7 @@ class NetlistCodeGenerator {
       }
       const bNodeLink *link = find_input_link(input_links_, *input);
       if (link == nullptr) {
+        zero_output_names_.push_back(name);
         continue;
       }
 
@@ -441,6 +442,7 @@ class NetlistCodeGenerator {
         if (!error_->empty()) {
           return false;
         }
+        zero_output_names_.push_back(name);
         continue;
       }
 
@@ -468,20 +470,24 @@ class NetlistCodeGenerator {
 
   static bool is_operation(const NetlistNodeKind kind)
   {
-    return ELEM(kind,
-                NetlistNodeKind::Constant,
-                NetlistNodeKind::Not,
-                NetlistNodeKind::And,
-                NetlistNodeKind::Or,
-                NetlistNodeKind::Nand,
-                NetlistNodeKind::Xor,
-                NetlistNodeKind::Mux,
-                NetlistNodeKind::Concat,
-                NetlistNodeKind::Select,
-                NetlistNodeKind::Slice,
-                NetlistNodeKind::Reg,
-                NetlistNodeKind::Rom,
-                NetlistNodeKind::Ram);
+    switch (kind) {
+      case NetlistNodeKind::Constant:
+      case NetlistNodeKind::Not:
+      case NetlistNodeKind::And:
+      case NetlistNodeKind::Or:
+      case NetlistNodeKind::Nand:
+      case NetlistNodeKind::Xor:
+      case NetlistNodeKind::Mux:
+      case NetlistNodeKind::Concat:
+      case NetlistNodeKind::Select:
+      case NetlistNodeKind::Slice:
+      case NetlistNodeKind::Reg:
+      case NetlistNodeKind::Rom:
+      case NetlistNodeKind::Ram:
+        return true;
+      default:
+        return false;
+    }
   }
 
   std::string make_internal_name()
@@ -709,7 +715,7 @@ class NetlistCodeGenerator {
     while (!ready.empty()) {
       const int index = ready.top();
       ready.pop();
-      r_order.append(operation_nodes_[index]);
+      r_order.push_back(operation_nodes_[index]);
 
       for (const int destination : outgoing[index]) {
         indegree[destination]--;
@@ -879,25 +885,18 @@ class NetlistCodeGenerator {
         return false;
       }
 
-      r_equations.append(fmt::format("{} = {}", symbols_.at(node), rhs));
+      r_equations.push_back(fmt::format("{} = {}", symbols_.at(node), rhs));
 
       const std::vector<std::string> &targets = output_targets_[node];
       if (targets.size() > 1) {
         for (const std::string &target : targets) {
-          r_equations.append(fmt::format("{} = {}", target, rhs));
+          r_equations.push_back(fmt::format("{} = {}", target, rhs));
         }
       }
     }
 
-    for (const bNode *node : output_nodes_) {
-      const bNodeSocket *input = find_input_socket(*node, "Signal");
-      if (input == nullptr) {
-        continue;
-      }
-      const bNodeLink *link = find_input_link(input_links_, *input);
-      if (link == nullptr) {
-        r_equations.append(fmt::format("{} = 0", signal_name(*node)));
-      }
+    for (const std::string &name : zero_output_names_) {
+      r_equations.push_back(fmt::format("{} = 0", name));
     }
     return true;
   }
@@ -918,7 +917,7 @@ class NetlistCodeGenerator {
       return true;
     }
     variable_widths_[name] = width;
-    variable_names_.append(name);
+    variable_names_.push_back(name);
     return true;
   }
 
