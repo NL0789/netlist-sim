@@ -130,7 +130,11 @@ static void update_directly_linked_links_and_sockets(const bNodeTree &ntree)
     link->fromsock->runtime->directly_linked_links.append(link);
     link->fromsock->runtime->directly_linked_sockets.append(link->tosock);
     link->tosock->runtime->directly_linked_links.append(link);
-    if (link->is_available()) {
+    /* State inputs are sequential boundaries, not combinational dependencies. */
+    const bool is_sequential_state_link =
+        ntree.type == NTREE_NETLIST &&
+        link->tosock->idname == "NodeSocketNetlistState"_ustr;
+    if (link->is_available() && !is_sequential_state_link) {
       link->fromnode->runtime->has_available_linked_outputs = true;
       link->tonode->runtime->has_available_linked_inputs = true;
     }
