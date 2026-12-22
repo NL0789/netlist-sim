@@ -3080,6 +3080,9 @@ struct NodeNetlistData {
   /* External signal name, used by Input and Output nodes. */
   char *signal_name = nullptr;
 
+  /* Width of an external input port. */
+  int signal_width = 1;
+
   /* Binary value, used by Constant nodes. */
   char *value = nullptr;
 

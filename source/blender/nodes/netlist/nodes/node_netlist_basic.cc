@@ -43,6 +43,7 @@ static void node_layout_input(ui::Layout &layout, bContext * /*C*/, PointerRNA *
   layout.use_property_split_set(true);
   layout.use_property_decorate_set(false);
   layout.prop(ptr, "signal_name", UI_ITEM_NONE, "Signal Name", ICON_NONE);
+  layout.prop(ptr, "signal_width", UI_ITEM_NONE, "Signal Width", ICON_NONE);
 }
 
 static void register_node_type_netlist_input()

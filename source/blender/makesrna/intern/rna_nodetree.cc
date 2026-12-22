@@ -9144,6 +9144,9 @@ static void def_netlist_input(BlenderRNA * /*brna*/, StructRNA *srna)
 {
   def_netlist_string_property(
       srna, "signal_name", "Signal Name", "Name of the external input signal");
+  def_netlist_int_property(
+      srna, "signal_width", "Signal Width", "Number of bits in the external input signal",
+      "signal_width", 1);
 }
 
 static void def_netlist_output(BlenderRNA * /*brna*/, StructRNA *srna)

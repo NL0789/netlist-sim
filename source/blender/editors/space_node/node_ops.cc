@@ -96,6 +96,8 @@ void node_operatortypes()
 
   WM_operatortype_append(NODE_OT_swap_group_asset);
 
+  WM_operatortype_append(NODE_OT_netlist_generate);
+
   WM_operatortype_append(NODE_OT_new_node_tree);
   WM_operatortype_append(NODE_OT_new_compositing_node_group);
   WM_operatortype_append(NODE_OT_duplicate_compositing_node_group);

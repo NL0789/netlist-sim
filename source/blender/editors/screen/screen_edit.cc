@@ -192,6 +192,32 @@ ScrArea *area_split(const wmWindow *win,
   return newa;
 }
 
+/**
+ * Split an editor area using the same geometry path as the user-facing area split operator.
+ * The caller is responsible for configuring the newly created area's editor type.
+ */
+ScrArea *ED_screen_area_split(bContext *C, ScrArea *area, const bool vertical, const float factor)
+{
+  wmWindow *win = CTX_wm_window(C);
+  bScreen *screen = CTX_wm_screen(C);
+  if (win == nullptr || screen == nullptr || area == nullptr) {
+    return nullptr;
+  }
+
+  ScrArea *new_area = area_split(
+      win, screen, area, vertical ? SCREEN_AXIS_V : SCREEN_AXIS_H, factor);
+  if (new_area == nullptr) {
+    return nullptr;
+  }
+
+  ED_area_tag_redraw(area);
+  ED_area_tag_redraw(new_area);
+  WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
+  BKE_icon_changed(screen->id.icon_id);
+  WM_window_title_refresh(CTX_wm_manager(C), win);
+  return new_area;
+}
+
 bScreen *screen_add(Main *bmain, const char *name, const rcti *rect)
 {
   bScreen *screen = BKE_id_new<bScreen>(bmain, name);
