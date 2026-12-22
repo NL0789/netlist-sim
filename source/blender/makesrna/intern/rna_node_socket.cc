@@ -1657,7 +1657,7 @@ static const IDProperty *rna_netlist_default_value_property(PointerRNA *ptr)
   return value_prop;
 }
 
-static void rna_NetlistSocket_default_value_get(PointerRNA *ptr, char *value)
+void rna_NetlistSocket_default_value_get(PointerRNA *ptr, char *value)
 {
   const IDProperty *value_prop = rna_netlist_default_value_property(ptr);
   const char *stored_value = value_prop ? IDP_string_get(value_prop) : "";
@@ -1665,13 +1665,13 @@ static void rna_NetlistSocket_default_value_get(PointerRNA *ptr, char *value)
   std::memcpy(value, stored_value, std::strlen(stored_value) + 1);
 }
 
-static int rna_NetlistSocket_default_value_length(PointerRNA *ptr)
+int rna_NetlistSocket_default_value_length(PointerRNA *ptr)
 {
   const IDProperty *value_prop = rna_netlist_default_value_property(ptr);
   return value_prop ? int(std::strlen(IDP_string_get(value_prop))) : 0;
 }
 
-static void rna_NetlistSocket_default_value_set(PointerRNA *ptr, const char *value)
+void rna_NetlistSocket_default_value_set(PointerRNA *ptr, const char *value)
 {
   for (const char *character = value; *character != '\0'; character++) {
     if (*character != '0' && *character != '1') {

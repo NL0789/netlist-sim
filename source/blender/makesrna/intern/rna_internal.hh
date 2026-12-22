@@ -28,6 +28,10 @@ namespace blender {
 
 #define RNA_MAGIC ((int)~0)
 
+void rna_NetlistSocket_default_value_get(PointerRNA *ptr, char *value);
+int rna_NetlistSocket_default_value_length(PointerRNA *ptr);
+void rna_NetlistSocket_default_value_set(PointerRNA *ptr, const char *value);
+
 enum class AttributeOwnerType;
 enum AttrDomainMask : uint8_t;
 using eCustomDataMask = uint64_t;
