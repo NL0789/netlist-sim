@@ -180,6 +180,34 @@ jobs:
 
           Write-Host "Found Blender: $exe"
 
+      - name: Include portable configuration
+        shell: pwsh
+        run: |
+          $source = Join-Path $env:GITHUB_WORKSPACE 'portable'
+          $destination = Join-Path $env:GITHUB_WORKSPACE 'build_windows_ci\\bin\\portable'
+
+          if (-not (Test-Path -LiteralPath $source -PathType Container)) {
+            Write-Warning "portable/ does not exist in this revision; no portable configuration will be added."
+            exit 0
+          }
+
+          # The checkout skips automatic LFS downloads, so fetch only the
+          # portable folder before copying it into the distributable build.
+          git lfs pull --include="portable/**" --exclude=""
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not download portable configuration files from Git LFS."
+          }
+
+          New-Item -ItemType Directory -Force -Path $destination | Out-Null
+          Get-ChildItem -LiteralPath $source -Force | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $destination -Recurse -Force
+          }
+
+          Write-Host "Portable configuration copied to: $destination"
+          Get-ChildItem -LiteralPath $destination -Recurse -File |
+            Select-Object FullName, Length |
+            Format-Table -AutoSize
+
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
