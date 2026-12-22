@@ -572,19 +572,94 @@ class NetlistCodeGenerator {
     return output_width(*source);
   }
 
+  bool has_width_anchor(const bNodeSocket &socket,
+                        std::unordered_set<const bNode *> &visited)
+  {
+    const bNode &node = socket.owner_node();
+    if (!visited.insert(&node).second) {
+      return false;
+    }
+
+    const NetlistNodeKind kind = kinds_.at(&node);
+    if (kind == NetlistNodeKind::Input || kind == NetlistNodeKind::Constant ||
+        kind == NetlistNodeKind::Ram || kind == NetlistNodeKind::Select ||
+        kind == NetlistNodeKind::Slice)
+    {
+      return true;
+    }
+
+    if (kind == NetlistNodeKind::Reroute) {
+      std::unordered_set<const bNode *> reroute_visited;
+      const bNodeSocket *source = resolve_source_socket(
+          socket, input_links_, kinds_, reroute_visited, *error_);
+      return source != nullptr && has_width_anchor(*source, visited);
+    }
+
+    for (const bNodeSocket &input : node.inputs) {
+      const bNodeLink *link = find_input_link(input_links_, input);
+      if (link == nullptr) {
+        continue;
+      }
+      std::unordered_set<const bNode *> reroute_visited;
+      const bNodeSocket *source = resolve_source_socket(
+          *link->fromsock, input_links_, kinds_, reroute_visited, *error_);
+      if (source != nullptr && has_width_anchor(*source, visited)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void seed_unanchored_feedback_regs(const bNodeSocket &socket,
+                                     std::unordered_set<const bNode *> &visited)
+  {
+    const bNode &node = socket.owner_node();
+    if (!visited.insert(&node).second) {
+      return;
+    }
+
+    const NetlistNodeKind kind = kinds_.at(&node);
+    if (kind == NetlistNodeKind::Reg) {
+      const bNodeSocket *output = first_socket(node.outputs);
+      if (output != nullptr) {
+        width_cache_[output] = 1;
+      }
+    }
+
+    for (const bNodeSocket &input : node.inputs) {
+      const bNodeLink *link = find_input_link(input_links_, input);
+      if (link == nullptr) {
+        continue;
+      }
+      std::unordered_set<const bNode *> reroute_visited;
+      const bNodeSocket *source = resolve_source_socket(
+          *link->fromsock, input_links_, kinds_, reroute_visited, *error_);
+      if (source != nullptr) {
+        seed_unanchored_feedback_regs(*source, visited);
+      }
+    }
+  }
+
   int output_width(const bNodeSocket &socket)
   {
     const bool is_outermost_query = width_query_depth_ == 0;
     width_query_depth_++;
-    const int width = output_width_impl(socket);
+    int width = output_width_impl(socket);
     width_query_depth_--;
 
-    /* A feedback loop with no external width information defaults to a one-bit REG. */
-    if (is_outermost_query && width == 0 && error_->empty() &&
-        kinds_.at(&socket.owner_node()) == NetlistNodeKind::Reg)
-    {
-      width_cache_[&socket] = 1;
-      return 1;
+    /*
+     * Width inference can start at any node in a feedback component. Only apply the one-bit
+     * fallback when the entire dependency cone has no independent width source; otherwise a
+     * known input/constant width must propagate through the REG boundary.
+     */
+    if (is_outermost_query && width == 0 && error_->empty()) {
+      std::unordered_set<const bNode *> visited;
+      const bool has_anchor = has_width_anchor(socket, visited);
+      if (!has_anchor) {
+        visited.clear();
+        seed_unanchored_feedback_regs(socket, visited);
+        width = output_width_impl(socket);
+      }
     }
     return width;
   }
