@@ -10,9 +10,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <functional>
 #include <memory>
-#include <cstdint>
 #include <optional>
 #include <queue>
 #include <string>
@@ -363,8 +363,7 @@ class NetlistCodeGenerator {
       : tree_(tree),
         shared_(std::move(shared)),
         used_names_(shared_->used_names),
-        group_inputs_(std::move(group_inputs)),
-        is_group_tree_(true)
+        group_inputs_(std::move(group_inputs))
   {
   }
 
@@ -375,7 +374,6 @@ class NetlistCodeGenerator {
   std::unordered_map<std::string, NetlistGroupSocketValue> group_inputs_;
   std::unordered_map<const bNode *, NetlistGroupInstance> group_results_by_node_;
   std::unordered_set<const bNode *> group_output_nodes_;
-  bool is_group_tree_ = false;
   bool cacheable_ = true;
 
   bool prepare_graph(std::vector<const bNode *> &r_ordered_nodes)
@@ -402,7 +400,10 @@ class NetlistCodeGenerator {
     }
 
     for (const bNodeSocket &socket : group_output->inputs) {
-      if (!socket.is_available()) {
+      if (!socket.is_available() ||
+          (find_input_link(input_links_, socket) == nullptr &&
+           netlist_socket_default_value(socket).empty()))
+      {
         continue;
       }
       const int width = input_width(socket);
@@ -1159,7 +1160,7 @@ class NetlistCodeGenerator {
     const bNode &node = socket.owner_node();
     const bNodeLink *link = find_input_link(input_links_, socket);
     if (link == nullptr) {
-      const std::string value = netlist_socket_default_value(*socket);
+      const std::string value = netlist_socket_default_value(socket);
       if (value.empty()) {
         fail(fmt::format(
             "Input socket '{}' on node '{}' is neither connected nor assigned a binary "
@@ -1450,6 +1451,12 @@ class NetlistCodeGenerator {
         continue;
       }
 
+      const NetlistNodeKind kind = kinds_.at(node);
+      if (kind == NetlistNodeKind::Reg || kind == NetlistNodeKind::Ram) {
+        /* Stateful nodes must not be shared between separate group instances. */
+        cacheable_ = false;
+      }
+
       const bNodeSocket *output = first_socket(node->outputs);
       if (output == nullptr) {
         return fail(fmt::format("Node '{}' has no output socket.", node->name));
@@ -1495,12 +1502,17 @@ class NetlistCodeGenerator {
           return false;
         }
         const std::string name = signal_name(*node);
-        if (expression != name &&
-            std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end())
+        const bool expression_is_input =
+            std::find(input_names_.begin(), input_names_.end(), expression) != input_names_.end();
+        const bool output_name_is_input =
+            std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end();
+        if ((expression_is_input && expression != name) ||
+            (!expression_is_input && output_name_is_input))
         {
           return fail(fmt::format(
-              "Output '{}' reuses an input name but is connected through a node group.",
-              name));
+              "Output '{}' has an incompatible alias through a node group (source '{}').",
+              name,
+              expression));
         }
         if (expression != name) {
           r_equations.push_back(fmt::format("{} = {}", name, expression));
