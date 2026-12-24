@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cctype>
 #include <functional>
+#include <memory>
+#include <cstdint>
 #include <optional>
 #include <queue>
 #include <string>
@@ -71,11 +73,19 @@ enum class NetlistNodeKind {
   Reg,
   Rom,
   Ram,
+  GroupInput,
+  GroupOutput,
   Group,
 };
 
 static NetlistNodeKind netlist_node_kind(const bNode &node)
 {
+  if (node.is_group_input()) {
+    return NetlistNodeKind::GroupInput;
+  }
+  if (node.is_group_output()) {
+    return NetlistNodeKind::GroupOutput;
+  }
   if (node.typeinfo == nullptr) {
     return NetlistNodeKind::Unknown;
   }
@@ -292,31 +302,45 @@ static std::string constant_value(const bNode &node)
   return data->value;
 }
 
+struct NetlistGroupSocketValue {
+  std::string expression;
+  int width = 0;
+};
+
+struct NetlistGroupCompileResult {
+  std::unordered_map<std::string, NetlistGroupSocketValue> outputs;
+  std::vector<std::string> equations;
+  std::vector<std::pair<std::string, int>> variables;
+  bool cacheable = true;
+};
+
+struct NetlistCodegenSharedState {
+  std::unordered_set<std::string> used_names;
+  std::unordered_map<std::string, std::shared_ptr<const NetlistGroupCompileResult>> group_cache;
+  std::unordered_set<std::string> compiling_group_trees;
+  std::unordered_set<std::string> emitted_group_cache_keys;
+};
+
+struct NetlistGroupInstance {
+  std::shared_ptr<const NetlistGroupCompileResult> result;
+  std::string cache_key;
+  bool cacheable = false;
+};
+
 class NetlistCodeGenerator {
  public:
-  explicit NetlistCodeGenerator(const bNodeTree &tree) : tree_(tree) {}
+  explicit NetlistCodeGenerator(const bNodeTree &tree)
+      : tree_(tree),
+        shared_(std::make_shared<NetlistCodegenSharedState>()),
+        used_names_(shared_->used_names)
+  {
+  }
 
   bool generate(std::string &r_code, std::string &r_error)
   {
     error_ = &r_error;
-    if (!collect_nodes()) {
-      return false;
-    }
-    if (!collect_links()) {
-      return false;
-    }
-    if (!validate_input_sockets()) {
-      return false;
-    }
-    if (!collect_ports()) {
-      return false;
-    }
-    if (!build_symbols()) {
-      return false;
-    }
-
     std::vector<const bNode *> ordered_nodes;
-    if (!topological_order(ordered_nodes)) {
+    if (!prepare_graph(ordered_nodes)) {
       return false;
     }
 
@@ -333,8 +357,72 @@ class NetlistCodeGenerator {
   }
 
  private:
+  NetlistCodeGenerator(const bNodeTree &tree,
+                       std::shared_ptr<NetlistCodegenSharedState> shared,
+                       std::unordered_map<std::string, NetlistGroupSocketValue> group_inputs)
+      : tree_(tree),
+        shared_(std::move(shared)),
+        used_names_(shared_->used_names),
+        group_inputs_(std::move(group_inputs)),
+        is_group_tree_(true)
+  {
+  }
+
   const bNodeTree &tree_;
   std::string *error_ = nullptr;
+  std::shared_ptr<NetlistCodegenSharedState> shared_;
+  std::unordered_set<std::string> &used_names_;
+  std::unordered_map<std::string, NetlistGroupSocketValue> group_inputs_;
+  std::unordered_map<const bNode *, NetlistGroupInstance> group_results_by_node_;
+  std::unordered_set<const bNode *> group_output_nodes_;
+  bool is_group_tree_ = false;
+  bool cacheable_ = true;
+
+  bool prepare_graph(std::vector<const bNode *> &r_ordered_nodes)
+  {
+    return collect_nodes() && collect_links() && validate_input_sockets() && collect_ports() &&
+           build_symbols() && topological_order(r_ordered_nodes);
+  }
+
+  bool generate_group(NetlistGroupCompileResult &r_result)
+  {
+    std::vector<const bNode *> ordered_nodes;
+    if (!prepare_graph(ordered_nodes)) {
+      return false;
+    }
+
+    if (!generate_equations(ordered_nodes, r_result.equations) || !collect_variables()) {
+      return false;
+    }
+
+    const bNode *group_output = tree_.group_output_node();
+    if (group_output == nullptr) {
+      return fail(fmt::format("Netlist node group '{}' has no active Group Output node.",
+                              BKE_id_name(tree_.id)));
+    }
+
+    for (const bNodeSocket &socket : group_output->inputs) {
+      if (!socket.is_available()) {
+        continue;
+      }
+      const int width = input_width(socket);
+      if (width < 1) {
+        return false;
+      }
+      const std::string expression = input_expression(socket);
+      if (!error_->empty()) {
+        return false;
+      }
+      r_result.outputs.emplace(std::string(socket.identifier),
+                               NetlistGroupSocketValue{expression, width});
+    }
+
+    for (const std::string &name : variable_names_) {
+      r_result.variables.emplace_back(name, variable_widths_.at(name));
+    }
+    r_result.cacheable = cacheable_;
+    return true;
+  }
 
   InputLinks input_links_;
   std::unordered_map<const bNode *, NetlistNodeKind> kinds_;
@@ -351,7 +439,6 @@ class NetlistCodeGenerator {
   int width_query_depth_ = 0;
   std::vector<std::string> variable_names_;
   std::unordered_map<std::string, int> variable_widths_;
-  std::unordered_set<std::string> used_names_;
   bool fail(const std::string &message)
   {
     if (error_->empty()) {
@@ -376,8 +463,12 @@ class NetlistCodeGenerator {
         case NetlistNodeKind::Output:
           output_nodes_.push_back(&node);
           break;
+        case NetlistNodeKind::GroupInput:
+        case NetlistNodeKind::GroupOutput:
+          break;
         case NetlistNodeKind::Group:
-          return fail("Netlist node groups are not supported by the first code generator.");
+          operation_nodes_.push_back(&node);
+          break;
         case NetlistNodeKind::Constant:
         case NetlistNodeKind::Not:
         case NetlistNodeKind::And:
@@ -424,6 +515,9 @@ class NetlistCodeGenerator {
   {
     for (const bNode &node : tree_.nodes) {
       const NetlistNodeKind kind = kinds_.at(&node);
+      if (kind == NetlistNodeKind::GroupOutput) {
+        continue;
+      }
       for (const bNodeSocket &socket : node.inputs) {
         if (find_input_link(input_links_, socket) != nullptr) {
           continue;
@@ -535,6 +629,10 @@ class NetlistCodeGenerator {
         }
         continue;
       }
+      if (source_kind == NetlistNodeKind::Group) {
+        group_output_nodes_.insert(node);
+        continue;
+      }
       if (!is_operation(source_kind)) {
         return fail(fmt::format("Output '{}' is connected to an unsupported source node '{}'.",
                                 name,
@@ -565,6 +663,7 @@ class NetlistCodeGenerator {
       case NetlistNodeKind::Slice:
       case NetlistNodeKind::Reg:
       case NetlistNodeKind::Ram:
+      case NetlistNodeKind::Group:
         return true;
       default:
         return false;
@@ -584,6 +683,9 @@ class NetlistCodeGenerator {
   bool build_symbols()
   {
     for (const bNode *node : operation_nodes_) {
+      if (kinds_.at(node) == NetlistNodeKind::Group) {
+        continue;
+      }
       const std::vector<std::string> &targets = output_targets_[node];
       if (targets.size() == 1) {
         symbols_[node] = targets.front();
@@ -592,6 +694,92 @@ class NetlistCodeGenerator {
         symbols_[node] = make_internal_name();
       }
     }
+    return true;
+  }
+
+  bool group_instance(const bNode &group_node, const NetlistGroupInstance *&r_instance)
+  {
+    const auto existing = group_results_by_node_.find(&group_node);
+    if (existing != group_results_by_node_.end()) {
+      r_instance = &existing->second;
+      return true;
+    }
+
+    if (group_node.id == nullptr || GS(group_node.id->name) != ID_NT) {
+      return fail(fmt::format("Group node '{}' has no valid node tree.", group_node.name));
+    }
+    const bNodeTree *group_tree = reinterpret_cast<const bNodeTree *>(group_node.id);
+    if (group_tree->type != NTREE_NETLIST) {
+      return fail(fmt::format("Group '{}' is not a Netlist node tree.", group_node.name));
+    }
+
+    group_tree->ensure_topology_cache();
+    group_tree->ensure_interface_cache();
+
+    std::unordered_map<std::string, NetlistGroupSocketValue> group_inputs;
+    std::string cache_key = fmt::format(
+        "{}", reinterpret_cast<std::uintptr_t>(group_tree));
+
+    for (const bNodeTreeInterfaceSocket *interface_socket : group_tree->interface_inputs()) {
+      const std::string identifier = interface_socket->identifier;
+      const bNodeSocket *instance_socket = group_node.input_by_identifier(
+          UString(interface_socket->identifier));
+      if (instance_socket == nullptr || !instance_socket->is_available()) {
+        return fail(fmt::format("Group node '{}' is missing input '{}'.",
+                                group_node.name,
+                                interface_socket->name));
+      }
+
+      const int width = input_width(*instance_socket);
+      if (width < 1) {
+        return false;
+      }
+      const std::string expression = input_expression(*instance_socket);
+      if (!error_->empty()) {
+        return false;
+      }
+
+      group_inputs.emplace(identifier, NetlistGroupSocketValue{expression, width});
+      cache_key += fmt::format("|{}:{}|{}|{}:",
+                               identifier.size(),
+                               identifier,
+                               width,
+                               expression.size());
+      cache_key += expression;
+    }
+
+    const std::string group_tree_key = fmt::format(
+        "{}", reinterpret_cast<std::uintptr_t>(group_tree));
+    const auto cached = shared_->group_cache.find(cache_key);
+    if (cached != shared_->group_cache.end()) {
+      NetlistGroupInstance instance{cached->second, cache_key, true};
+      const auto inserted = group_results_by_node_.emplace(&group_node, std::move(instance));
+      r_instance = &inserted.first->second;
+      return true;
+    }
+
+    if (!shared_->compiling_group_trees.insert(group_tree_key).second) {
+      return fail(fmt::format("Recursive Netlist node group '{}' detected.",
+                              BKE_id_name(group_tree->id)));
+    }
+
+    NetlistCodeGenerator group_generator(*group_tree, shared_, std::move(group_inputs));
+    group_generator.error_ = error_;
+    NetlistGroupCompileResult result;
+    const bool generated = group_generator.generate_group(result);
+    shared_->compiling_group_trees.erase(group_tree_key);
+    if (!generated) {
+      return false;
+    }
+
+    const bool cacheable = result.cacheable;
+    auto compiled = std::make_shared<const NetlistGroupCompileResult>(std::move(result));
+    if (cacheable) {
+      shared_->group_cache.emplace(cache_key, compiled);
+    }
+    NetlistGroupInstance instance{compiled, cache_key, cacheable};
+    const auto inserted = group_results_by_node_.emplace(&group_node, std::move(instance));
+    r_instance = &inserted.first->second;
     return true;
   }
 
@@ -644,7 +832,8 @@ class NetlistCodeGenerator {
     }
 
     const NetlistNodeKind kind = kinds_.at(&node);
-    if (kind == NetlistNodeKind::Input || kind == NetlistNodeKind::Constant ||
+    if (kind == NetlistNodeKind::Input || kind == NetlistNodeKind::GroupInput ||
+        kind == NetlistNodeKind::Group || kind == NetlistNodeKind::Constant ||
         kind == NetlistNodeKind::Ram || kind == NetlistNodeKind::Select ||
         kind == NetlistNodeKind::Slice)
     {
@@ -739,6 +928,15 @@ class NetlistCodeGenerator {
 
     const bNode &node = socket.owner_node();
     const NetlistNodeKind kind = kinds_.at(&node);
+    if (kind == NetlistNodeKind::GroupInput) {
+      const auto input_it = group_inputs_.find(std::string(socket.identifier));
+      if (input_it == group_inputs_.end()) {
+        fail(fmt::format("Group input '{}' has no binding.", socket.name));
+        return 0;
+      }
+      width_cache_[&socket] = input_it->second.width;
+      return input_it->second.width;
+    }
     if (kind == NetlistNodeKind::Input) {
       const NodeNetlistData *data = netlist_node_data(node);
       /* Older files predate the signal_width field and load it as zero. Treat those as one-bit
@@ -760,6 +958,21 @@ class NetlistCodeGenerator {
         width_cache_[&socket] = width;
       }
       return width;
+    }
+    if (kind == NetlistNodeKind::Group) {
+      const NetlistGroupInstance *instance = nullptr;
+      if (!group_instance(node, instance)) {
+        return 0;
+      }
+      const auto output_it = instance->result->outputs.find(std::string(socket.identifier));
+      if (output_it == instance->result->outputs.end()) {
+        fail(fmt::format("Group '{}' has no output matching socket '{}'.",
+                         node.name,
+                         socket.name));
+        return 0;
+      }
+      width_cache_[&socket] = output_it->second.width;
+      return output_it->second.width;
     }
     if (kind == NetlistNodeKind::Constant) {
       const int width = literal_width(constant_value(node), fmt::format("Constant on node '{}'", node.name));
@@ -938,8 +1151,13 @@ class NetlistCodeGenerator {
       fail(fmt::format("Node '{}' is missing input socket '{}'.", node.name, socket_name));
       return {};
     }
+    return input_expression(*socket);
+  }
 
-    const bNodeLink *link = find_input_link(input_links_, *socket);
+  std::string input_expression(const bNodeSocket &socket)
+  {
+    const bNode &node = socket.owner_node();
+    const bNodeLink *link = find_input_link(input_links_, socket);
     if (link == nullptr) {
       const std::string value = netlist_socket_default_value(*socket);
       if (value.empty()) {
@@ -976,6 +1194,28 @@ class NetlistCodeGenerator {
 
     const bNode &source_node = source->owner_node();
     const NetlistNodeKind source_kind = kinds_.at(&source_node);
+    if (source_kind == NetlistNodeKind::GroupInput) {
+      const auto input_it = group_inputs_.find(std::string(source->identifier));
+      if (input_it == group_inputs_.end()) {
+        fail(fmt::format("Group input '{}' has no binding.", source->name));
+        return {};
+      }
+      return input_it->second.expression;
+    }
+    if (source_kind == NetlistNodeKind::Group) {
+      const NetlistGroupInstance *instance = nullptr;
+      if (!group_instance(source_node, instance)) {
+        return {};
+      }
+      const auto output_it = instance->result->outputs.find(std::string(source->identifier));
+      if (output_it == instance->result->outputs.end()) {
+        fail(fmt::format("Group '{}' has no output matching socket '{}'.",
+                         source_node.name,
+                         source->name));
+        return {};
+      }
+      return output_it->second.expression;
+    }
     if (source_kind == NetlistNodeKind::Input) {
       return signal_name(source_node);
     }
@@ -1186,6 +1426,30 @@ class NetlistCodeGenerator {
                           std::vector<std::string> &r_equations)
   {
     for (const bNode *node : ordered_nodes) {
+      if (kinds_.at(node) == NetlistNodeKind::Group) {
+        const NetlistGroupInstance *instance = nullptr;
+        if (!group_instance(*node, instance)) {
+          return false;
+        }
+        if (instance->cacheable &&
+            !shared_->emitted_group_cache_keys.insert(instance->cache_key).second)
+        {
+          continue;
+        }
+        if (!instance->cacheable) {
+          cacheable_ = false;
+        }
+        for (const auto &[name, width] : instance->result->variables) {
+          if (!add_variable(name, width)) {
+            return false;
+          }
+        }
+        r_equations.insert(r_equations.end(),
+                           instance->result->equations.begin(),
+                           instance->result->equations.end());
+        continue;
+      }
+
       const bNodeSocket *output = first_socket(node->outputs);
       if (output == nullptr) {
         return fail(fmt::format("Node '{}' has no output socket.", node->name));
@@ -1218,6 +1482,29 @@ class NetlistCodeGenerator {
       if (constant_it != output_constants_.end()) {
         r_equations.push_back(
             fmt::format("{} = {}", signal_name(*node), constant_it->second));
+        continue;
+      }
+
+      if (group_output_nodes_.contains(node)) {
+        const bNodeSocket *input = find_input_socket(*node, "Signal");
+        if (input == nullptr) {
+          return fail(fmt::format("Output node '{}' has no Signal input.", node->name));
+        }
+        const std::string expression = input_expression(*input);
+        if (!error_->empty()) {
+          return false;
+        }
+        const std::string name = signal_name(*node);
+        if (expression != name &&
+            std::find(input_names_.begin(), input_names_.end(), name) != input_names_.end())
+        {
+          return fail(fmt::format(
+              "Output '{}' reuses an input name but is connected through a node group.",
+              name));
+        }
+        if (expression != name) {
+          r_equations.push_back(fmt::format("{} = {}", name, expression));
+        }
       }
     }
 
@@ -1283,6 +1570,9 @@ class NetlistCodeGenerator {
     }
 
     for (const bNode *node : operation_nodes_) {
+      if (kinds_.at(node) == NetlistNodeKind::Group) {
+        continue;
+      }
       const bNodeSocket *output = first_socket(node->outputs);
       const int width = output ? output_width(*output) : 1;
       if (!add_variable(symbols_.at(node), width)) {
