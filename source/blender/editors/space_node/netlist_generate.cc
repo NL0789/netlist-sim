@@ -531,7 +531,9 @@ class NetlistCodeGenerator {
   {
     for (const bNode &node : tree_.nodes) {
       const NetlistNodeKind kind = kinds_.at(&node);
-      if (kind == NetlistNodeKind::GroupOutput) {
+      if (kind == NetlistNodeKind::Group || kind == NetlistNodeKind::GroupOutput) {
+        /* Group instance inputs are validated only when the corresponding Group Input output
+         * is actually used inside the referenced tree. */
         continue;
       }
       for (const bNodeSocket &socket : node.inputs) {
