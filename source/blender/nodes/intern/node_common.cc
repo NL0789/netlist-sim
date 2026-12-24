@@ -281,7 +281,20 @@ static BaseSocketDeclarationBuilder &build_interface_socket_declaration(
   BaseSocketDeclarationBuilder *decl = nullptr;
   if (base_typeinfo) {
     datatype = base_typeinfo->type;
-    switch (datatype) {
+
+    /* Netlist sockets use SOCK_STRING for their binary-string storage, but they must remain
+     * custom socket types on group instances. Treating them as ordinary String sockets loses
+     * their Netlist socket type and the matching default-value storage callbacks. */
+    if (ELEM(base_typeinfo->idname,
+             "NodeSocketNetlistSignal"_ustr,
+             "NodeSocketNetlistState"_ustr))
+    {
+      decl = &b.add_socket<decl::Custom>(name, identifier, in_out)
+                  .idname(io_socket.socket_type)
+                  .init_socket_fn(get_init_socket_fn(tree.tree_interface, io_socket));
+    }
+    else {
+      switch (datatype) {
       case SOCK_FLOAT: {
         const auto &value = node_interface::get_socket_data_as<bNodeSocketValueFloat>(io_socket);
         decl = &b.add_socket<decl::Float>(name, identifier, in_out)
@@ -427,6 +440,7 @@ static BaseSocketDeclarationBuilder &build_interface_socket_declaration(
                     .idname(io_socket.socket_type)
                     .init_socket_fn(get_init_socket_fn(tree.tree_interface, io_socket));
         break;
+      }
       }
     }
   }
