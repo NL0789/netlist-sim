@@ -1165,7 +1165,7 @@ class NetlistCodeGenerator {
         fail(fmt::format(
             "Input socket '{}' on node '{}' is neither connected nor assigned a binary "
             "constant.",
-            socket_name,
+            socket.name,
             node.name));
         return {};
       }
@@ -1173,7 +1173,7 @@ class NetlistCodeGenerator {
         fail(fmt::format(
             "Default value '{}' on input socket '{}' of node '{}' is not a binary value.",
             value,
-            socket_name,
+            socket.name,
             node.name));
         return {};
       }
@@ -1187,7 +1187,7 @@ class NetlistCodeGenerator {
     if (source == nullptr) {
       if (error_->empty()) {
         fail(fmt::format("Could not resolve the source of input '{}' on node '{}'.",
-                         socket_name,
+                         socket.name,
                          node.name));
       }
       return {};
@@ -1228,7 +1228,7 @@ class NetlistCodeGenerator {
     }
 
     fail(fmt::format("Input '{}' on node '{}' is connected to an unsupported source.",
-                     socket_name,
+                     socket.name,
                      node.name));
     return {};
   }
