@@ -30,6 +30,7 @@ static bool netlist_node_tree_socket_type_valid(
 
 static void netlist_node_tree_update(bNodeTree *ntree)
 {
+  bke::node_tree_set_output(*ntree);
   ntree_update_reroute_nodes(ntree);
 }
 
