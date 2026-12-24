@@ -319,7 +319,6 @@ struct NetlistCodegenSharedState {
   std::unordered_set<std::string> used_names;
   std::unordered_map<std::string, std::shared_ptr<const NetlistGroupCompileResult>> group_cache;
   std::unordered_set<std::string> compiling_group_trees;
-  std::unordered_set<std::string> emitted_group_cache_keys;
 };
 
 struct NetlistGroupInstance {
@@ -733,12 +732,24 @@ class NetlistCodeGenerator {
     group_tree->ensure_topology_cache();
     group_tree->ensure_interface_cache();
 
+    std::unordered_set<std::string> used_group_input_identifiers;
+    for (const bNode *group_input_node : group_tree->group_input_nodes()) {
+      for (const bNodeSocket &socket : group_input_node->outputs) {
+        if (socket.is_directly_linked()) {
+          used_group_input_identifiers.insert(socket.identifier);
+        }
+      }
+    }
+
     std::unordered_map<std::string, NetlistGroupSocketValue> group_inputs;
     std::string cache_key = fmt::format(
         "{}", reinterpret_cast<std::uintptr_t>(group_tree));
 
     for (const bNodeTreeInterfaceSocket *interface_socket : group_tree->interface_inputs()) {
       const std::string identifier = interface_socket->identifier;
+      if (!used_group_input_identifiers.contains(identifier)) {
+        continue;
+      }
       const bNodeSocket *instance_socket = group_node.input_by_identifier(
           UString(interface_socket->identifier));
       if (instance_socket == nullptr || !instance_socket->is_available()) {
