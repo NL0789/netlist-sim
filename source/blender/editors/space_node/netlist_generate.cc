@@ -17,6 +17,7 @@
 #include <queue>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -363,7 +364,8 @@ class NetlistCodeGenerator {
       : tree_(tree),
         shared_(std::move(shared)),
         used_names_(shared_->used_names),
-        group_inputs_(std::move(group_inputs))
+        group_inputs_(std::move(group_inputs)),
+        is_group_tree_(true)
   {
   }
 
@@ -374,6 +376,8 @@ class NetlistCodeGenerator {
   std::unordered_map<std::string, NetlistGroupSocketValue> group_inputs_;
   std::unordered_map<const bNode *, NetlistGroupInstance> group_results_by_node_;
   std::unordered_set<const bNode *> group_output_nodes_;
+  std::unordered_set<std::string> emitted_group_cache_keys_;
+  bool is_group_tree_ = false;
   bool cacheable_ = true;
 
   bool prepare_graph(std::vector<const bNode *> &r_ordered_nodes)
@@ -459,9 +463,21 @@ class NetlistCodeGenerator {
         case NetlistNodeKind::Reroute:
           break;
         case NetlistNodeKind::Input:
+          if (is_group_tree_) {
+            return fail(fmt::format(
+                "Input node '{}' is inside a Netlist node group. Use a Group Input node to expose "
+                "the signal.",
+                node.name));
+          }
           input_nodes_.push_back(&node);
           break;
         case NetlistNodeKind::Output:
+          if (is_group_tree_) {
+            return fail(fmt::format(
+                "Output node '{}' is inside a Netlist node group. Use a Group Output node to "
+                "expose the signal.",
+                node.name));
+          }
           output_nodes_.push_back(&node);
           break;
         case NetlistNodeKind::GroupInput:
@@ -1433,7 +1449,7 @@ class NetlistCodeGenerator {
           return false;
         }
         if (instance->cacheable &&
-            !shared_->emitted_group_cache_keys.insert(instance->cache_key).second)
+            !emitted_group_cache_keys_.insert(instance->cache_key).second)
         {
           continue;
         }
