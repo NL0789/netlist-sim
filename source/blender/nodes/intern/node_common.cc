@@ -295,152 +295,152 @@ static BaseSocketDeclarationBuilder &build_interface_socket_declaration(
     }
     else {
       switch (datatype) {
-      case SOCK_FLOAT: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueFloat>(io_socket);
-        decl = &b.add_socket<decl::Float>(name, identifier, in_out)
-                    .subtype(PropertySubType(value.subtype))
-                    .default_value(value.value)
-                    .min(value.min)
-                    .max(value.max);
-        break;
-      }
-      case SOCK_VECTOR: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueVector>(io_socket);
-        decl = &b.add_socket<decl::Vector>(name, identifier, in_out)
-                    .subtype(PropertySubType(value.subtype))
-                    .default_value(float4(value.value))
-                    .dimensions(value.dimensions)
-                    .min(value.min)
-                    .max(value.max);
-        break;
-      }
-      case SOCK_INT_VECTOR: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueIntVector>(
-            io_socket);
-        decl = &b.add_socket<decl::IntVector>(name, identifier, in_out)
-                    .subtype(PropertySubType(value.subtype))
-                    .default_value(int3(value.value))
-                    .dimensions(value.dimensions)
-                    .min(value.min)
-                    .max(value.max);
-        break;
-      }
-      case SOCK_RGBA: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueRGBA>(io_socket);
-        decl = &b.add_socket<decl::Color>(name, identifier, in_out).default_value(value.value);
-        break;
-      }
-      case SOCK_SHADER: {
-        decl = &b.add_socket<decl::Shader>(name, identifier, in_out);
-        break;
-      }
-      case SOCK_BOOLEAN: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueBoolean>(io_socket);
-        decl = &b.add_socket<decl::Bool>(name, identifier, in_out).default_value(value.value);
-        break;
-      }
-      case SOCK_ROTATION: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueRotation>(
-            io_socket);
-        decl = &b.add_socket<decl::Rotation>(name, identifier, in_out)
-                    .default_value(math::EulerXYZ(float3(value.value_euler)));
-        break;
-      }
-      case SOCK_MATRIX: {
-        decl = &b.add_socket<decl::Matrix>(name, identifier, in_out);
-        break;
-      }
-      case SOCK_INT: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueInt>(io_socket);
-        decl = &b.add_socket<decl::Int>(name, identifier, in_out)
-                    .subtype(PropertySubType(value.subtype))
-                    .default_value(value.value)
-                    .min(value.min)
-                    .max(value.max);
-        break;
-      }
-      case SOCK_STRING: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueString>(io_socket);
-        decl = &b.add_socket<decl::String>(name, identifier, in_out)
-                    .subtype(PropertySubType(value.subtype))
-                    .default_value(value.value);
-        break;
-      }
-      case SOCK_MENU: {
-        const auto &value = node_interface::get_socket_data_as<bNodeSocketValueMenu>(io_socket);
-        decl = &b.add_socket<decl::Menu>(name, identifier, in_out)
-                    .default_value(MenuValue(value.value))
-                    .expanded(io_socket.flag & NODE_INTERFACE_SOCKET_MENU_EXPANDED)
-                    .optional_label();
-        break;
-      }
-      case SOCK_OBJECT: {
-        decl = &b.add_socket<decl::Object>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_IMAGE: {
-        decl = &b.add_socket<decl::Image>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_GEOMETRY:
-        decl = &b.add_socket<decl::Geometry>(name, identifier, in_out);
-        break;
-      case SOCK_COLLECTION: {
-        decl = &b.add_socket<decl::Collection>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_TEXTURE: {
-        decl = &b.add_socket<decl::Texture>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_MATERIAL: {
-        decl = &b.add_socket<decl::Material>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_FONT: {
-        decl = &b.add_socket<decl::Font>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_SCENE: {
-        decl = &b.add_socket<decl::Scene>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_TEXT_ID: {
-        decl = &b.add_socket<decl::Text>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_MASK: {
-        decl = &b.add_socket<decl::Mask>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_SOUND: {
-        decl = &b.add_socket<decl::Sound>(name, identifier, in_out)
-                    .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
-        break;
-      }
-      case SOCK_BUNDLE: {
-        decl = &b.add_socket<decl::Bundle>(name, identifier, in_out);
-        break;
-      }
-      case SOCK_CLOSURE: {
-        decl = &b.add_socket<decl::Closure>(name, identifier, in_out);
-        break;
-      }
-      case SOCK_CUSTOM: {
-        decl = &b.add_socket<decl::Custom>(name, identifier, in_out)
-                    .idname(io_socket.socket_type)
-                    .init_socket_fn(get_init_socket_fn(tree.tree_interface, io_socket));
-        break;
-      }
+        case SOCK_FLOAT: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueFloat>(io_socket);
+          decl = &b.add_socket<decl::Float>(name, identifier, in_out)
+                      .subtype(PropertySubType(value.subtype))
+                      .default_value(value.value)
+                      .min(value.min)
+                      .max(value.max);
+          break;
+        }
+        case SOCK_VECTOR: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueVector>(io_socket);
+          decl = &b.add_socket<decl::Vector>(name, identifier, in_out)
+                      .subtype(PropertySubType(value.subtype))
+                      .default_value(float4(value.value))
+                      .dimensions(value.dimensions)
+                      .min(value.min)
+                      .max(value.max);
+          break;
+        }
+        case SOCK_INT_VECTOR: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueIntVector>(
+              io_socket);
+          decl = &b.add_socket<decl::IntVector>(name, identifier, in_out)
+                      .subtype(PropertySubType(value.subtype))
+                      .default_value(int3(value.value))
+                      .dimensions(value.dimensions)
+                      .min(value.min)
+                      .max(value.max);
+          break;
+        }
+        case SOCK_RGBA: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueRGBA>(io_socket);
+          decl = &b.add_socket<decl::Color>(name, identifier, in_out).default_value(value.value);
+          break;
+        }
+        case SOCK_SHADER: {
+          decl = &b.add_socket<decl::Shader>(name, identifier, in_out);
+          break;
+        }
+        case SOCK_BOOLEAN: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueBoolean>(io_socket);
+          decl = &b.add_socket<decl::Bool>(name, identifier, in_out).default_value(value.value);
+          break;
+        }
+        case SOCK_ROTATION: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueRotation>(
+              io_socket);
+          decl = &b.add_socket<decl::Rotation>(name, identifier, in_out)
+                      .default_value(math::EulerXYZ(float3(value.value_euler)));
+          break;
+        }
+        case SOCK_MATRIX: {
+          decl = &b.add_socket<decl::Matrix>(name, identifier, in_out);
+          break;
+        }
+        case SOCK_INT: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueInt>(io_socket);
+          decl = &b.add_socket<decl::Int>(name, identifier, in_out)
+                      .subtype(PropertySubType(value.subtype))
+                      .default_value(value.value)
+                      .min(value.min)
+                      .max(value.max);
+          break;
+        }
+        case SOCK_STRING: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueString>(io_socket);
+          decl = &b.add_socket<decl::String>(name, identifier, in_out)
+                      .subtype(PropertySubType(value.subtype))
+                      .default_value(value.value);
+          break;
+        }
+        case SOCK_MENU: {
+          const auto &value = node_interface::get_socket_data_as<bNodeSocketValueMenu>(io_socket);
+          decl = &b.add_socket<decl::Menu>(name, identifier, in_out)
+                      .default_value(MenuValue(value.value))
+                      .expanded(io_socket.flag & NODE_INTERFACE_SOCKET_MENU_EXPANDED)
+                      .optional_label();
+          break;
+        }
+        case SOCK_OBJECT: {
+          decl = &b.add_socket<decl::Object>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_IMAGE: {
+          decl = &b.add_socket<decl::Image>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_GEOMETRY:
+          decl = &b.add_socket<decl::Geometry>(name, identifier, in_out);
+          break;
+        case SOCK_COLLECTION: {
+          decl = &b.add_socket<decl::Collection>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_TEXTURE: {
+          decl = &b.add_socket<decl::Texture>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_MATERIAL: {
+          decl = &b.add_socket<decl::Material>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_FONT: {
+          decl = &b.add_socket<decl::Font>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_SCENE: {
+          decl = &b.add_socket<decl::Scene>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_TEXT_ID: {
+          decl = &b.add_socket<decl::Text>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_MASK: {
+          decl = &b.add_socket<decl::Mask>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_SOUND: {
+          decl = &b.add_socket<decl::Sound>(name, identifier, in_out)
+                      .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
+          break;
+        }
+        case SOCK_BUNDLE: {
+          decl = &b.add_socket<decl::Bundle>(name, identifier, in_out);
+          break;
+        }
+        case SOCK_CLOSURE: {
+          decl = &b.add_socket<decl::Closure>(name, identifier, in_out);
+          break;
+        }
+        case SOCK_CUSTOM: {
+          decl = &b.add_socket<decl::Custom>(name, identifier, in_out)
+                      .idname(io_socket.socket_type)
+                      .init_socket_fn(get_init_socket_fn(tree.tree_interface, io_socket));
+          break;
+        }
       }
     }
   }
