@@ -374,6 +374,7 @@ class NetlistCodeGenerator {
   std::unordered_set<std::string> &used_names_;
   std::unordered_map<std::string, NetlistGroupSocketValue> group_inputs_;
   std::unordered_map<const bNode *, NetlistGroupInstance> group_results_by_node_;
+  std::unordered_map<const bNodeTree *, std::unordered_set<std::string>> used_group_input_cache_;
   std::unordered_set<const bNode *> group_output_nodes_;
   std::unordered_set<std::string> emitted_group_cache_keys_;
   bool is_group_tree_ = false;
@@ -383,6 +384,34 @@ class NetlistCodeGenerator {
   {
     return collect_nodes() && collect_links() && validate_input_sockets() && collect_ports() &&
            build_symbols() && topological_order(r_ordered_nodes);
+  }
+
+  bool group_input_is_used(const bNode &group_node, const bNodeSocket &instance_socket)
+  {
+    if (group_node.id == nullptr || GS(group_node.id->name) != ID_NT) {
+      return true;
+    }
+    const bNodeTree *group_tree = reinterpret_cast<const bNodeTree *>(group_node.id);
+    if (group_tree->type != NTREE_NETLIST) {
+      return true;
+    }
+
+    auto cache_it = used_group_input_cache_.find(group_tree);
+    if (cache_it == used_group_input_cache_.end()) {
+      group_tree->ensure_topology_cache();
+      std::unordered_set<std::string> used_identifiers;
+      for (const bNode *group_input_node : group_tree->group_input_nodes()) {
+        for (const bNodeSocket &output_socket : group_input_node->outputs) {
+          if (output_socket.is_directly_linked()) {
+            used_identifiers.insert(output_socket.identifier);
+          }
+        }
+      }
+      cache_it = used_group_input_cache_
+                     .emplace(group_tree, std::move(used_identifiers))
+                     .first;
+    }
+    return cache_it->second.contains(instance_socket.identifier);
   }
 
   bool generate_group(NetlistGroupCompileResult &r_result)
@@ -734,24 +763,12 @@ class NetlistCodeGenerator {
     group_tree->ensure_topology_cache();
     group_tree->ensure_interface_cache();
 
-    std::unordered_set<std::string> used_group_input_identifiers;
-    for (const bNode *group_input_node : group_tree->group_input_nodes()) {
-      for (const bNodeSocket &socket : group_input_node->outputs) {
-        if (socket.is_directly_linked()) {
-          used_group_input_identifiers.insert(socket.identifier);
-        }
-      }
-    }
-
     std::unordered_map<std::string, NetlistGroupSocketValue> group_inputs;
     std::string cache_key = fmt::format(
         "{}", reinterpret_cast<std::uintptr_t>(group_tree));
 
     for (const bNodeTreeInterfaceSocket *interface_socket : group_tree->interface_inputs()) {
       const std::string identifier = interface_socket->identifier;
-      if (!used_group_input_identifiers.contains(identifier)) {
-        continue;
-      }
       const bNodeSocket *instance_socket = group_node.input_by_identifier(
           UString(interface_socket->identifier));
       if (instance_socket == nullptr || !instance_socket->is_available()) {
@@ -759,7 +776,9 @@ class NetlistCodeGenerator {
                                 group_node.name,
                                 interface_socket->name));
       }
-
+      if (!group_input_is_used(group_node, *instance_socket)) {
+        continue;
+      }
       const int width = input_width(*instance_socket);
       if (width < 1) {
         return false;
@@ -1124,7 +1143,10 @@ class NetlistCodeGenerator {
     for (const auto &[input_socket, link] : input_links_) {
       const bNode &to_node = input_socket->owner_node();
       const auto to_it = node_indices.find(&to_node);
-      if (to_it == node_indices.end() || is_state_socket(*input_socket)) {
+      if (to_it == node_indices.end() || is_state_socket(*input_socket) ||
+          (kinds_.at(&to_node) == NetlistNodeKind::Group &&
+           !group_input_is_used(to_node, *input_socket)))
+      {
         continue;
       }
 
