@@ -613,10 +613,14 @@ static void node_reroute_declare(nodes::NodeDeclarationBuilder &b)
       .structure_type(nodes::StructureType::Dynamic);
 }
 
-static void node_reroute_init(bNodeTree * /*ntree*/, bNode *node)
+static void node_reroute_init(bNodeTree *ntree, bNode *node)
 {
   NodeReroute *data = MEM_new<NodeReroute>(__func__);
-  STRNCPY(data->type_idname, "NodeSocketColor");
+  const char *socket_type = "NodeSocketColor";
+  if (ntree != nullptr && ntree->type == NTREE_NETLIST) {
+    socket_type = "NodeSocketNetlistSignal";
+  }
+  STRNCPY(data->type_idname, socket_type);
   node->storage = data;
 }
 
