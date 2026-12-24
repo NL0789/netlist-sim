@@ -8,6 +8,8 @@
 
 #include "BKE_node.hh"
 
+#include "node_common.h"
+
 #include "BLT_translation.hh"
 
 #include "RNA_prototypes.hh"
@@ -26,6 +28,11 @@ static bool netlist_node_tree_socket_type_valid(
          socket_type->idname == "NodeSocketNetlistState"_ustr;
 }
 
+static void netlist_node_tree_update(bNodeTree *ntree)
+{
+  ntree_update_reroute_nodes(ntree);
+}
+
 void register_node_tree_type_netlist()
 {
   bke::bNodeTreeType *tt = ntreeType_Netlist =
@@ -40,6 +47,7 @@ void register_node_tree_type_netlist()
 
   tt->rna_ext.srna = RNA_NetlistNodeTree;
   tt->valid_socket_type = netlist_node_tree_socket_type_valid;
+  tt->update = netlist_node_tree_update;
 
   bke::node_tree_type_add(*tt);
 }
