@@ -318,6 +318,8 @@ struct NetlistGroupCompileResult {
 struct NetlistCodegenSharedState {
   std::unordered_set<std::string> used_names;
   std::unordered_map<std::string, std::shared_ptr<const NetlistGroupCompileResult>> group_cache;
+  /* Track emitted groups across nested generators to avoid duplicate equations. */
+  std::unordered_set<std::string> emitted_group_cache_keys;
   std::unordered_set<std::string> compiling_group_trees;
 };
 
@@ -376,7 +378,6 @@ class NetlistCodeGenerator {
   std::unordered_map<const bNode *, NetlistGroupInstance> group_results_by_node_;
   std::unordered_map<const bNodeTree *, std::unordered_set<std::string>> used_group_input_cache_;
   std::unordered_set<const bNode *> group_output_nodes_;
-  std::unordered_set<std::string> emitted_group_cache_keys_;
   bool is_group_tree_ = false;
   bool cacheable_ = true;
 
@@ -1484,7 +1485,7 @@ class NetlistCodeGenerator {
           return false;
         }
         if (instance->cacheable &&
-            !emitted_group_cache_keys_.insert(instance->cache_key).second)
+            !shared_->emitted_group_cache_keys.insert(instance->cache_key).second)
         {
           continue;
         }
