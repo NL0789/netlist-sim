@@ -20,7 +20,7 @@ The minimal editor configuration registers:
 - Text Editor and Script Editor
 - File Browser (for opening and saving `.blend` files)
 - Outliner
-- Top Bar and Status Bar
+- Top Bar (application menus and file operations)
 
 Other editor modules are excluded from the build. The standard Blender Lite options also disable optional systems such as Cycles, audio, USD/Hydra, Alembic, Freestyle, fluid/ocean simulation, XR, and the optional 3D file-format importers.
 
@@ -30,11 +30,10 @@ The install contains Blender's startup operators/UI modules, shared Python modul
 
 ## Enable Node Wrangler
 
-Node Wrangler is included but is not automatically enabled. In the Python Console, run:
+Node Wrangler is included but is not automatically enabled. Since the Python Console and Preferences editor are omitted, enable it once from a terminal after building:
 
-```python
-import addon_utils
-addon_utils.enable("node_wrangler", default_set=True, persistent=True)
+```bash
+../build_linux_netlist/bin/blender --background --python-expr "import bpy, addon_utils; addon_utils.enable('node_wrangler', default_set=True, persistent=True); bpy.ops.wm.save_userpref()"
 ```
 
 The enabled state is saved in the user preferences.
