@@ -25,6 +25,8 @@ The minimal editor configuration registers:
 
 Other editor modules are excluded from the build. The standard Blender Lite options also disable optional systems such as Cycles, audio, USD/Hydra, Alembic, Freestyle, fluid/ocean simulation, XR, and the optional 3D file-format importers.
 
+In addition, the `WITH_NETLIST_MINIMAL` CMake path excludes the Composite, Function, Geometry, Shader and Texture node libraries and registers only Netlist plus Blender's generic node types. This removes roughly 546 node-family translation units from the build graph. The shared Blender core (including much of `blenkernel`, dependency graph, rendering, compositing runtime, sequencer, geometry, GPU, DNA and RNA) is still present, so the total build can remain large.
+
 The install contains Blender's startup operators/UI modules, shared Python modules, the Python text templates, and only the Node Wrangler add-on under `scripts/addons_core`. Other bundled add-ons, presets, and script collections are not installed.
 
 ## Enable Node Wrangler
