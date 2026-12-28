@@ -41,6 +41,9 @@
 #include "ED_node.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
+#if !defined(WITH_NETLIST_MINIMAL)
+#  include "ED_sequencer.hh"
+#endif
 
 #include "RNA_access.hh"
 #include "RNA_enum_types.hh"
