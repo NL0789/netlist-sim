@@ -41,7 +41,6 @@
 #include "ED_node.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
-#include "ED_sequencer.hh"
 
 #include "RNA_access.hh"
 #include "RNA_enum_types.hh"
@@ -1995,7 +1994,9 @@ void ED_screen_animation_timer(
     sad->scene = scene;
     sad->view_layer = view_layer;
 
+#if !defined(WITH_NETLIST_MINIMAL)
     sad->do_scene_syncing = ed::vse::is_scene_time_sync_needed(*C);
+#endif
 
     sad->sfra = scene->r.cfra;
     /* Make sure that were are inside the scene or preview frame range. */
