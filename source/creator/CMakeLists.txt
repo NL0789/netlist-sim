@@ -457,12 +457,49 @@ endif()
 if(WITH_PYTHON)
   if(WITH_NETLIST_MINIMAL)
     # Keep only Python support required by the retained editors and Node Wrangler.
+    # Install only the Python startup modules needed by the retained editors.
+    # The custom package initializers import only the modules listed here.
     install(
-      DIRECTORY
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui
-      DESTINATION ${TARGETDIR_VER}/scripts/startup
-      PATTERN "__pycache__" EXCLUDE
+      FILES
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators/file.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators/geometry_nodes.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators/node.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators/wm.py
+      DESTINATION ${TARGETDIR_VER}/scripts/startup/bl_operators
+    )
+    install(
+      FILES
+        ${CMAKE_SOURCE_DIR}/build_files/cmake/config/blender_netlist_minimal_bl_operators_init.py
+      DESTINATION ${TARGETDIR_VER}/scripts/startup/bl_operators
+      RENAME __init__.py
+    )
+    install(
+      FILES
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/anim.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/generic_ui_list.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/node_add_menu.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/node_add_menu_netlist.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_data_grease_pencil.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_data_light.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_grease_pencil_common.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_material.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_paint_common.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_world.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_filebrowser.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_node.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_outliner.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_properties.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_text.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_toolsystem_common.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_topbar.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/utils.py
+      DESTINATION ${TARGETDIR_VER}/scripts/startup/bl_ui
+    )
+    install(
+      FILES
+        ${CMAKE_SOURCE_DIR}/build_files/cmake/config/blender_netlist_minimal_bl_ui_init.py
+      DESTINATION ${TARGETDIR_VER}/scripts/startup/bl_ui
+      RENAME __init__.py
     )
     install(
       FILES
@@ -1947,39 +1984,45 @@ unset(TARGETDIR_TEXT)
 # -----------------------------------------------------------------------------
 # Geometry Icons
 
-# Geometry icons.
-get_property(_icon_names GLOBAL PROPERTY ICON_GEOM_NAMES)
-set(_icon_files "")
-foreach(_f ${_icon_names})
-  list(APPEND _icon_files
-    "${CMAKE_SOURCE_DIR}/release/datafiles/icons/${_f}.dat"
+# Geometry node icons are not needed by the Netlist-only editor profile.
+if(NOT WITH_NETLIST_MINIMAL)
+  get_property(_icon_names GLOBAL PROPERTY ICON_GEOM_NAMES)
+  set(_icon_files "")
+  foreach(_f ${_icon_names})
+    list(APPEND _icon_files
+      "${CMAKE_SOURCE_DIR}/release/datafiles/icons/${_f}.dat"
+    )
+  endforeach()
+  install(
+    FILES ${_icon_files}
+    DESTINATION ${TARGETDIR_VER}/datafiles/icons
   )
-endforeach()
-install(
-  FILES ${_icon_files}
-  DESTINATION ${TARGETDIR_VER}/datafiles/icons
-)
 
-unset(_icon_names)
-unset(_icon_files)
-unset(_f)
+  unset(_icon_names)
+  unset(_icon_files)
+  unset(_f)
+endif()
 
 
 # -----------------------------------------------------------------------------
 # Studio Lights
 
-install(
-  DIRECTORY ${CMAKE_SOURCE_DIR}/release/datafiles/studiolights
-  DESTINATION ${TARGETDIR_VER}/datafiles
-)
+# Studio Lights are used by the 3D View, which is not part of this profile.
+if(NOT WITH_NETLIST_MINIMAL)
+  install(
+    DIRECTORY ${CMAKE_SOURCE_DIR}/release/datafiles/studiolights
+    DESTINATION ${TARGETDIR_VER}/datafiles
+  )
+endif()
 
 
 # -----------------------------------------------------------------------------
 # Bundle assets
 
+# Bundled brush and node assets are outside the Netlist-only workflow.
 set(ASSET_BUNDLE_DIR ${CMAKE_SOURCE_DIR}/assets/)
 
-if(EXISTS "${ASSET_BUNDLE_DIR}")
+if(EXISTS "${ASSET_BUNDLE_DIR}" AND NOT WITH_NETLIST_MINIMAL)
   install(
     DIRECTORY ${ASSET_BUNDLE_DIR}
     DESTINATION ${TARGETDIR_VER}/datafiles/assets
