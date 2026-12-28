@@ -1,0 +1,47 @@
+# Netlist-minimal Blender build
+
+This profile is intended for a Blender build used mainly for Netlist node graphs.
+
+## Build on Linux
+
+From the repository root:
+
+```bash
+make netlist ninja
+```
+
+The build uses a separate directory, `../build_linux_netlist`, so it does not overwrite a normal Blender build. Omit `ninja` to use the default Makefiles generator.
+
+## Included UI
+
+The minimal editor configuration registers:
+
+- Node Editor (including the Netlist tree)
+- Text Editor and Script Editor
+- Python Console
+- File Browser (for opening and saving `.blend` files)
+- Outliner
+- Top Bar and Status Bar
+
+Other editor modules are excluded from the build. The standard Blender Lite options also disable optional systems such as Cycles, audio, USD/Hydra, Alembic, Freestyle, fluid/ocean simulation, XR, and the optional 3D file-format importers.
+
+The install contains Blender's startup operators/UI modules, shared Python modules, and only the Node Wrangler add-on under `scripts/addons_core`. Other bundled add-ons, presets, templates, and script collections are not installed.
+
+## Enable Node Wrangler
+
+Node Wrangler is included but is not automatically enabled. In the Python Console, run:
+
+```python
+import addon_utils
+addon_utils.enable("node_wrangler", default_set=True, persistent=True)
+```
+
+The enabled state is saved in the user preferences.
+
+## Deliberate compatibility limits
+
+This is an editor-focused build, not a replacement file format. Blender's shared DNA/RNA, node infrastructure, window manager, file loader/saver, and core data-block code remain because the retained editors and existing `.blend` files depend on them.
+
+The sequencer editor library is still compiled as a shared dependency of Blender's screen/context code, but the Sequencer area is not registered in the minimal UI. Removing that last dependency requires separating shared screen code from Sequencer-specific helpers.
+
+Files that rely on omitted editor areas (for example the 3D View, Properties, Image Editor, or Graph Editor) are outside this build's supported workflow. The normal Blender build remains unchanged: `WITH_NETLIST_MINIMAL` defaults to `OFF`.
