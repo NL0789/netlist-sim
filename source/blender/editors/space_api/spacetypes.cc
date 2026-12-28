@@ -72,8 +72,6 @@ void ED_spacetypes_init()
   ED_spacetype_file();
   ED_spacetype_script();
   ED_spacetype_text();
-  ED_spacetype_console();
-  ED_spacetype_statusbar();
   ED_spacetype_topbar();
 
   /* Register only the shared operators required by the retained editors. */
