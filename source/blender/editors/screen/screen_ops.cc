@@ -70,6 +70,9 @@
 #include "ED_scene.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
+#if !defined(WITH_NETLIST_MINIMAL)
+#  include "ED_sequencer.hh"
+#endif
 #include "ED_space_graph.hh"
 #include "ED_undo.hh"
 #include "ED_view3d.hh"
