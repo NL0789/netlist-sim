@@ -25,7 +25,7 @@ The minimal editor configuration registers:
 
 Other editor modules are excluded from the build. The standard Blender Lite options also disable optional systems such as Cycles, audio, USD/Hydra, Alembic, Freestyle, fluid/ocean simulation, XR, and the optional 3D file-format importers.
 
-The install contains Blender's startup operators/UI modules, shared Python modules, and only the Node Wrangler add-on under `scripts/addons_core`. Other bundled add-ons, presets, templates, and script collections are not installed.
+The install contains Blender's startup operators/UI modules, shared Python modules, the Python text templates, and only the Node Wrangler add-on under `scripts/addons_core`. Other bundled add-ons, presets, and script collections are not installed.
 
 ## Enable Node Wrangler
 
