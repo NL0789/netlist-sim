@@ -12,6 +12,7 @@ if(WITH_BLENDER)
     add_subdirectory(gizmo_library)
     add_subdirectory(id_management)
     add_subdirectory(interface)
+    add_subdirectory(mask) # Required by the generic transform editor library.
     add_subdirectory(space_api)
     add_subdirectory(space_console)
     add_subdirectory(space_file)
