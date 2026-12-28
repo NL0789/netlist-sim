@@ -18,7 +18,6 @@ The minimal editor configuration registers:
 
 - Node Editor (including the Netlist tree)
 - Text Editor and Script Editor
-- Python Console
 - File Browser (for opening and saving `.blend` files)
 - Outliner
 - Top Bar and Status Bar
@@ -44,6 +43,6 @@ The enabled state is saved in the user preferences.
 
 This is an editor-focused build, not a replacement file format. Blender's shared DNA/RNA, node infrastructure, window manager, file loader/saver, and core data-block code remain because the retained editors and existing `.blend` files depend on them.
 
-The sequencer editor library is still compiled as a shared dependency of Blender's screen/context code, but the Sequencer area is not registered in the minimal UI. Removing that last dependency requires separating shared screen code from Sequencer-specific helpers.
+The Sequencer editor library is excluded from the minimal build and its area is not registered. A smaller part of Blender's shared sequencer data/runtime library remains because the file format and shared node/screen context code still reference sequence data. The named workspaces (Layout, Modeling, Scripting, etc.) are saved UI layouts in `startup.blend`, not separate CMake targets; the editor code they use is what this profile excludes.
 
 Files that rely on omitted editor areas (for example the 3D View, Properties, Image Editor, or Graph Editor) are outside this build's supported workflow. The normal Blender build remains unchanged: `WITH_NETLIST_MINIMAL` defaults to `OFF`.
