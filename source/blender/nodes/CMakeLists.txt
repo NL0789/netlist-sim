@@ -53,6 +53,10 @@ else()
   add_subdirectory(netlist)
 endif()
 
+if(WITH_NETLIST_MINIMAL)
+  add_definitions(-DWITH_NETLIST_MINIMAL)
+endif()
+
 set(INC
   PUBLIC .
   composite
