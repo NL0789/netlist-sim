@@ -15,6 +15,7 @@ Blender Convenience Targets
    * debug:         Build a debug binary.
    * full:          Enable all supported dependencies & options.
    * lite:          Disable non essential features for a smaller binary and faster build.
+   * netlist:       Build a reduced Blender for Netlist, scripting, files and Outliner.
    * release:       Complete build with all options enabled including CUDA and Optix, matching the releases on blender.org
    * headless:      Build without an interface (renderfarm or server automation).
    * cycles:        Build Cycles standalone only, without Blender.
@@ -298,6 +299,11 @@ ifneq "$(filter lite, $(MAKECMDGOALS))" ""
 	BUILD_DIR:=$(BUILD_DIR)_lite
 	CMAKE_CONFIG_ARGS:=-C"$(BLENDER_DIR)/build_files/cmake/config/blender_lite.cmake" $(CMAKE_CONFIG_ARGS)
 endif
+
+ifneq "$(filter netlist, $(MAKECMDGOALS))" ""
+	BUILD_DIR:=$(BUILD_DIR)_netlist
+	CMAKE_CONFIG_ARGS:=-C"$(BLENDER_DIR)/build_files/cmake/config/blender_netlist_minimal.cmake" $(CMAKE_CONFIG_ARGS)
+endif
 ifneq "$(filter release, $(MAKECMDGOALS))" ""
 	BUILD_DIR:=$(BUILD_DIR)_release
 	CMAKE_CONFIG_ARGS:=-C"$(BLENDER_DIR)/build_files/cmake/config/blender_release.cmake" $(CMAKE_CONFIG_ARGS)
@@ -418,6 +424,7 @@ all: .FORCE
 debug: all
 full: all
 lite: all
+netlist: all
 release: all
 cycles: all
 headless: all
