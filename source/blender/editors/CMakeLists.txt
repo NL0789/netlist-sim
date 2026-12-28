@@ -18,7 +18,6 @@ if(WITH_BLENDER)
     add_subdirectory(space_node)
     add_subdirectory(space_outliner)
     add_subdirectory(space_script)
-    add_subdirectory(space_sequencer) # Shared screen/editor context dependency.
     add_subdirectory(space_text)
     add_subdirectory(space_topbar)
     add_subdirectory(screen)
