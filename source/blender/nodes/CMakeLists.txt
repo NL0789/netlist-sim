@@ -40,6 +40,9 @@ function(add_node_discovery
 endfunction()
 
 if(WITH_NETLIST_MINIMAL)
+  # Geometry node support code is still referenced by Blender's generic node
+  # editor and node-tree update paths, but its node types are not registered.
+  add_subdirectory(geometry)
   add_subdirectory(netlist)
 else()
   add_subdirectory(composite)
@@ -194,7 +197,10 @@ set(SRC
 )
 
 if(WITH_NETLIST_MINIMAL)
-  set(_NODE_FAMILY_LIBS bf_nodes_netlist)
+  set(_NODE_FAMILY_LIBS
+    bf_nodes_geometry
+    bf_nodes_netlist
+  )
 else()
   set(_NODE_FAMILY_LIBS
     bf_nodes_composite
@@ -206,32 +212,7 @@ else()
   )
 endif()
 
-if(WITH_NETLIST_MINIMAL)
-  # These sources implement other node-tree families and are not needed by
-  # the Netlist tree editor or Netlist code generation.
-  list(REMOVE_ITEM SRC
-    intern/bundle_type.cc
-    intern/compositor_gizmos.cc
-    intern/compositor_nodes_caller_ui.cc
-    intern/compositor_nodes_srna.cc
-    intern/geometry_nodes_bundle.cc
-    intern/geometry_nodes_caller_ui.cc
-    intern/geometry_nodes_closure.cc
-    intern/geometry_nodes_closure_zone.cc
-    intern/geometry_nodes_execute.cc
-    intern/geometry_nodes_foreach_geometry_element_zone.cc
-    intern/geometry_nodes_lazy_function.cc
-    intern/geometry_nodes_list.cc
-    intern/geometry_nodes_physics_bundles.cc
-    intern/geometry_nodes_repeat_zone.cc
-    intern/geometry_nodes_srna.cc
-    intern/geometry_nodes_warning.cc
-    intern/node_geometry_exec.cc
-    intern/shader_nodes_inline.cc
-    intern/volume_grid_function_eval.cc
-  )
-  add_definitions(-DWITH_NETLIST_MINIMAL)
-endif()
+
 
 set(LIB
   PRIVATE bf::blenkernel
