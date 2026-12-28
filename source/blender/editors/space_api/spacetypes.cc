@@ -66,6 +66,39 @@ void ED_spacetypes_init()
   /* UI unit is a variable, may be used in some space type initialization. */
   U.widget_unit = 20;
 
+#if defined(WITH_NETLIST_MINIMAL)
+  ED_spacetype_outliner();
+  ED_spacetype_node();
+  ED_spacetype_file();
+  ED_spacetype_script();
+  ED_spacetype_text();
+  ED_spacetype_console();
+  ED_spacetype_statusbar();
+  ED_spacetype_topbar();
+
+  /* Register only the shared operators required by the retained editors. */
+  ED_operatortypes_workspace();
+  ED_operatortypes_screen();
+  asset::operatortypes_asset();
+  ED_operatortypes_edutils();
+
+  ui::ED_operatortypes_view2d();
+  ui::operatortypes_ui();
+  ED_screen_user_menu_register();
+  ui::uilisttypes_ui();
+
+  /* Generic gizmos used by the retained editors. */
+  ED_gizmotypes_button_2d();
+  ED_gizmotypes_dial_3d();
+  ED_gizmotypes_move_3d();
+  ED_gizmotypes_arrow_3d();
+  ED_gizmotypes_preselect_3d();
+  ED_gizmotypes_primitive_3d();
+  ED_gizmotypes_blank_3d();
+  ED_gizmotypes_cage_2d();
+  ED_gizmotypes_cage_3d();
+  ED_gizmotypes_snap_3d();
+#else
   /* Create space types. */
   ED_spacetype_outliner();
   ED_spacetype_view3d();
@@ -136,6 +169,7 @@ void ED_spacetypes_init()
   ED_gizmotypes_cage_2d();
   ED_gizmotypes_cage_3d();
   ED_gizmotypes_snap_3d();
+#endif
 
   /* Register types for operators and gizmos. */
   for (const std::unique_ptr<SpaceType> &type : BKE_spacetypes_list()) {
@@ -152,6 +186,10 @@ void ED_spacetypes_init()
 void ED_spacemacros_init()
 {
   using namespace blender::ed;
+#if defined(WITH_NETLIST_MINIMAL)
+  ED_operatormacros_node();
+  ED_operatormacros_file();
+#else
   /* Macros must go last since they reference other operators.
    * They need to be registered after python operators too. */
   ED_operatormacros_armature();
@@ -172,6 +210,7 @@ void ED_spacemacros_init()
   ED_operatormacros_paint();
   ED_operatormacros_grease_pencil();
   ED_operatormacros_nla();
+#endif
 
   /* Register dropboxes (can use macros). */
   ui::dropboxes_ui();
@@ -185,6 +224,12 @@ void ED_spacemacros_init()
 void ED_spacetypes_keymap(wmKeyConfig *keyconf)
 {
   using namespace blender::ed;
+#if defined(WITH_NETLIST_MINIMAL)
+  ED_keymap_screen(keyconf);
+  ui::ED_keymap_view2d(keyconf);
+  ui::keymap_ui(keyconf);
+  transform::keymap_transform(keyconf);
+#else
   ED_keymap_screen(keyconf);
   ED_keymap_anim(keyconf);
   ED_keymap_animchannels(keyconf);
@@ -209,6 +254,7 @@ void ED_spacetypes_keymap(wmKeyConfig *keyconf)
   ui::keymap_ui(keyconf);
 
   transform::keymap_transform(keyconf);
+#endif
 
   for (const std::unique_ptr<SpaceType> &type : BKE_spacetypes_list()) {
     if (type->keymap) {
