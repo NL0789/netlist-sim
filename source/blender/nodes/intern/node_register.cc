@@ -2,8 +2,10 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-#include "NOD_composite.hh"
-#include "NOD_geometry.hh"
+#if !defined(WITH_NETLIST_MINIMAL)
+#  include "NOD_composite.hh"
+#  include "NOD_geometry.hh"
+#endif
 #include "NOD_register.hh"
 #include "NOD_socket.hh"
 #include "NOD_netlist.hh"
@@ -52,6 +54,7 @@ static void register_undefined_types()
   bke::NodeSocketTypeUndefined.output_link_limit = 0xFFF;
 }
 
+#if !defined(WITH_NETLIST_MINIMAL)
 class SimulationZoneType : public bke::bNodeZoneType {
  public:
   SimulationZoneType()
@@ -137,17 +140,23 @@ static void register_zone_types()
   bke::register_node_zone_type(closure_zone_type);
 }
 
+#endif
+
 void register_nodes()
 {
+#if !defined(WITH_NETLIST_MINIMAL)
   register_zone_types();
+#endif
 
   register_undefined_types();
 
   register_standard_node_socket_types();
   register_netlist_socket_types();
 
+#if !defined(WITH_NETLIST_MINIMAL)
   register_node_tree_type_geo();
   register_node_tree_type_cmp();
+#endif
   register_node_tree_type_netlist();
   
   register_node_type_frame();
@@ -156,12 +165,16 @@ void register_nodes()
   register_node_type_group_input();
   register_node_type_group_output();
 
+#if defined(WITH_NETLIST_MINIMAL)
+  register_netlist_nodes();
+#else
   register_compositor_nodes();
   register_shader_nodes();
   register_texture_nodes();
   register_geometry_nodes();
   register_function_nodes();
   register_netlist_nodes();
+#endif
 }
 
 }  // namespace blender
