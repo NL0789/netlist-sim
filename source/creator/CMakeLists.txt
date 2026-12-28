@@ -455,32 +455,60 @@ endif()
 # Install Targets (Generic, All Platforms)
 
 if(WITH_PYTHON)
-  # install(CODE "message(\"copying blender scripts...\")")
-
-  # do not install freestyle dir if disabled
-  if(NOT WITH_FREESTYLE)
-    set(FREESTYLE_EXCLUDE_CONDITIONAL "freestyle/*")
+  if(WITH_NETLIST_MINIMAL)
+    # Keep only Python support required by the retained editors and Node Wrangler.
+    install(
+      DIRECTORY
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators
+        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui
+      DESTINATION ${TARGETDIR_VER}/scripts/startup
+      PATTERN "__pycache__" EXCLUDE
+    )
+    install(
+      FILES
+        ${CMAKE_SOURCE_DIR}/scripts/startup/keyingsets_builtins.py
+        ${CMAKE_SOURCE_DIR}/scripts/startup/nodeitems_builtins.py
+      DESTINATION ${TARGETDIR_VER}/scripts/startup
+    )
+    install(
+      DIRECTORY ${CMAKE_SOURCE_DIR}/scripts/modules
+      DESTINATION ${TARGETDIR_VER}/scripts
+      PATTERN "__pycache__" EXCLUDE
+    )
+    install(
+      DIRECTORY ${CMAKE_SOURCE_DIR}/scripts/addons_core/node_wrangler
+      DESTINATION ${TARGETDIR_VER}/scripts/addons_core
+      PATTERN "__pycache__" EXCLUDE
+    )
   else()
-    set(FREESTYLE_EXCLUDE_CONDITIONAL "_freestyle/*")  # Dummy, won't do anything.
+    # install(CODE "message(\"copying blender scripts...\")")
+  
+    # do not install freestyle dir if disabled
+    if(NOT WITH_FREESTYLE)
+      set(FREESTYLE_EXCLUDE_CONDITIONAL "freestyle/*")
+    else()
+      set(FREESTYLE_EXCLUDE_CONDITIONAL "_freestyle/*")  # Dummy, won't do anything.
+    endif()
+  
+    install(
+      DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
+      DESTINATION ${TARGETDIR_VER}
+      PATTERN ".git" EXCLUDE
+      PATTERN ".gitignore" EXCLUDE
+      PATTERN ".gitea" EXCLUDE
+      PATTERN ".github" EXCLUDE
+      PATTERN ".arcconfig" EXCLUDE
+      PATTERN "__pycache__" EXCLUDE
+      PATTERN "site" EXCLUDE
+      PATTERN "${FREESTYLE_EXCLUDE_CONDITIONAL}" EXCLUDE
+  
+      # Exclude extensions development files.
+      PATTERN "addons_core/bl_pkg/Makefile" EXCLUDE
+      PATTERN "addons_core/bl_pkg/tests" EXCLUDE
+      PATTERN "addons_core/bl_pkg/example_extension" EXCLUDE
+    )
+  
   endif()
-
-  install(
-    DIRECTORY ${CMAKE_SOURCE_DIR}/scripts
-    DESTINATION ${TARGETDIR_VER}
-    PATTERN ".git" EXCLUDE
-    PATTERN ".gitignore" EXCLUDE
-    PATTERN ".gitea" EXCLUDE
-    PATTERN ".github" EXCLUDE
-    PATTERN ".arcconfig" EXCLUDE
-    PATTERN "__pycache__" EXCLUDE
-    PATTERN "site" EXCLUDE
-    PATTERN "${FREESTYLE_EXCLUDE_CONDITIONAL}" EXCLUDE
-
-    # Exclude extensions development files.
-    PATTERN "addons_core/bl_pkg/Makefile" EXCLUDE
-    PATTERN "addons_core/bl_pkg/tests" EXCLUDE
-    PATTERN "addons_core/bl_pkg/example_extension" EXCLUDE
-  )
 
   if(WITH_PYTHON_MODULE)
     install(
