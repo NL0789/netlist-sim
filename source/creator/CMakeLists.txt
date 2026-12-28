@@ -470,6 +470,12 @@ if(WITH_PYTHON)
         ${CMAKE_SOURCE_DIR}/scripts/startup/nodeitems_builtins.py
       DESTINATION ${TARGETDIR_VER}/scripts/startup
     )
+    # Text Editor templates remain useful for writing/running Python scripts.
+    install(
+      DIRECTORY ${CMAKE_SOURCE_DIR}/scripts/templates_py
+      DESTINATION ${TARGETDIR_VER}/scripts
+      PATTERN "__pycache__" EXCLUDE
+    )
     install(
       DIRECTORY ${CMAKE_SOURCE_DIR}/scripts/modules
       DESTINATION ${TARGETDIR_VER}/scripts
