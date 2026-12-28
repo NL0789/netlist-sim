@@ -206,6 +206,34 @@ else()
   )
 endif()
 
+if(WITH_NETLIST_MINIMAL)
+  # These sources implement other node-tree families and are not needed by
+  # the Netlist tree editor or Netlist code generation.
+  list(REMOVE_ITEM SRC
+    intern/bundle_type.cc
+    intern/compositor_gizmos.cc
+    intern/compositor_nodes_caller_ui.cc
+    intern/compositor_nodes_srna.cc
+    intern/geometry_nodes_bundle.cc
+    intern/geometry_nodes_caller_ui.cc
+    intern/geometry_nodes_closure.cc
+    intern/geometry_nodes_closure_zone.cc
+    intern/geometry_nodes_execute.cc
+    intern/geometry_nodes_foreach_geometry_element_zone.cc
+    intern/geometry_nodes_gizmos.cc
+    intern/geometry_nodes_lazy_function.cc
+    intern/geometry_nodes_list.cc
+    intern/geometry_nodes_physics_bundles.cc
+    intern/geometry_nodes_repeat_zone.cc
+    intern/geometry_nodes_srna.cc
+    intern/geometry_nodes_warning.cc
+    intern/node_geometry_exec.cc
+    intern/shader_nodes_inline.cc
+    intern/volume_grid_function_eval.cc
+  )
+  add_definitions(-DWITH_NETLIST_MINIMAL)
+endif()
+
 set(LIB
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
