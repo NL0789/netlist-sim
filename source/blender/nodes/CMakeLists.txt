@@ -39,12 +39,16 @@ function(add_node_discovery
   add_library(${lib_name} ${output_file})
 endfunction()
 
-add_subdirectory(composite)
-add_subdirectory(function)
-add_subdirectory(geometry)
-add_subdirectory(shader)
-add_subdirectory(texture)
-add_subdirectory(netlist)
+if(WITH_NETLIST_MINIMAL)
+  add_subdirectory(netlist)
+else()
+  add_subdirectory(composite)
+  add_subdirectory(function)
+  add_subdirectory(geometry)
+  add_subdirectory(shader)
+  add_subdirectory(texture)
+  add_subdirectory(netlist)
+endif()
 
 set(INC
   PUBLIC .
@@ -189,6 +193,19 @@ set(SRC
   intern/volume_grid_function_eval.hh
 )
 
+if(WITH_NETLIST_MINIMAL)
+  set(_NODE_FAMILY_LIBS bf_nodes_netlist)
+else()
+  set(_NODE_FAMILY_LIBS
+    bf_nodes_composite
+    bf_nodes_function
+    bf_nodes_geometry
+    bf_nodes_shader
+    bf_nodes_texture
+    bf_nodes_netlist
+  )
+endif()
+
 set(LIB
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
@@ -202,12 +219,7 @@ set(LIB
   PRIVATE bf::gpu
   PRIVATE bf::imbuf
   PRIVATE bf::intern::guardedalloc
-  bf_nodes_composite
-  bf_nodes_function
-  bf_nodes_geometry
-  bf_nodes_shader
-  bf_nodes_texture
-  bf_nodes_netlist
+  ${_NODE_FAMILY_LIBS}
   PRIVATE bf::extern::xxhash
   PRIVATE bf::render
   PRIVATE bf::sequencer
