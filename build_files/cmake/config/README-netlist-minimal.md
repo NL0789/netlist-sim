@@ -17,7 +17,7 @@ The build uses a separate directory, `../build_linux_netlist`, so it does not ov
 The minimal editor configuration registers:
 
 - Node Editor (including the Netlist tree)
-- Text Editor and Script Editor
+- Text Editor (for editing and running Python scripts)
 - File Browser (for opening and saving `.blend` files)
 - Outliner
 - Top Bar (application menus and file operations)
