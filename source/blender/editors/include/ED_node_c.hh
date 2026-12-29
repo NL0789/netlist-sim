@@ -61,15 +61,11 @@ void ED_init_custom_node_type(bke::bNodeType *ntype);
 void ED_init_custom_node_socket_type(bke::bNodeSocketType *stype);
 void ED_init_standard_node_socket_type(bke::bNodeSocketType *stype);
 void ED_init_node_socket_type_virtual(bke::bNodeSocketType *stype);
-void ED_node_sample_set(const float col[4]);
 void ED_node_type_draw_color(const char *idname, float *r_color);
 
 /* `node_edit.cc` */
 
 void ED_node_set_tree_type(SpaceNode *snode, bke::bNodeTreeType *typeinfo);
-bool ED_node_is_compositor(const SpaceNode *snode);
-bool ED_node_is_shader(SpaceNode *snode);
-bool ED_node_is_texture(SpaceNode *snode);
 bool ED_node_is_geometry(const SpaceNode *snode);
 bool ED_node_is_netlist(const SpaceNode *snode);
 
