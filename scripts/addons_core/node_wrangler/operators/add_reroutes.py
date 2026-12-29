@@ -7,9 +7,6 @@ from bpy.types import Operator
 from bpy.props import EnumProperty
 from bpy_extras.node_utils import connect_sockets
 
-from ..utils.constants import (
-    rl_outputs,
-)
 from ..utils.nodes import (
     NWBase,
     nw_check,
@@ -63,16 +60,6 @@ class NODE_OT_add_reroutes(Operator, NWBase):
             for out_i, output_socket in enumerate(node.outputs):
                 if output_socket.is_unavailable or isinstance(output_socket, bpy.types.NodeSocketVirtual):
                     continue
-                if node.type == 'R_LAYERS' and output_socket.name != 'Alpha':
-                    # If 'R_LAYERS' check if output is used in render pass.
-                    # If output is "Alpha", assume it's used. Not available in passes.
-                    node_scene = node.scene
-                    node_layer = node.layer
-                    for rlo in rl_outputs:
-                        # Check entries in global 'rl_outputs' variable.
-                        if output_socket.name in {rlo.output_name, rlo.exr_output_name}:
-                            if not getattr(node_scene.view_layers[node_layer], rlo.render_pass):
-                                continue
                 # Output is valid when option is 'all' or when 'loose' output has no links.
                 valid = ((self.option == 'ALL') or
                          (self.option == 'LOOSE' and not output_socket.links) or
