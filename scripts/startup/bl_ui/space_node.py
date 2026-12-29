@@ -153,7 +153,6 @@ class NODE_MT_node(Menu):
         layout = self.layout
         snode = context.space_data
         group = snode.edit_tree
-        is_compositor = snode.tree_type == 'CompositorNodeTree'
 
         layout.operator("transform.translate").view2d_edge_pan = True
         layout.operator("transform.rotate")
@@ -415,13 +414,6 @@ class NODE_PT_active_node_properties(Panel):
         layout.template_node_inputs(node)
 
 
-class NODE_PT_active_node_custom_properties(rna_prop_ui.PropertyPanel, Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'UI'
-    bl_category = "Node"
-
-    _context_path = "active_node"
-    _property_type = bpy.types.Node
 
 
 class NODE_PT_overlay(Panel):
