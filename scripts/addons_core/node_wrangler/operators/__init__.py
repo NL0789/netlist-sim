@@ -34,7 +34,6 @@ classes = (
     NODE_OT_labels_modify,
     NODE_OT_lazy_connect,
     NODE_OT_link_active_to_selected,
-    NODE_OT_merge_selected,
     NODE_OT_reset_selected,
     NODE_OT_select_hierarchy,
     NODE_OT_swap_links,
