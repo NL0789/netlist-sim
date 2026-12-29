@@ -59,13 +59,9 @@ endif()
 
 set(INC
   PUBLIC .
-  composite
-  function
   geometry
   netlist
   intern
-  shader
-  texture
   geometry/include
   ../animrig
   ../compositor
@@ -78,6 +74,15 @@ set(INC
   # RNA_prototypes.hh
   ${CMAKE_BINARY_DIR}/source/blender/makesrna
 )
+
+if(NOT WITH_NETLIST_MINIMAL)
+  list(APPEND INC
+    composite
+    function
+    shader
+    texture
+  )
+endif()
 
 set(INC_SYS
 )
