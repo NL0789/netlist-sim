@@ -229,7 +229,6 @@ class NODE_MT_context_menu_show_hide_menu(Menu):
 
     def draw(self, context):
         snode = context.space_data
-        is_compositor = snode.tree_type == 'CompositorNodeTree'
 
         layout = self.layout
 

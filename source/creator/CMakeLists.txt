@@ -477,7 +477,6 @@ if(WITH_PYTHON)
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/generic_ui_list.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/node_add_menu.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/node_add_menu_netlist.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_data_grease_pencil.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_filebrowser.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_node.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_outliner.py

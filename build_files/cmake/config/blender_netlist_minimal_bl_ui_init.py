@@ -14,7 +14,6 @@ _modules = [
     "generic_ui_list",
     "node_add_menu",
     "node_add_menu_netlist",
-    "properties_data_grease_pencil",
     "space_filebrowser",
     "space_node",
     "space_outliner",
