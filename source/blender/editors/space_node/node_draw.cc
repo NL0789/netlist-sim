@@ -96,15 +96,11 @@
 
 namespace blender {
 
-using bke::bNodeTreeZone;
-using bke::bNodeTreeZones;
 using ed::space_node::NestedTreePreviews;
 using nodes::NodeExtraInfoRow;
 
 namespace ed::space_node {
 
-#define NODE_ZONE_PADDING UI_UNIT_X
-#define ZONE_ZONE_PADDING 0.3f * UI_UNIT_X
 #define EXTRA_INFO_ROW_HEIGHT (20.0f * UI_SCALE_FAC)
 
 /**
@@ -2287,9 +2283,7 @@ static void node_draw_basis(const bContext &C,
   }
 
   /* Shadow. */
-  if (!bke::all_zone_node_types().contains(node.type_legacy)) {
-    node_draw_shadow(snode, node, BASIS_RAD, 1.0f);
-  }
+  node_draw_shadow(snode, node, BASIS_RAD, 1.0f);
 
   const rctf &rct = node.runtime->draw_bounds;
   float color[4];
@@ -2460,10 +2454,6 @@ static void node_draw_basis(const bContext &C,
     }
     else if (node_undefined_or_unsupported(ntree, node)) {
       ui::theme::get_color_4fv(TH_REDALERT, color_outline);
-    }
-    else if (const bke::bNodeZoneType *zone_type = bke::zone_type_by_node_type(node.type_legacy)) {
-      ui::theme::get_color_4fv(zone_type->theme_id, color_outline);
-      color_outline[3] = 1.0f;
     }
     else {
       ui::theme::get_color_4fv(TH_NODE_OUTLINE, color_outline);
@@ -2771,13 +2761,7 @@ static rctf calc_node_frame_dimensions(const bContext &C,
   if (!node.is_frame()) {
     rctf node_bounds = node.runtime->draw_bounds;
 
-    float zone_padding = 0;
     float extra_row_padding = 0;
-
-    /* Pad if the node type is a zone input or output. */
-    if (bke::zone_type_by_node_type(node.type_legacy) != nullptr) {
-      zone_padding = NODE_ZONE_PADDING;
-    }
 
     /* Compute the height of the info row for each node, which may vary per child node.
      * This has to get the full extra_rows information (including all the text strings), even
@@ -2787,8 +2771,7 @@ static rctf calc_node_frame_dimensions(const bContext &C,
                           EXTRA_INFO_ROW_HEIGHT;
     }
 
-    node_bounds.ymax += std::max(zone_padding, extra_row_padding);
-    node_bounds.ymin -= zone_padding;
+    node_bounds.ymax += extra_row_padding;
 
     return node_bounds;
   }
