@@ -30,20 +30,6 @@ from bpy.app.translations import (
 )
 
 
-math_nodes = {
-    "ShaderNodeMath",
-    "ShaderNodeVectorMath",
-    "FunctionNodeIntegerMath",
-    "FunctionNodeBooleanMath",
-    "FunctionNodeBitMath",
-}
-
-switch_nodes = {
-    "GeometryNodeSwitch",
-    "GeometryNodeMenuSwitch",
-    "GeometryNodeIndexSwitch",
-}
-
 has_child_sockets = {
     "NodeCombineBundle",
     "NodeSeparateBundle",
@@ -343,270 +329,67 @@ class NodeSwapOperator(NodeOperator):
                 pass
 
     def transfer_input_values(self, old_node, new_node):
-        both_math_nodes = (old_node.bl_idname in math_nodes) and (new_node.bl_idname in math_nodes)
-        both_switch_nodes = (old_node.bl_idname in switch_nodes) and (new_node.bl_idname in switch_nodes)
-
-        transfer_by_index = both_math_nodes or both_switch_nodes
-
-        if transfer_by_index:
-            for source_input, target_input in zip(old_node.inputs, new_node.inputs):
-
-                new_value = cast_value(source=source_input, target=target_input)
-
-                if new_value is not None:
-                    target_input.default_value = new_value
-        else:
-            for input in old_node.inputs:
-                try:
-                    new_socket = new_node.inputs[input.name]
-                    new_value = cast_value(source=input, target=new_socket)
-
-                    settings_name = "inputs[\"{:s}\"].default_value".format(bpy.utils.escape_identifier(input.name))
-                    already_defined = (settings_name in self.settings)
-
-                    if (new_value is not None) and not already_defined:
-                        new_socket.default_value = new_value
-
-                except (AttributeError, KeyError, TypeError):
-                    pass
+        for input_socket in old_node.inputs:
+            try:
+                new_socket = new_node.inputs[input_socket.name]
+                new_value = cast_value(source=input_socket, target=new_socket)
+                settings_name = "inputs[\"{:s}\"].default_value".format(
+                    bpy.utils.escape_identifier(input_socket.name))
+                if new_value is not None and settings_name not in self.settings:
+                    new_socket.default_value = new_value
+            except (AttributeError, KeyError, TypeError):
+                pass
 
     @staticmethod
     def transfer_links(tree, old_node, new_node, is_input):
         is_reroute = old_node.bl_idname == "NodeReroute"
 
-        both_math_nodes = (old_node.bl_idname in math_nodes) and (new_node.bl_idname in math_nodes)
-        both_switch_nodes = (old_node.bl_idname in switch_nodes) and (new_node.bl_idname in switch_nodes)
-
-        transfer_by_index = both_math_nodes or both_switch_nodes
-
         if is_input:
-            if transfer_by_index:
-                for i, input in enumerate(old_node.inputs):
-                    for link in input.links[:]:
-                        try:
-                            is_muted = link.is_muted
-                            old_socket = link.from_socket
-                            new_socket = new_node.inputs[i]
-
-                            if new_socket.hide or not new_socket.enabled:
-                                continue
-
-                            new_link = tree.links.new(old_socket, new_socket)
-                            new_link.is_muted = is_muted
-
-                            if not new_link.is_valid:
-                                tree.links.remove(new_link)
-
-                        except IndexError:
-                            pass
-            elif is_reroute:
-                # Transfer reroute input to the first compatible socket.
-                input = old_node.inputs[0]
-                new_socket = None
-                for s in new_node.inputs:
-                    if s.hide or not s.enabled:
-                        continue
-                    if s.type == input.type or cast_value(input, s) is not None:
-                        new_socket = s
-                        break
-                if new_socket:
-                    for link in input.links[:]:
-                        is_muted = link.is_muted
-                        new_link = tree.links.new(link.from_socket, new_socket)
-                        new_link.is_muted = is_muted
-            else:
-                for input in old_node.inputs:
-                    links = sorted(input.links, key=lambda link: link.multi_input_sort_id)
-
-                    for link in links:
-                        try:
-                            is_muted = link.is_muted
-                            new_socket = new_node.inputs[input.name]
-
-                            if new_socket.hide or not new_socket.enabled:
-                                continue
-
+            if is_reroute:
+                input_socket = old_node.inputs[0]
+                for link in input_socket.links[:]:
+                    for new_socket in new_node.inputs:
+                        if new_socket.hide or not new_socket.enabled:
+                            continue
+                        if new_socket.type == input_socket.type or cast_value(input_socket, new_socket) is not None:
                             new_link = tree.links.new(link.from_socket, new_socket)
-                            new_link.is_muted = is_muted
-                        except KeyError:
-                            pass
-
-        else:
-            if transfer_by_index:
-                for i, output in enumerate(old_node.outputs):
-                    for link in output.links[:]:
-                        try:
-                            is_muted = link.is_muted
-                            new_socket = new_node.outputs[i]
-
-                            if new_socket.hide or not new_socket.enabled:
-                                continue
-
-                            new_link = tree.links.new(new_socket, link.to_socket)
-                            new_link.is_muted = is_muted
-                        except IndexError:
-                            pass
-            elif is_reroute:
-                # Find first compatible output socket.
-                output = old_node.outputs[0]
-                new_socket = None
-                for s in new_node.outputs:
-                    if s.hide or not s.enabled:
-                        continue
-                    if s.type == output.type or cast_value(s, output) is not None:
-                        new_socket = s
-                        break
-                if new_socket:
-                    # Transfer reroute outputs to chosen socket.
-                    for link in output.links[:]:
-                        is_muted = link.is_muted
-                        is_multi_input = link.to_socket.is_multi_input
-
-                        new_link = tree.links.new(new_socket, link.to_socket)
-                        new_link.is_muted = is_muted
-
-                        if is_multi_input:
-                            new_link.swap_multi_input_sort_id(link)
+                            new_link.is_muted = link.is_muted
+                            break
             else:
-                for output in old_node.outputs:
-                    for link in output.links[:]:
+                for input_socket in old_node.inputs:
+                    for link in sorted(input_socket.links, key=lambda item: item.multi_input_sort_id):
                         try:
-                            is_muted = link.is_muted
-                            new_socket = new_node.outputs[output.name]
-
+                            new_socket = new_node.inputs[input_socket.name]
                             if new_socket.hide or not new_socket.enabled:
                                 continue
-
-                            is_multi_input = link.to_socket.is_multi_input
-
+                            new_link = tree.links.new(link.from_socket, new_socket)
+                            new_link.is_muted = link.is_muted
+                        except (AttributeError, KeyError, TypeError):
+                            pass
+        else:
+            if is_reroute:
+                output_socket = old_node.outputs[0]
+                for link in output_socket.links[:]:
+                    for new_socket in new_node.outputs:
+                        if new_socket.hide or not new_socket.enabled:
+                            continue
+                        if new_socket.type == output_socket.type or cast_value(new_socket, output_socket) is not None:
                             new_link = tree.links.new(new_socket, link.to_socket)
-                            new_link.is_muted = is_muted
-
-                            if is_multi_input:
+                            new_link.is_muted = link.is_muted
+                            break
+            else:
+                for output_socket in old_node.outputs:
+                    for link in output_socket.links[:]:
+                        try:
+                            new_socket = new_node.outputs[output_socket.name]
+                            if new_socket.hide or not new_socket.enabled:
+                                continue
+                            new_link = tree.links.new(new_socket, link.to_socket)
+                            new_link.is_muted = link.is_muted
+                            if link.to_socket.is_multi_input:
                                 new_link.swap_multi_input_sort_id(link)
-
-                        except KeyError:
+                        except (AttributeError, KeyError, TypeError):
                             pass
-
-    @staticmethod
-    def get_switch_items(node):
-        switch_type = node.bl_idname
-
-        if switch_type == "GeometryNodeSwitch":
-            return [node.inputs["False"], node.inputs["True"]]
-        if switch_type == "GeometryNodeMenuSwitch":
-            return node.enum_definition.enum_items
-        if switch_type == "GeometryNodeIndexSwitch":
-            return node.index_switch_items
-
-        return None
-
-    def transfer_switch_data(self, old_node, new_node):
-        old_switch_items = self.get_switch_items(old_node)
-        new_switch_items = self.get_switch_items(new_node)
-
-        old_selector_value = old_node.inputs[0].default_value
-        if old_node.bl_idname == "GeometryNodeMenuSwitch":
-            if old_selector_value == '':
-                old_selector_value = 0
-            else:
-                old_selector_value = next(i for i, item in enumerate(
-                    old_switch_items) if item.name == old_selector_value)
-
-        if new_node.bl_idname in {"GeometryNodeMenuSwitch", "GeometryNodeIndexSwitch"}:
-            new_switch_items.clear()
-
-            if old_node.bl_idname == "GeometryNodeSwitch":
-                new_node.data_type = old_node.input_type
-
-            if new_node.bl_idname == "GeometryNodeMenuSwitch":
-                for i, old_item in enumerate(old_switch_items[:]):
-                    if old_node.bl_idname == "GeometryNodeSwitch":
-                        name = old_item.name
-                    elif old_node.bl_idname in {"GeometryNodeMenuSwitch", "GeometryNodeIndexSwitch"}:
-                        name = str(i)
-
-                    new_switch_items.new(name)
-
-            elif new_node.bl_idname == "GeometryNodeIndexSwitch":
-                for old_item in old_switch_items[:]:
-                    new_switch_items.new()
-
-        elif new_node.bl_idname == "GeometryNodeSwitch":
-            if old_node.bl_idname != "GeometryNodeSwitch":
-                new_node.input_type = old_node.data_type
-
-        if new_node.bl_idname == "GeometryNodeSwitch":
-            new_node.inputs[0].default_value = bool(old_selector_value)
-        elif new_node.bl_idname == "GeometryNodeMenuSwitch":
-            new_node.inputs[0].default_value = str(old_selector_value)
-        elif new_node.bl_idname == "GeometryNodeIndexSwitch":
-            new_node.inputs[0].default_value = int(old_selector_value)
-
-
-# Simple basic operator for adding a node.
-class NODE_OT_add_node(NodeAddOperator, Operator):
-    """Add a node to the active tree"""
-    bl_idname = "node.add_node"
-    bl_label = "Add Node"
-    bl_options = {'REGISTER', 'UNDO'}
-
-    type: StringProperty(
-        name="Node Type",
-        description="Node type",
-    )
-
-    visible_output: StringProperty(
-        name="Output Name",
-        description="If provided, all outputs that are named differently will be hidden",
-        options={'SKIP_SAVE'},
-    )
-
-    # Default execute simply adds a node.
-    def execute(self, context):
-        if self.properties.is_property_set("type"):
-            self.deselect_nodes(context)
-            if node := self.create_node(context, self.type):
-                self.apply_node_settings(node)
-                if self.visible_output:
-                    for socket in node.outputs:
-                        if socket.name != self.visible_output:
-                            socket.hide = True
-            return {'FINISHED'}
-        else:
-            return {'CANCELLED'}
-
-
-class NODE_OT_swap_node(NodeSwapOperator, Operator):
-    """Replace the selected nodes with the specified type"""
-    bl_idname = "node.swap_node"
-    bl_label = "Swap Node"
-    bl_options = {"REGISTER", "UNDO"}
-
-    type: StringProperty(
-        name="Node Type",
-        description="Node type",
-    )
-
-    visible_output: StringProperty(
-        name="Output Name",
-        description="If provided, all outputs that are named differently will be hidden",
-        options={'SKIP_SAVE'},
-    )
-
-    @staticmethod
-    def get_zone_pair(tree, node):
-        # Get paired output node.
-        if hasattr(node, "paired_output"):
-            return node, node.paired_output
-
-        # Get paired input node.
-        for input_node in tree.nodes:
-            if hasattr(input_node, "paired_output"):
-                if input_node.paired_output == node:
-                    return input_node, node
-
-        return None
 
     @staticmethod
     def get_node_sockets(node):
@@ -675,29 +458,10 @@ class NODE_OT_swap_node(NodeSwapOperator, Operator):
                 new_node.location_absolute.y += 10
             new_node.select = True
 
-            zone_pair = self.get_zone_pair(tree, old_node)
+            self.transfer_node_properties(old_node, new_node)
+            self.transfer_datablock_properties(old_node, new_node)
+            self.transfer_image_user_settings(old_node, new_node)
 
-            if zone_pair is not None:
-                input_node, output_node = zone_pair
-
-                if input_node.select and output_node.select:
-                    new_node.location_absolute = (input_node.location_absolute + output_node.location_absolute) / 2
-
-                self.transfer_node_properties(old_node, new_node)
-                self.transfer_input_values(input_node, new_node)
-
-                self.transfer_links(tree, input_node, new_node, is_input=True)
-                self.transfer_links(tree, output_node, new_node, is_input=False)
-
-                for node in zone_pair:
-                    nodes_to_delete.add(node)
-            else:
-                self.transfer_node_properties(old_node, new_node)
-                self.transfer_datablock_properties(old_node, new_node)
-                self.transfer_image_user_settings(old_node, new_node)
-
-                if (old_node.bl_idname in switch_nodes) and (new_node.bl_idname in switch_nodes):
-                    self.transfer_switch_data(old_node, new_node)
 
                 if (old_node.bl_idname in has_child_sockets) and (new_node.bl_idname in has_child_sockets):
                     self.transfer_node_sockets(old_node, new_node)
