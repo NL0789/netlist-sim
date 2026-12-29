@@ -5,15 +5,7 @@
 set(INC
   ../include
   ../io
-  ../../compositor
-  ../../compositor/algorithms
-  ../../compositor/cached_resources
-  ../../compositor/derived_resources
-  ../../compositor/utilities
   ../../makesrna
-  ../../nodes/geometry/include
-  ../../sequencer
-  ../asset
 
   # RNA_prototypes.hh
   ${CMAKE_BINARY_DIR}/source/blender/makesrna
@@ -23,27 +15,19 @@ set(INC_SYS
 )
 
 set(SRC
-  add_menu_assets.cc
   clipboard.cc
   drawnode.cc
   link_drag_search.cc
   node_add.cc
-  node_bundle_type_search.cc
-  node_compositor_job.cc
   node_context_path.cc
   node_copy_util.cc
   node_draw.cc
   node_edit.cc
-  node_geometry_attribute_search.cc
-  node_geometry_layer_search.cc
-  node_geometry_volume_grid_search.cc
   netlist_generate.cc
-  node_gizmo.cc
   node_group.cc
   node_ops.cc
   node_relationships.cc
   node_select.cc
-  node_shader_preview.cc
   node_socket_tooltip.cc
   node_sync_sockets.cc
   node_templates.cc
@@ -56,7 +40,6 @@ set(SRC
 
 set(LIB
   PRIVATE bf::animrig
-  PRIVATE bf::asset_system
   PRIVATE bf::blenfont
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
@@ -67,15 +50,11 @@ set(LIB
   PRIVATE bf::draw
   bf_editor_screen
   PRIVATE bf::functions
-  PRIVATE bf::geometry
   PRIVATE bf::gpu
   PRIVATE bf::imbuf
   PRIVATE bf::intern::guardedalloc
-  bf_compositor
   PRIVATE bf::nodes
-  PRIVATE bf::render
   PRIVATE bf::windowmanager
-  PRIVATE bf::sequencer
 )
 
 if(WITH_OPENIMAGEDENOISE)

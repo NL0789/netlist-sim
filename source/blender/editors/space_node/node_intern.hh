@@ -573,44 +573,7 @@ void NODE_OT_clipboard_paste(wmOperatorType *ot);
 
 /* `node_gizmo.cc` */
 
-void NODE_GGT_backdrop_transform(wmGizmoGroupType *gzgt);
-void NODE_GGT_backdrop_crop(wmGizmoGroupType *gzgt);
-void NODE_GGT_backdrop_glare(wmGizmoGroupType *gzgt);
-void NODE_GGT_backdrop_corner_pin(wmGizmoGroupType *gzgt);
-void NODE_GGT_backdrop_box_mask(wmGizmoGroupType *gzgt);
-void NODE_GGT_backdrop_ellipse_mask(wmGizmoGroupType *gzgt);
-void NODE_GGT_backdrop_split(wmGizmoGroupType *gzgt);
 
-/* `node_geometry_attribute_search.cc` */
-
-void node_geometry_add_attribute_search_button(const bContext &C,
-                                               const bNode &node,
-                                               PointerRNA &socket_ptr,
-                                               ui::Layout &layout,
-                                               StringRef placeholder = "");
-
-/* `node_geometry_layer_search.cc` */
-
-void node_geometry_add_layer_search_button(const bContext &C,
-                                           const bNode &node,
-                                           PointerRNA &socket_ptr,
-                                           ui::Layout &layout,
-                                           StringRef placeholder = "");
-/* `node_geometry_volume_grid_search.cc` */
-
-void node_geometry_add_volume_grid_search_button(const bContext &C,
-                                                 const bNode &node,
-                                                 PointerRNA &socket_ptr,
-                                                 ui::Layout &layout,
-                                                 StringRef placeholder = "");
-
-/* `node_bundle_type_search.cc` */
-
-void node_bundle_type_add_string_search_button(const bContext &C,
-                                               const bNode &node,
-                                               PointerRNA &socket_ptr,
-                                               ui::Layout &layout,
-                                               StringRef placeholder = "");
 
 /* `node_context_path.cc` */
 
@@ -627,11 +590,7 @@ void NODE_OT_link_drag_operation_test(wmOperatorType *ot);
 
 /* `add_menu_assets.cc` */
 
-MenuType catalog_assets_menu_type();
-MenuType unassigned_assets_menu_type();
-MenuType add_root_catalogs_menu_type();
 
-MenuType swap_root_catalogs_menu_type();
 
 /* `node_sync_sockets.cc` */
 
