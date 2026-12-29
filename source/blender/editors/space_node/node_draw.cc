@@ -91,7 +91,6 @@
 
 #include "NOD_node_declaration.hh"
 #include "NOD_node_extra_info.hh"
-#include "NOD_sync_sockets.hh"
 
 #include "GEO_fillet_curves.hh"
 
@@ -2327,28 +2326,6 @@ static void node_draw_basis(const bContext &C,
   /* Show/hide icons. */
   float iconofs = rct.xmax - 0.35f * U.widget_unit;
 
-  if (nodes::node_can_sync_sockets(C, ntree, node)) {
-    iconofs -= iconbutw;
-    block_emboss_set(&block, ui::EmbossType::None);
-    ui::Button *but = uiDefIconBut(&block,
-                                   ui::ButtonType::ButToggle,
-                                   ICON_FILE_REFRESH,
-                                   iconofs,
-                                   rct.ymax - NODE_DY,
-                                   iconbutw,
-                                   UI_UNIT_Y,
-                                   nullptr,
-                                   0,
-                                   0,
-                                   "");
-
-    wmOperatorType *ot = WM_operatortype_find("NODE_OT_sockets_sync", false);
-    button_operator_set(but, ot, wm::OpCallContext::InvokeDefault);
-    PointerRNA *opptr = button_operator_ptr_ensure(but);
-    opptr->data = bke::idprop::create_group("wmOperatorProperties").release();
-    RNA_string_set(opptr, "node_name", node.name);
-    block_emboss_set(&block, ui::EmbossType::Emboss);
-  }
 
   if (ELEM(node.type_legacy, NODE_CUSTOM, NODE_CUSTOM_GROUP) &&
       node.typeinfo->ui_icon != ICON_NONE)
