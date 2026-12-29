@@ -451,23 +451,6 @@ class AddNodeMenu(NodeMenu):
             layout.template_node_asset_menu_items(catalog_path=catalog_path, operator='ADD')
 
 
-class SwapNodeMenu(NodeMenu):
-    draw_assets = True
-    # NOTE: Swap operators don't have a `use_transform` property, so defining it here has no effect.
-
-    main_operator_id = "node.swap_node"
-    zone_operator_id = "node.swap_zone"
-    new_empty_group_operator_id = "node.swap_empty_group"
-    typed_bundle_operator_id = "node.swap_typed_bundle"
-
-    root_asset_menu = "NODE_MT_node_swap_root_catalogs"
-
-    @classmethod
-    def draw_assets_for_catalog(cls, layout, catalog_path):
-        if cls.draw_assets:
-            layout.template_node_asset_menu_items(catalog_path=catalog_path, operator='SWAP')
-
-
 class NODE_MT_group_base(NodeMenu):
     bl_label = "Group"
 
@@ -504,13 +487,6 @@ add_base_pathing_dict = {
 }
 
 
-swap_base_pathing_dict = {
-    "Group": "NODE_MT_group_swap",
-    "Group/Linked": "NODE_MT_linked_group_swap",
-    "Layout": "NODE_MT_layout_swap",
-}
-
-
 def generate_menu(bl_idname: str, template: Menu, layout_base: Menu, pathing_dict: dict = None):
     return type(bl_idname, (template, layout_base), {"bl_idname": bl_idname, "pathing_dict": pathing_dict})
 
@@ -543,30 +519,15 @@ classes = (
         layout_base=NODE_MT_group_base,
         pathing_dict=add_base_pathing_dict),
     generate_menu(
-        "NODE_MT_group_swap",
-        template=SwapNodeMenu,
-        layout_base=NODE_MT_group_base,
-        pathing_dict=swap_base_pathing_dict),
-    generate_menu(
         "NODE_MT_linked_group_add",
         template=AddNodeMenu,
         layout_base=NODE_MT_linked_group_base,
         pathing_dict=add_base_pathing_dict),
     generate_menu(
-        "NODE_MT_linked_group_swap",
-        template=SwapNodeMenu,
-        layout_base=NODE_MT_linked_group_base,
-        pathing_dict=swap_base_pathing_dict),
-    generate_menu(
         "NODE_MT_category_layout",
         template=AddNodeMenu,
         layout_base=NODE_MT_layout_base,
         pathing_dict=add_base_pathing_dict),
-    generate_menu(
-        "NODE_MT_layout_swap",
-        template=SwapNodeMenu,
-        layout_base=NODE_MT_layout_base,
-        pathing_dict=swap_base_pathing_dict),
 )
 
 if __name__ == "__main__":  # only for live edit.
