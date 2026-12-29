@@ -277,311 +277,6 @@ void ED_node_cursor_location_set(SpaceNode *snode, const float value[2])
 
 namespace ed::space_node {
 
-float2 space_node_group_offset(const SpaceNode &snode)
-{
-  const bNodeTreePath *path = static_cast<bNodeTreePath *>(snode.treepath.last);
-
-  if (path && path->prev) {
-    return float2(path->view_center) - float2(path->prev->view_center);
-  }
-  return float2(0);
-}
-
-std::optional<nodes::FoundNestedNodeID> find_nested_node_id_in_root(const SpaceNode &snode,
-                                                                    const bNode &query_node)
-{
-  BLI_assert(snode.edittree->runtime->nodes_by_id.contains(const_cast<bNode *>(&query_node)));
-  bke::ComputeContextCache compute_context_cache;
-  const ComputeContext *compute_context = compute_context_for_edittree_node(
-      snode, compute_context_cache, query_node);
-  if (!compute_context) {
-    return {};
-  }
-  return find_nested_node_id_in_root(*snode.nodetree, compute_context, query_node.identifier);
-}
-
-std::optional<nodes::FoundNestedNodeID> find_nested_node_id_in_root(
-    const bNodeTree &root_tree, const ComputeContext *compute_context, const int node_id)
-{
-  nodes::FoundNestedNodeID found;
-  Vector<int> node_ids;
-  for (const ComputeContext *context = compute_context; context != nullptr;
-       context = context->parent())
-  {
-    if (const auto *node_context = dynamic_cast<const bke::GroupNodeComputeContext *>(context)) {
-      node_ids.append(node_context->node_id());
-    }
-    else if (dynamic_cast<const bke::RepeatZoneComputeContext *>(context) != nullptr) {
-      found.is_in_loop = true;
-    }
-    else if (dynamic_cast<const bke::SimulationZoneComputeContext *>(context) != nullptr) {
-      found.is_in_simulation = true;
-    }
-    else if (dynamic_cast<const bke::ForeachGeometryElementZoneComputeContext *>(context) !=
-             nullptr)
-    {
-      found.is_in_loop = true;
-    }
-    else if (dynamic_cast<const bke::EvaluateClosureComputeContext *>(context) != nullptr) {
-      found.is_in_closure = true;
-    }
-  }
-  std::reverse(node_ids.begin(), node_ids.end());
-  node_ids.append(node_id);
-  const bNestedNodeRef *nested_node_ref = root_tree.nested_node_ref_from_node_id_path(node_ids);
-  if (nested_node_ref == nullptr) {
-    return std::nullopt;
-  }
-  found.id = nested_node_ref->id;
-  return found;
-}
-
-std::optional<ObjectAndModifier> get_modifier_for_node_editor(const SpaceNode &snode)
-{
-  if (snode.node_tree_sub_type != SNODE_GEOMETRY_MODIFIER) {
-    return std::nullopt;
-  }
-  if (snode.id == nullptr) {
-    return std::nullopt;
-  }
-  if (GS(snode.id->name) != ID_OB) {
-    return std::nullopt;
-  }
-  const Object *object = reinterpret_cast<Object *>(snode.id);
-  const NodesModifierData *used_modifier = nullptr;
-  if (snode.flag & SNODE_PIN) {
-    for (const ModifierData &md : object->modifiers) {
-      if (md.type == eModifierType_Nodes) {
-        const NodesModifierData *nmd = reinterpret_cast<const NodesModifierData *>(&md);
-        /* Would be good to store the name of the pinned modifier in the node editor. */
-        if (nmd->node_group == snode.nodetree) {
-          used_modifier = nmd;
-          break;
-        }
-      }
-    }
-  }
-  else {
-    for (const ModifierData &md : object->modifiers) {
-      if (md.type == eModifierType_Nodes) {
-        const NodesModifierData *nmd = reinterpret_cast<const NodesModifierData *>(&md);
-        if (nmd->node_group == snode.nodetree) {
-          if (md.flag & eModifierFlag_Active) {
-            used_modifier = nmd;
-            break;
-          }
-        }
-      }
-    }
-  }
-  if (used_modifier == nullptr) {
-    return std::nullopt;
-  }
-  return ObjectAndModifier{object, used_modifier};
-}
-
-bool node_editor_is_for_geometry_nodes_modifier(const SpaceNode &snode,
-                                                const Object &object,
-                                                const NodesModifierData &nmd)
-{
-  const std::optional<ObjectAndModifier> object_and_modifier = get_modifier_for_node_editor(snode);
-  if (!object_and_modifier) {
-    return false;
-  }
-  const Object *object_orig = DEG_is_original(&object) ? &object : DEG_get_original(&object);
-  if (object_and_modifier->object != object_orig) {
-    return false;
-  }
-  return object_and_modifier->nmd->modifier.persistent_uid == nmd.modifier.persistent_uid;
-}
-
-const ComputeContext *compute_context_for_zone(const bke::bNodeTreeZone &zone,
-                                               bke::ComputeContextCache &compute_context_cache,
-                                               const ComputeContext *parent_compute_context)
-{
-  const bNode *output_node_ptr = zone.output_node();
-  if (!output_node_ptr) {
-    return nullptr;
-  }
-  const bNode &output_node = *output_node_ptr;
-  switch (output_node.type_legacy) {
-    case GEO_NODE_SIMULATION_OUTPUT: {
-      return &compute_context_cache.for_simulation_zone(parent_compute_context, output_node);
-    }
-    case GEO_NODE_REPEAT_OUTPUT: {
-      const auto &storage = *static_cast<const NodeGeometryRepeatOutput *>(output_node.storage);
-      return &compute_context_cache.for_repeat_zone(
-          parent_compute_context, output_node, storage.inspection_index);
-    }
-    case GEO_NODE_FOREACH_GEOMETRY_ELEMENT_OUTPUT: {
-      const auto &storage = *static_cast<const NodeGeometryForeachGeometryElementOutput *>(
-          output_node.storage);
-      return &compute_context_cache.for_foreach_geometry_element_zone(
-          parent_compute_context, output_node, storage.inspection_index);
-    }
-    case NODE_CLOSURE_OUTPUT: {
-      nodes::ClosureSourceLocation source_location{};
-      const bNodeTree &tree = output_node.owner_tree();
-      source_location.tree = &tree;
-      source_location.closure_output_node_id = output_node.identifier;
-      source_location.compute_context_hash = parent_compute_context ?
-                                                 parent_compute_context->hash() :
-                                                 ComputeContextHash{};
-      source_location.compute_context = parent_compute_context;
-      return compute_context_for_closure_evaluation(parent_compute_context,
-                                                    output_node.output_socket(0),
-                                                    compute_context_cache,
-                                                    source_location);
-    }
-  }
-  return nullptr;
-}
-
-const ComputeContext *compute_context_for_zones(const Span<const bke::bNodeTreeZone *> zones,
-                                                bke::ComputeContextCache &compute_context_cache,
-                                                const ComputeContext *parent_compute_context)
-{
-  const ComputeContext *current = parent_compute_context;
-  for (const bke::bNodeTreeZone *zone : zones) {
-    current = compute_context_for_zone(*zone, compute_context_cache, current);
-    if (!current) {
-      return nullptr;
-    }
-  }
-  return current;
-}
-
-static std::optional<const ComputeContext *> compute_context_for_tree_path(
-    const SpaceNode &snode,
-    bke::ComputeContextCache &compute_context_cache,
-    const ComputeContext *parent_compute_context)
-{
-  const ComputeContext *current = parent_compute_context;
-  Vector<const bNodeTreePath *> tree_path;
-  for (const bNodeTreePath &item : snode.treepath) {
-    tree_path.append(&item);
-  }
-  if (tree_path.is_empty()) {
-    return current;
-  }
-
-  for (const int i : tree_path.index_range().drop_back(1)) {
-    bNodeTree *tree = tree_path[i]->nodetree;
-    const char *group_node_name = tree_path[i + 1]->node_name;
-    const bNode *group_node = bke::node_find_node_by_name(*tree, group_node_name);
-    if (group_node == nullptr) {
-      return std::nullopt;
-    }
-    const bke::bNodeTreeZones *tree_zones = tree->zones();
-    if (tree_zones == nullptr) {
-      return std::nullopt;
-    }
-    const Vector<const bke::bNodeTreeZone *> zone_stack = tree_zones->get_zones_to_enter_from_root(
-        tree_zones->get_zone_by_node(group_node->identifier));
-    current = compute_context_for_zones(zone_stack, compute_context_cache, current);
-    if (!current) {
-      return std::nullopt;
-    }
-    current = &compute_context_cache.for_group_node(current, group_node->identifier, tree);
-  }
-  return current;
-}
-
-static const ComputeContext *get_node_editor_root_compute_context(
-    const SpaceNode &snode, bke::ComputeContextCache &compute_context_cache)
-{
-  if (snode.nodetree->type == NTREE_GEOMETRY) {
-    switch (SpaceNodeGeometryNodesType(snode.node_tree_sub_type)) {
-      case SNODE_GEOMETRY_MODIFIER: {
-        std::optional<ed::space_node::ObjectAndModifier> object_and_modifier =
-            ed::space_node::get_modifier_for_node_editor(snode);
-        if (!object_and_modifier) {
-          return nullptr;
-        }
-        const bke::DataBlockComputeContext &object_context = compute_context_cache.for_data_block(
-            nullptr, object_and_modifier->object->id);
-        return &compute_context_cache.for_modifier(&object_context, *object_and_modifier->nmd);
-      }
-      case SNODE_GEOMETRY_TOOL: {
-        return &compute_context_cache.for_operator(nullptr);
-      }
-    }
-    return nullptr;
-  }
-  if (snode.nodetree->type == NTREE_COMPOSIT) {
-    switch (SpaceNodeCompositorNodesType(snode.node_tree_sub_type)) {
-      case SNODE_COMPOSITOR_SCENE: {
-        const Scene *scene = reinterpret_cast<Scene *>(snode.id);
-        if (!scene) {
-          return nullptr;
-        }
-        return &compute_context_cache.for_data_block(nullptr, scene->id);
-      }
-      case SNODE_COMPOSITOR_SEQUENCER: {
-        return nullptr;
-      }
-    }
-    return nullptr;
-  }
-  if (snode.nodetree->type == NTREE_SHADER) {
-    return &compute_context_cache.for_shader(nullptr, snode.nodetree);
-  }
-  return nullptr;
-}
-
-[[nodiscard]] const ComputeContext *compute_context_for_edittree(
-    const SpaceNode &snode, bke::ComputeContextCache &compute_context_cache)
-{
-  if (!snode.edittree) {
-    return nullptr;
-  }
-  if (!ELEM(snode.edittree->type, NTREE_GEOMETRY, NTREE_SHADER, NTREE_COMPOSIT)) {
-    return nullptr;
-  }
-  const ComputeContext *root_context = get_node_editor_root_compute_context(snode,
-                                                                            compute_context_cache);
-  if (!root_context) {
-    return nullptr;
-  }
-  const ComputeContext *edittree_context =
-      compute_context_for_tree_path(snode, compute_context_cache, root_context).value_or(nullptr);
-  return edittree_context;
-}
-
-const ComputeContext *compute_context_for_edittree_socket(
-    const SpaceNode &snode,
-    bke::ComputeContextCache &compute_context_cache,
-    const bNodeSocket &socket)
-{
-  const ComputeContext *context = compute_context_for_edittree(snode, compute_context_cache);
-  if (!context) {
-    return nullptr;
-  }
-  const bke::bNodeTreeZones *zones = snode.edittree->zones();
-  if (!zones) {
-    return nullptr;
-  }
-  const bke::bNodeTreeZone *zone = zones->get_zone_by_socket(socket);
-  const Vector<const bke::bNodeTreeZone *> zone_stack = zones->get_zones_to_enter_from_root(zone);
-  return compute_context_for_zones(zone_stack, compute_context_cache, context);
-}
-
-const ComputeContext *compute_context_for_edittree_node(
-    const SpaceNode &snode, bke::ComputeContextCache &compute_context_cache, const bNode &node)
-{
-  const ComputeContext *context = compute_context_for_edittree(snode, compute_context_cache);
-  if (!context) {
-    return nullptr;
-  }
-  const bke::bNodeTreeZones *zones = snode.edittree->zones();
-  if (!zones) {
-    return nullptr;
-  }
-  const bke::bNodeTreeZone *zone = zones->get_zone_by_node(node.identifier);
-  const Vector<const bke::bNodeTreeZone *> zone_stack = zones->get_zones_to_enter_from_root(zone);
-  return compute_context_for_zones(zone_stack, compute_context_cache, context);
-}
-
 /* ******************** default callbacks for node space ***************** */
 
 static SpaceLink *node_create(const ScrArea * /*area*/, const Scene * /*scene*/)
@@ -611,21 +306,6 @@ static SpaceLink *node_create(const ScrArea * /*area*/, const Scene * /*scene*/)
   BLI_addtail(&snode->regionbase, region);
   region->regiontype = RGN_TYPE_HEADER;
   region->alignment = (U.uiflag & USER_HEADER_BOTTOM) ? RGN_ALIGN_BOTTOM : RGN_ALIGN_TOP;
-
-  /* asset shelf */
-  region = BKE_area_region_new();
-
-  BLI_addtail(&snode->regionbase, region);
-  region->regiontype = RGN_TYPE_ASSET_SHELF;
-  region->alignment = RGN_ALIGN_BOTTOM;
-  region->flag |= RGN_FLAG_HIDDEN;
-
-  /* asset shelf header */
-  region = BKE_area_region_new();
-
-  BLI_addtail(&snode->regionbase, region);
-  region->regiontype = RGN_TYPE_ASSET_SHELF_HEADER;
-  region->alignment = RGN_ALIGN_BOTTOM | RGN_ALIGN_HIDE_WITH_PREV;
 
   /* buttons/list view */
   region = BKE_area_region_new();
@@ -717,79 +397,15 @@ static void node_area_listener(const wmSpaceTypeListenerParams *params)
   ScrArea *area = params->area;
   const wmNotifier *wmn = params->notifier;
 
-  /* NOTE: #ED_area_tag_refresh will re-execute compositor. */
-  SpaceNode *snode = static_cast<SpaceNode *>(area->spacedata.first);
-  /* shaderfrom is only used for new shading nodes, otherwise all shaders are from objects */
-  short shader_type = snode->shaderfrom;
-
-  /* preview renders */
   switch (wmn->category) {
     case NC_SCENE:
-      switch (wmn->data) {
-        case ND_NODES: {
-          node_area_tag_tree_recalc(snode, area);
-          break;
-        }
-        case ND_FRAME:
-          node_area_tag_tree_recalc(snode, area);
-          break;
-        case ND_COMPO_RESULT: {
-          ED_area_tag_redraw(area);
-          /* Backdrop image offset is calculated during compositing so gizmos need to be updated
-           * afterwards. */
-          const ARegion *region = BKE_area_find_region_type(area, RGN_TYPE_WINDOW);
-          WM_gizmomap_tag_refresh(region->runtime->gizmo_map);
-          break;
-        }
-      }
-      break;
-
-    /* future: add ID checks? */
-    case NC_MATERIAL:
-      if (ED_node_is_shader(snode)) {
-        if (wmn->data == ND_SHADING) {
-          node_area_tag_tree_recalc(snode, area);
-        }
-        else if (wmn->data == ND_SHADING_DRAW) {
-          node_area_tag_tree_recalc(snode, area);
-        }
-        else if (wmn->data == ND_SHADING_LINKS) {
-          node_area_tag_tree_recalc(snode, area);
-        }
-      }
-      break;
-    case NC_TEXTURE:
-      if (ED_node_is_shader(snode) || ED_node_is_texture(snode)) {
-        if (wmn->data == ND_NODES) {
-          node_area_tag_tree_recalc(snode, area);
-        }
-      }
-      break;
-    case NC_WORLD:
-      if (ED_node_is_shader(snode) && shader_type == SNODE_SHADER_WORLD) {
-        node_area_tag_tree_recalc(snode, area);
-      }
-      break;
-    case NC_OBJECT:
-      if (ED_node_is_shader(snode)) {
-        if (wmn->data == ND_OB_SHADING) {
-          node_area_tag_tree_recalc(snode, area);
-        }
-      }
-      else if (ED_node_is_geometry(snode)) {
-        if (wmn->data == ND_MODIFIER) {
-          /* Rather strict check: only redraw when the reference matches current editor's ID, */
-          if (wmn->reference == snode->id || snode->id == nullptr) {
-            node_area_tag_tree_recalc(snode, area);
-          }
-          /* Redraw context path or modifier dependent information. */
-          ED_area_tag_redraw(area);
-        }
+      if (ELEM(wmn->data, ND_NODES, ND_FRAME)) {
+        node_area_tag_tree_recalc(nullptr, area);
       }
       break;
     case NC_SPACE:
       if (wmn->data == ND_SPACE_NODE) {
-        node_area_tag_tree_recalc(snode, area);
+        node_area_tag_tree_recalc(nullptr, area);
       }
       else if (wmn->data == ND_SPACE_NODE_VIEW) {
         ED_area_tag_redraw(area);
@@ -797,6 +413,7 @@ static void node_area_listener(const wmSpaceTypeListenerParams *params)
       break;
     case NC_NODE:
       if (wmn->action == NA_EDITED) {
+        SpaceNode *snode = static_cast<SpaceNode *>(area->spacedata.first);
         if (ELEM(wmn->reference, snode->nodetree, snode->id, nullptr) || snode->id == nullptr) {
           node_area_tag_tree_recalc(snode, area);
         }
@@ -806,58 +423,8 @@ static void node_area_listener(const wmSpaceTypeListenerParams *params)
       }
       break;
     case NC_SCREEN:
-      switch (wmn->data) {
-        case ND_ANIMPLAY:
-        case ND_ANIMATION_PLAYBACK:
-          node_area_tag_tree_recalc(snode, area);
-          break;
-      }
-      break;
-    case NC_MASK:
-      if (wmn->action == NA_EDITED) {
-        if (snode->nodetree && snode->nodetree->type == NTREE_COMPOSIT) {
-          node_area_tag_tree_recalc(snode, area);
-        }
-      }
-      break;
-
-    case NC_IMAGE:
-      if (wmn->action == NA_EDITED) {
-        if (ED_node_is_compositor(snode)) {
-          /* Without this check drawing on an image could become very slow when the compositor is
-           * open. */
-          if (any_node_uses_id(snode->nodetree, static_cast<ID *>(wmn->reference))) {
-            node_area_tag_tree_recalc(snode, area);
-          }
-        }
-
-        ED_area_tag_redraw(area);
-      }
-      break;
-
-    case NC_MOVIECLIP:
-      if (wmn->action == NA_EDITED) {
-        if (ED_node_is_compositor(snode)) {
-          if (any_node_uses_id(snode->nodetree, static_cast<ID *>(wmn->reference))) {
-            node_area_tag_tree_recalc(snode, area);
-          }
-        }
-      }
-      break;
-
-    case NC_LINESTYLE:
-      if (ED_node_is_shader(snode) && shader_type == SNODE_SHADER_LINESTYLE) {
-        node_area_tag_tree_recalc(snode, area);
-      }
-      break;
-    case NC_WM:
-      if (wmn->data == ND_UNDO) {
-        node_area_tag_tree_recalc(snode, area);
-      }
-      break;
-    case NC_GPENCIL:
-      if (ELEM(wmn->action, NA_EDITED, NA_SELECTED)) {
-        ED_area_tag_redraw(area);
+      if (ELEM(wmn->data, ND_ANIMPLAY, ND_ANIMATION_PLAYBACK)) {
+        node_area_tag_tree_recalc(nullptr, area);
       }
       break;
   }
@@ -971,99 +538,16 @@ static void node_main_region_draw(const bContext *C, ARegion *region)
 static bool node_group_drop_poll(bContext *C, wmDrag *drag, const wmEvent * /*event*/)
 {
   SpaceNode *snode = CTX_wm_space_node(C);
-
-  if (snode == nullptr) {
+  if (!snode || !snode->edittree || drag->type != WM_DRAG_ID ||
+      !WM_drag_is_ID_type(drag, ID_NT))
+  {
     return false;
   }
 
-  if (snode->edittree == nullptr) {
-    return false;
-  }
-
-  if (!WM_drag_is_ID_type(drag, ID_NT)) {
-    return false;
-  }
-
-  if (drag->type == WM_DRAG_ID) {
-    const bNodeTree *node_tree = reinterpret_cast<const bNodeTree *>(
-        WM_drag_get_local_ID(drag, ID_NT));
-    if (!node_tree) {
-      return false;
-    }
-    return node_tree->type == snode->edittree->type;
-  }
-
-  if (drag->type == WM_DRAG_ASSET) {
-    const wmDragAsset *asset_data = WM_drag_get_asset_data(drag, ID_NT);
-    if (!asset_data) {
-      return false;
-    }
-    const AssetMetaData *metadata = &asset_data->asset->get_metadata();
-    const IDProperty *tree_type = BKE_asset_metadata_idprop_find(metadata, "type");
-    if (!tree_type || IDP_int_get(tree_type) != snode->edittree->type) {
-      return false;
-    }
-  }
-
-  return true;
+  const bNodeTree *node_tree = reinterpret_cast<const bNodeTree *>(
+      WM_drag_get_local_ID(drag, ID_NT));
+  return node_tree && node_tree->type == snode->edittree->type;
 }
-
-static bool node_object_drop_poll(bContext *C, wmDrag *drag, const wmEvent * /*event*/)
-{
-  return WM_drag_is_ID_type(drag, ID_OB) && !ui::button_active_drop_name(C);
-}
-
-static bool node_collection_drop_poll(bContext *C, wmDrag *drag, const wmEvent * /*event*/)
-{
-  return WM_drag_is_ID_type(drag, ID_GR) && !ui::button_active_drop_name(C);
-}
-
-static bool node_id_im_drop_poll(bContext * /*C*/, wmDrag *drag, const wmEvent * /*event*/)
-{
-  return WM_drag_is_ID_type(drag, ID_IM);
-}
-
-static bool node_mask_drop_poll(bContext * /*C*/, wmDrag *drag, const wmEvent * /*event*/)
-{
-  return WM_drag_is_ID_type(drag, ID_MSK);
-}
-
-static bool node_material_drop_poll(bContext *C, wmDrag *drag, const wmEvent * /*event*/)
-{
-  return WM_drag_is_ID_type(drag, ID_MA) && !ui::button_active_drop_name(C);
-}
-
-static bool node_color_drop_poll(bContext *C, wmDrag *drag, const wmEvent * /*event*/)
-{
-  return (drag->type == WM_DRAG_COLOR) && !ui::button_active_drop_color(C);
-}
-
-static bool node_import_file_drop_poll(bContext *C, wmDrag *drag, const wmEvent * /*event*/)
-{
-  SpaceNode *snode = CTX_wm_space_node(C);
-  if (!snode) {
-    return false;
-  }
-  if (!snode->edittree) {
-    return false;
-  }
-  if (snode->edittree->type != NTREE_GEOMETRY) {
-    return false;
-  }
-  if (drag->type != WM_DRAG_PATH) {
-    return false;
-  }
-  const Span<std::string> paths = WM_drag_get_paths(drag);
-  for (const StringRef path : paths) {
-    if (path.endswith(".csv") || path.endswith(".obj") || path.endswith(".ply") ||
-        path.endswith(".stl") || path.endswith(".txt") || path.endswith(".vdb"))
-    {
-      return true;
-    }
-  }
-  return false;
-}
-
 static bool node_interface_item_drop_poll_base(bContext *C,
                                                wmDrag *drag,
                                                const wmEvent * /*event*/)
@@ -1099,39 +583,14 @@ static bool node_interface_item_drop_poll_all(bContext *C, wmDrag *drag, const w
   return event->modifier & KM_CTRL && node_interface_item_drop_poll_base(C, drag, event);
 }
 
-static void node_group_drop_copy(bContext *C, wmDrag *drag, wmDropBox *drop)
+static void node_group_drop_copy(bContext * /*C*/, wmDrag *drag, wmDropBox *drop)
 {
-  ID *id = WM_drag_get_local_ID_or_import_from_asset(C, drag, 0);
+  ID *id = WM_drag_get_local_ID(drag, ID_NT);
   if (id) {
     RNA_int_set(drop->ptr, "session_uid", int(id->session_uid));
   }
-
-  RNA_boolean_set(drop->ptr, "show_datablock_in_node", (drag->type != WM_DRAG_ASSET));
+  RNA_boolean_set(drop->ptr, "show_datablock_in_node", true);
 }
-
-static void node_id_drop_copy(bContext *C, wmDrag *drag, wmDropBox *drop)
-{
-  ID *id = WM_drag_get_local_ID_or_import_from_asset(C, drag, 0);
-  if (id) {
-    RNA_int_set(drop->ptr, "session_uid", int(id->session_uid));
-  }
-}
-
-static void node_id_im_drop_copy(bContext *C, wmDrag *drag, wmDropBox *drop)
-{
-  ID *id = WM_drag_get_local_ID_or_import_from_asset(C, drag, 0);
-  if (id) {
-    RNA_int_set(drop->ptr, "session_uid", int(id->session_uid));
-    RNA_struct_property_unset(drop->ptr, "filepath");
-    return;
-  }
-}
-
-static void node_import_file_drop_copy(bContext * /*C*/, wmDrag *drag, wmDropBox *drop)
-{
-  io::paths_to_operator_properties(drop->ptr, WM_drag_get_paths(drag));
-}
-
 static void node_interface_item_drop_copy_single(bContext * /*C*/,
                                                  wmDrag * /*drag*/,
                                                  wmDropBox *drop)
@@ -1185,47 +644,9 @@ static void node_dropboxes()
   ListBaseT<wmDropBox> *lb = WM_dropboxmap_find("Node Editor", SPACE_NODE, RGN_TYPE_WINDOW);
 
   WM_dropbox_add(lb,
-                 "NODE_OT_add_object",
-                 node_object_drop_poll,
-                 node_id_drop_copy,
-                 WM_drag_free_imported_drag_ID,
-                 nullptr);
-  WM_dropbox_add(lb,
-                 "NODE_OT_add_collection",
-                 node_collection_drop_poll,
-                 node_id_drop_copy,
-                 WM_drag_free_imported_drag_ID,
-                 nullptr);
-  WM_dropbox_add(lb,
                  "NODE_OT_add_group",
                  node_group_drop_poll,
                  node_group_drop_copy,
-                 WM_drag_free_imported_drag_ID,
-                 nullptr);
-  WM_dropbox_add(lb,
-                 "NODE_OT_add_image",
-                 node_id_im_drop_poll,
-                 node_id_im_drop_copy,
-                 WM_drag_free_imported_drag_ID,
-                 nullptr);
-  WM_dropbox_add(lb,
-                 "NODE_OT_add_mask",
-                 node_mask_drop_poll,
-                 node_id_drop_copy,
-                 WM_drag_free_imported_drag_ID,
-                 nullptr);
-  WM_dropbox_add(lb,
-                 "NODE_OT_add_material",
-                 node_material_drop_poll,
-                 node_id_drop_copy,
-                 WM_drag_free_imported_drag_ID,
-                 nullptr);
-  WM_dropbox_add(
-      lb, "NODE_OT_add_color", node_color_drop_poll, ui::drop_color_copy, nullptr, nullptr);
-  WM_dropbox_add(lb,
-                 "NODE_OT_add_import_node",
-                 node_import_file_drop_poll,
-                 node_import_file_drop_copy,
                  nullptr,
                  nullptr);
   WM_dropbox_add(lb,
@@ -1412,20 +833,6 @@ static int /*eContextResult*/ node_context(const bContext *C,
     }
   }
   return CTX_RESULT_MEMBER_NOT_FOUND;
-}
-
-static void node_widgets()
-{
-  /* Create the widget-map for the area here. */
-  wmGizmoMapType_Params params{SPACE_NODE, RGN_TYPE_WINDOW};
-  wmGizmoMapType *gzmap_type = WM_gizmomaptype_ensure(&params);
-  WM_gizmogrouptype_append_and_link(gzmap_type, NODE_GGT_backdrop_transform);
-  WM_gizmogrouptype_append_and_link(gzmap_type, NODE_GGT_backdrop_crop);
-  WM_gizmogrouptype_append_and_link(gzmap_type, NODE_GGT_backdrop_glare);
-  WM_gizmogrouptype_append_and_link(gzmap_type, NODE_GGT_backdrop_corner_pin);
-  WM_gizmogrouptype_append_and_link(gzmap_type, NODE_GGT_backdrop_box_mask);
-  WM_gizmogrouptype_append_and_link(gzmap_type, NODE_GGT_backdrop_ellipse_mask);
-  WM_gizmogrouptype_append_and_link(gzmap_type, NODE_GGT_backdrop_split);
 }
 
 static void node_id_remap(ID *old_id, ID *new_id, SpaceNode *snode)
@@ -1695,16 +1102,6 @@ static void node_space_blend_write(BlendWriter *writer, SpaceLink *sl)
   }
 }
 
-static void node_asset_shelf_region_init(wmWindowManager *wm, ARegion *region)
-{
-  using namespace blender::ed;
-  wmKeyMap *keymap = WM_keymap_ensure(
-      wm->runtime->defaultconf, "Node Generic", SPACE_NODE, RGN_TYPE_WINDOW);
-  WM_event_add_keymap_handler(&region->runtime->handlers, keymap);
-
-  asset::shelf::region_init(wm, region);
-}
-
 }  // namespace ed::space_node
 
 void ED_spacetype_node()
@@ -1730,7 +1127,6 @@ void ED_spacetype_node()
   st->refresh = node_area_refresh;
   st->context = node_context;
   st->dropboxes = node_dropboxes;
-  st->gizmos = node_widgets;
   st->id_remap = node_id_remap;
   st->foreach_id = node_foreach_id;
   st->space_subtype_item_extend = node_space_subtype_item_extend;
@@ -1747,8 +1143,7 @@ void ED_spacetype_node()
   art->regionid = RGN_TYPE_WINDOW;
   art->init = node_main_region_init;
   art->draw = node_main_region_draw;
-  art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_GIZMO | ED_KEYMAP_TOOL | ED_KEYMAP_VIEW2D |
-                    ED_KEYMAP_FRAMES | ED_KEYMAP_GPENCIL;
+  art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_VIEW2D | ED_KEYMAP_FRAMES;
   art->listener = node_region_listener;
   art->cursor = node_cursor;
   art->event_cursor = true;
@@ -1768,36 +1163,6 @@ void ED_spacetype_node()
 
   BLI_addhead(&st->regiontypes, art);
 
-  /* regions: asset shelf */
-  art = MEM_new_zeroed<ARegionType>("spacetype node asset shelf region");
-  art->regionid = RGN_TYPE_ASSET_SHELF;
-  art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_ASSET_SHELF | ED_KEYMAP_FRAMES;
-  art->duplicate = asset::shelf::region_duplicate;
-  art->free = asset::shelf::region_free;
-  art->on_poll_success = asset::shelf::region_on_poll_success;
-  art->listener = asset::shelf::region_listen;
-  art->message_subscribe = asset::shelf::region_message_subscribe;
-  art->poll = asset::shelf::regions_poll;
-  art->snap_size = asset::shelf::region_snap;
-  art->on_user_resize = asset::shelf::region_on_user_resize;
-  art->context = asset::shelf::context;
-  art->init = node_asset_shelf_region_init;
-  art->layout = asset::shelf::region_layout;
-  art->draw = asset::shelf::region_draw;
-  BLI_addhead(&st->regiontypes, art);
-
-  /* regions: asset shelf header */
-  art = MEM_new_zeroed<ARegionType>("spacetype node asset shelf header region");
-  art->regionid = RGN_TYPE_ASSET_SHELF_HEADER;
-  art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_ASSET_SHELF | ED_KEYMAP_VIEW2D | ED_KEYMAP_FOOTER;
-  art->init = asset::shelf::header_region_init;
-  art->poll = asset::shelf::regions_poll;
-  art->draw = asset::shelf::header_region;
-  art->listener = asset::shelf::header_region_listen;
-  art->context = asset::shelf::context;
-  BLI_addhead(&st->regiontypes, art);
-  asset::shelf::types_register(art, SPACE_NODE);
-
   /* regions: list-view/buttons */
   art = MEM_new_zeroed<ARegionType>("spacetype node region");
   art->regionid = RGN_TYPE_UI;
@@ -1811,24 +1176,6 @@ void ED_spacetype_node()
   BLI_addhead(&st->regiontypes, art);
 
   node_tree_interface_panel_register(art);
-
-  /* regions: toolbar */
-  art = MEM_new_zeroed<ARegionType>("spacetype view3d tools region");
-  art->regionid = RGN_TYPE_TOOLS;
-  art->prefsizex = int(UI_TOOLBAR_WIDTH);
-  art->prefsizey = 50; /* XXX */
-  art->keymapflag = ED_KEYMAP_UI | ED_KEYMAP_FRAMES;
-  art->listener = node_region_listener;
-  art->message_subscribe = ED_region_generic_tools_region_message_subscribe;
-  art->snap_size = ED_region_generic_tools_region_snap_size;
-  art->init = node_toolbar_region_init;
-  art->draw = node_toolbar_region_draw;
-  BLI_addhead(&st->regiontypes, art);
-
-  WM_menutype_add(MEM_new<MenuType>(__func__, catalog_assets_menu_type()));
-  WM_menutype_add(MEM_new<MenuType>(__func__, unassigned_assets_menu_type()));
-  WM_menutype_add(MEM_new<MenuType>(__func__, add_root_catalogs_menu_type()));
-  WM_menutype_add(MEM_new<MenuType>(__func__, swap_root_catalogs_menu_type()));
 
   BKE_spacetype_register(std::move(st));
 }
