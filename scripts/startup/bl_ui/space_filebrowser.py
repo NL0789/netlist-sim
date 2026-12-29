@@ -527,6 +527,27 @@ class FILEBROWSER_MT_view_pie(Menu):
 
 
 
+classes = (
+    FILEBROWSER_HT_header,
+    FILEBROWSER_PT_display,
+    FILEBROWSER_PT_filter,
+    FILEBROWSER_UL_dir,
+    FILEBROWSER_PT_bookmarks_volumes,
+    FILEBROWSER_PT_bookmarks_system,
+    FILEBROWSER_MT_bookmarks_context_menu,
+    FILEBROWSER_PT_bookmarks_favorites,
+    FILEBROWSER_MT_bookmarks_recents_specials_menu,
+    FILEBROWSER_PT_bookmarks_recents,
+    FILEBROWSER_PT_advanced_filter,
+    FILEBROWSER_PT_directory_path,
+    FILEBROWSER_MT_editor_menus,
+    FILEBROWSER_MT_view,
+    FILEBROWSER_MT_select,
+    FILEBROWSER_MT_context_menu,
+    FILEBROWSER_MT_view_pie,
+)
+
+
 if __name__ == "__main__":  # only for live edit.
     from bpy.utils import register_class
 
