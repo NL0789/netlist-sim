@@ -10,16 +10,6 @@ from bpy.app.translations import contexts as i18n_contexts
 from .utils.nodes import NWBaseMenu
 
 
-def socket_to_icon(socket):
-    socket_type = socket.type
-
-    if socket_type == "CUSTOM":
-        return "RADIOBUT_OFF"
-
-    if socket_type == "VALUE":
-        socket_type = "FLOAT"
-
-    return "NODE_SOCKET_" + socket_type
 
 
 def drawlayout(context, layout, mode='non-panel'):

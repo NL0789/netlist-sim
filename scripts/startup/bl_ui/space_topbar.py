@@ -305,7 +305,7 @@ class TOPBAR_MT_workspace_menu(Menu):
         layout.operator("workspace.delete_all_others")
 
 
-# Grease Pencil Object - Primitive curve
+# Node rename popover.
 class TOPBAR_PT_name(Panel):
     bl_space_type = 'TOPBAR'
     bl_region_type = 'HEADER'
