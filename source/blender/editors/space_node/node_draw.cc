@@ -92,7 +92,6 @@
 #include "NOD_node_declaration.hh"
 #include "NOD_node_extra_info.hh"
 #include "NOD_sync_sockets.hh"
-#include "NOD_trace_values.hh"
 
 #include "GEO_fillet_curves.hh"
 

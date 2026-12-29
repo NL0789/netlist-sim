@@ -48,12 +48,9 @@ set(INC
   netlist
   intern
   ../animrig
-  ../compositor
-  ../compositor/cached_resources
   ../editors/include
   ../depsgraph
   ../makesrna
-  ../modifiers
 
   # RNA_prototypes.hh
   ${CMAKE_BINARY_DIR}/source/blender/makesrna
@@ -63,7 +60,6 @@ set(INC_SYS
 )
 
 set(SRC
-  intern/bundle_type.cc
   intern/dependencies.cc
   netlist/node_netlist_tree.cc
   intern/inverse_eval.cc
@@ -93,7 +89,6 @@ set(SRC
   NOD_common.hh
   NOD_defaults.hh
   NOD_dependencies.hh
-  NOD_geometry.hh
   NOD_netlist.hh
   NOD_inverse_eval_params.hh
   NOD_inverse_eval_path.hh
