@@ -64,24 +64,7 @@ set(INC_SYS
 
 set(SRC
   intern/bundle_type.cc
-  intern/compositor_gizmos.cc
-  intern/compositor_nodes_caller_ui.cc
-  intern/compositor_nodes_srna.cc
   intern/dependencies.cc
-  intern/eval_log.cc
-  intern/geometry_nodes_bundle.cc
-  intern/geometry_nodes_caller_ui.cc
-  intern/geometry_nodes_closure.cc
-  intern/geometry_nodes_closure_zone.cc
-  intern/geometry_nodes_execute.cc
-  intern/geometry_nodes_foreach_geometry_element_zone.cc
-  intern/geometry_nodes_gizmos.cc
-  intern/geometry_nodes_lazy_function.cc
-  intern/geometry_nodes_list.cc
-  intern/geometry_nodes_repeat_zone.cc
-  intern/geometry_nodes_physics_bundles.cc
-  intern/geometry_nodes_srna.cc
-  intern/geometry_nodes_warning.cc
   netlist/node_netlist_tree.cc
   intern/inverse_eval.cc
   intern/list_function_eval.cc
@@ -90,7 +73,6 @@ set(SRC
   intern/node_common.cc
   intern/node_declaration.cc
   intern/node_exec.cc
-  intern/node_geometry_exec.cc
   intern/node_multi_function.cc
   intern/node_register.cc
   intern/node_rna_define.cc
@@ -99,7 +81,6 @@ set(SRC
   intern/node_tree_defaults.cc
   intern/node_util.cc
   intern/partial_eval.cc
-  intern/shader_nodes_inline.cc
   intern/socket_search_link.cc
   intern/socket_usage_inference.cc
   intern/socket_value_inference.cc
@@ -107,37 +88,12 @@ set(SRC
   intern/sync_sockets.cc
   intern/trace_values.cc
   intern/value_elem.cc
-  intern/volume_grid_function_eval.cc
 
-  NOD_bundle_type.hh
   NOD_caller_ui.hh
   NOD_common.hh
-  NOD_compositor_gizmos.hh
-  NOD_compositor_nodes_caller_ui.hh
-  NOD_compositor_nodes_srna.hh
   NOD_defaults.hh
   NOD_dependencies.hh
-  NOD_eval_log.hh
   NOD_geometry.hh
-  NOD_geometry_exec.hh
-  NOD_geometry_nodes_bundle.hh
-  NOD_geometry_nodes_bundle_fwd.hh
-  NOD_geometry_nodes_bundle_signature.hh
-  NOD_geometry_nodes_caller_ui.hh
-  NOD_geometry_nodes_closure.hh
-  NOD_geometry_nodes_closure_eval.hh
-  NOD_geometry_nodes_closure_fwd.hh
-  NOD_geometry_nodes_closure_location.hh
-  NOD_geometry_nodes_closure_signature.hh
-  NOD_geometry_nodes_execute.hh
-  NOD_geometry_nodes_gizmos.hh
-  NOD_geometry_nodes_lazy_function.hh
-  NOD_geometry_nodes_list.hh
-  NOD_geometry_nodes_list_fwd.hh
-  NOD_geometry_nodes_physics_bundles.hh
-  NOD_geometry_nodes_srna.hh
-  NOD_geometry_nodes_values.hh
-  NOD_geometry_nodes_warning.hh
   NOD_netlist.hh
   NOD_inverse_eval_params.hh
   NOD_inverse_eval_path.hh
@@ -153,10 +109,8 @@ set(SRC
   NOD_partial_eval.hh
   NOD_register.hh
   NOD_rna_define.hh
-  NOD_shader_nodes_inline.hh
   NOD_socket.hh
   NOD_socket_declarations.hh
-  NOD_socket_declarations_geometry.hh
   NOD_socket_items.hh
   NOD_socket_items_blend.hh
   NOD_socket_items_ops.hh
@@ -167,14 +121,12 @@ set(SRC
   NOD_socket_value_inference.hh
   NOD_string_pattern.hh
   NOD_sync_sockets.hh
-  NOD_trace_values.hh
   NOD_value_elem.hh
   NOD_value_elem_eval.hh
   intern/list_function_eval.hh
   intern/node_common.h
   intern/node_exec.hh
   intern/node_util.hh
-  intern/volume_grid_function_eval.hh
 )
 
 set(_NODE_FAMILY_LIBS
@@ -222,7 +174,6 @@ if(WITH_GTESTS)
   set(TEST_INC
   )
   set(TEST_SRC
-    intern/geometry_nodes_bundle_tests.cc
     intern/node_iterator_tests.cc
     intern/node_structure_type_inferencing_tests.cc
   )
