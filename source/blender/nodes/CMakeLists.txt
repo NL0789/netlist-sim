@@ -39,23 +39,12 @@ function(add_node_discovery
   add_library(${lib_name} ${output_file})
 endfunction()
 
-if(WITH_NETLIST_MINIMAL)
-  # Geometry node support code is still referenced by Blender's generic node
-  # editor and node-tree update paths, but its node types are not registered.
-  add_subdirectory(geometry)
-  add_subdirectory(netlist)
-else()
-  add_subdirectory(composite)
-  add_subdirectory(function)
-  add_subdirectory(geometry)
-  add_subdirectory(shader)
-  add_subdirectory(texture)
-  add_subdirectory(netlist)
-endif()
+# Geometry node support code is still referenced by Blender's generic node
+# editor and node-tree update paths, but its node types are not registered.
+add_subdirectory(geometry)
+add_subdirectory(netlist)
 
-if(WITH_NETLIST_MINIMAL)
-  add_definitions(-DWITH_NETLIST_MINIMAL)
-endif()
+add_definitions(-DWITH_NETLIST_MINIMAL)
 
 set(INC
   PUBLIC .
@@ -137,7 +126,6 @@ set(SRC
   NOD_bundle_type.hh
   NOD_caller_ui.hh
   NOD_common.hh
-  NOD_composite.hh
   NOD_compositor_gizmos.hh
   NOD_compositor_nodes_caller_ui.hh
   NOD_compositor_nodes_srna.hh
@@ -179,7 +167,6 @@ set(SRC
   NOD_partial_eval.hh
   NOD_register.hh
   NOD_rna_define.hh
-  NOD_shader.h
   NOD_shader_nodes_inline.hh
   NOD_socket.hh
   NOD_socket_declarations.hh
@@ -194,7 +181,6 @@ set(SRC
   NOD_socket_value_inference.hh
   NOD_string_pattern.hh
   NOD_sync_sockets.hh
-  NOD_texture.h
   NOD_trace_values.hh
   NOD_value_elem.hh
   NOD_value_elem_eval.hh
@@ -205,21 +191,10 @@ set(SRC
   intern/volume_grid_function_eval.hh
 )
 
-if(WITH_NETLIST_MINIMAL)
-  set(_NODE_FAMILY_LIBS
-    bf_nodes_geometry
-    bf_nodes_netlist
-  )
-else()
-  set(_NODE_FAMILY_LIBS
-    bf_nodes_composite
-    bf_nodes_function
-    bf_nodes_geometry
-    bf_nodes_shader
-    bf_nodes_texture
-    bf_nodes_netlist
-  )
-endif()
+set(_NODE_FAMILY_LIBS
+  bf_nodes_geometry
+  bf_nodes_netlist
+)
 
 
 
