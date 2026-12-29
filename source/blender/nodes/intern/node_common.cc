@@ -11,7 +11,6 @@
 
 #include "DNA_asset_types.h"
 #include "DNA_node_types.h"
-#include "DNA_space_types.h"
 
 #include "BLI_array.hh"
 #include "BLI_disjoint_set.hh"
@@ -33,21 +32,15 @@
 #include "BKE_node_runtime.hh"
 #include "BKE_node_tree_interface.hh"
 
-#include "COM_node_operation.hh"
-#include "COM_result.hh"
 
 #include "MEM_guardedalloc.h"
 
 #include "NOD_common.hh"
-#include "NOD_composite.hh"
-#include "NOD_geometry_exec.hh"
-#include "NOD_geometry_nodes_closure_signature.hh"
 #include "NOD_node_declaration.hh"
 #include "NOD_node_extra_info.hh"
 #include "NOD_register.hh"
 #include "NOD_socket.hh"
 #include "NOD_socket_declarations.hh"
-#include "NOD_socket_declarations_geometry.hh"
 
 #include "RNA_access.hh"
 #include "RNA_enum_types.hh"
@@ -384,9 +377,6 @@ static BaseSocketDeclarationBuilder &build_interface_socket_declaration(
                       .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
           break;
         }
-        case SOCK_GEOMETRY:
-          decl = &b.add_socket<decl::Geometry>(name, identifier, in_out);
-          break;
         case SOCK_COLLECTION: {
           decl = &b.add_socket<decl::Collection>(name, identifier, in_out)
                       .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
@@ -427,14 +417,6 @@ static BaseSocketDeclarationBuilder &build_interface_socket_declaration(
                       .default_value_fn(get_default_id_getter(tree.tree_interface, io_socket));
           break;
         }
-        case SOCK_BUNDLE: {
-          decl = &b.add_socket<decl::Bundle>(name, identifier, in_out);
-          break;
-        }
-        case SOCK_CLOSURE: {
-          decl = &b.add_socket<decl::Closure>(name, identifier, in_out);
-          break;
-        }
         case SOCK_CUSTOM: {
           decl = &b.add_socket<decl::Custom>(name, identifier, in_out)
                       .idname(io_socket.socket_type)
@@ -465,7 +447,6 @@ static void node_group_declare_panel_recursive(
     DeclarationListBuilder &b,
     const bNode &node,
     const bNodeTree &group,
-    const Map<const bNodeTreeInterfaceSocket *, StructureType> &structure_type_by_socket,
     const bNodeTreeInterfacePanel &io_parent_panel,
     const bool is_root)
 {
@@ -490,7 +471,7 @@ static void node_group_declare_panel_recursive(
           add_layout_if_needed();
         }
         build_interface_socket_declaration(
-            group, io_socket, structure_type_by_socket.lookup_try(&io_socket), in_out, b);
+            group, io_socket, std::nullopt, in_out, b);
         break;
       }
       case NodeTreeInterfaceItemType::Panel: {
@@ -500,7 +481,7 @@ static void node_group_declare_panel_recursive(
                             .description(StringRef(io_panel.description))
                             .default_closed(io_panel.flag & NODE_INTERFACE_PANEL_DEFAULT_CLOSED);
         node_group_declare_panel_recursive(
-            panel_b, node, group, structure_type_by_socket, io_panel, false);
+            panel_b, node, group, io_panel, false);
         break;
       }
     }
@@ -540,27 +521,8 @@ void node_group_declare(NodeDeclarationBuilder &b)
 
   group->ensure_interface_cache();
 
-  Map<const bNodeTreeInterfaceSocket *, StructureType> structure_type_by_socket;
-  if (ELEM(group->type, NTREE_GEOMETRY, NTREE_COMPOSIT)) {
-    structure_type_by_socket.reserve(group->interface_items().size());
-
-    const Span<const bNodeTreeInterfaceSocket *> inputs = group->interface_inputs();
-    const Span<StructureType> input_structure_types =
-        group->runtime->structure_type_interface->inputs;
-    for (const int i : inputs.index_range()) {
-      structure_type_by_socket.add(inputs[i], input_structure_types[i]);
-    }
-
-    const Span<const bNodeTreeInterfaceSocket *> outputs = group->interface_outputs();
-    const Span<StructureTypeInterface::OutputDependency> output_structure_types =
-        group->runtime->structure_type_interface->outputs;
-    for (const int i : outputs.index_range()) {
-      structure_type_by_socket.add(outputs[i], output_structure_types[i].type);
-    }
-  }
-
   node_group_declare_panel_recursive(
-      b, *node, *group, structure_type_by_socket, group->tree_interface.root_panel, true);
+      b, *node, *group, group->tree_interface.root_panel, true);
 }
 
 }  // namespace nodes
@@ -925,31 +887,6 @@ static bool node_implicit_conversion_poll_instance(const bNode *node,
   return true;
 }
 
-static void node_implicit_conversion_geo_exec(nodes::GeoNodeExecParams params)
-{
-  auto input_value = params.extract_input<bke::SocketValueVariant>("Value"_ustr);
-  params.set_output("Value"_ustr, std::move(input_value));
-}
-
-class ImplicitConversionOperation : public compositor::NodeOperation {
- public:
-  using NodeOperation::NodeOperation;
-
-  void execute() override
-  {
-    using namespace compositor;
-    const Result &input = this->get_input("Value");
-    Result &output = this->get_result("Value");
-    output.share_data(input);
-  }
-};
-
-static compositor::NodeOperation *node_implicit_conversion_compositor_operation(
-    compositor::Context &context, const bNode &node)
-{
-  return new ImplicitConversionOperation(context, node);
-}
-
 void register_node_type_implicit_conversion()
 {
   /* Adapt type node is used for all tree types, needs dynamic allocation. */
@@ -967,8 +904,6 @@ void register_node_type_implicit_conversion()
   node_type_storage(
       *ntype, "NodeImplicitConversion", node_free_standard_storage, node_copy_standard_storage);
   ntype->poll_instance = node_implicit_conversion_poll_instance;
-  ntype->geometry_node_execute = node_implicit_conversion_geo_exec;
-  ntype->get_compositor_operation = node_implicit_conversion_compositor_operation;
 
   bke::node_register_type(*ntype);
 }
@@ -1146,49 +1081,8 @@ bNodeSocket *node_group_output_find_socket(bNode *node, const StringRef identifi
   return nullptr;
 }
 
-static void get_compositor_group_output_extra_info(blender::nodes::NodeExtraInfoParams &parameters)
-{
-  if (parameters.tree.type != NTREE_COMPOSIT) {
-    return;
-  }
-
-  SpaceNode *space_node = CTX_wm_space_node(&parameters.C);
-  if (space_node->edittree != space_node->nodetree) {
-    return;
-  }
-
-  blender::Span<const bNodeSocket *> group_outputs = parameters.node.input_sockets().drop_back(1);
-  if (group_outputs.is_empty()) {
-    blender::nodes::NodeExtraInfoRow row;
-    row.text = IFACE_("No Output");
-    row.icon = ICON_ERROR;
-    row.tooltip = TIP_("Node group must have a Color output socket");
-    parameters.rows.append(std::move(row));
-    return;
-  }
-
-  if (group_outputs[0]->type != SOCK_RGBA) {
-    blender::nodes::NodeExtraInfoRow row;
-    row.text = IFACE_("Wrong Output Type");
-    row.icon = ICON_ERROR;
-    row.tooltip = TIP_("Node group's first output must be a color output");
-    parameters.rows.append(std::move(row));
-    return;
-  }
-
-  if (group_outputs.size() > 1) {
-    blender::nodes::NodeExtraInfoRow row;
-    row.text = IFACE_("Ignored Outputs");
-    row.icon = ICON_WARNING_LARGE;
-    row.tooltip = TIP_("Only the first output is considered while the rest are ignored");
-    parameters.rows.append(std::move(row));
-    return;
-  }
-}
-
 static void node_group_output_extra_info(nodes::NodeExtraInfoParams &params)
 {
-  get_compositor_group_output_extra_info(params);
   const Span<const bNode *> group_output_nodes = params.tree.nodes_by_type("NodeGroupOutput"_ustr);
   if (group_output_nodes.size() <= 1) {
     return;

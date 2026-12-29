@@ -2,21 +2,16 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-#include "NOD_geometry_nodes_closure_signature.hh"
 #include "NOD_node_declaration.hh"
 #include "NOD_socket_declarations.hh"
-#include "NOD_socket_declarations_geometry.hh"
-#include "NOD_socket_usage_inference.hh"
 
 #include "BLI_assert.h"
 #include "BLI_listbase.h"
 #include "BLI_utildefines.h"
 
-#include "BKE_geometry_fields.hh"
 #include "BKE_node.hh"
 #include "BKE_node_runtime.hh"
 #include "BKE_node_socket_value.hh"
-#include "BKE_node_tree_reference_lifetimes.hh"
 
 #include "RNA_access.hh"
 
@@ -41,77 +36,6 @@ void build_node_declaration(const bke::bNodeType &typeinfo,
 
 void NodeDeclarationBuilder::build_remaining_anonymous_attribute_relations()
 {
-  using bke::node_tree_reference_lifetimes::can_contain_referenced_data;
-
-  Vector<int> data_inputs;
-  for (const int i : declaration_.inputs.index_range()) {
-    if (can_contain_referenced_data(declaration_.inputs[i]->socket_type)) {
-      data_inputs.append(i);
-    }
-  }
-  Vector<int> data_outputs;
-  for (const int i : declaration_.outputs.index_range()) {
-    if (can_contain_referenced_data(declaration_.outputs[i]->socket_type)) {
-      data_outputs.append(i);
-    }
-  }
-
-  for (BaseSocketDeclarationBuilder *socket_builder : input_socket_builders_) {
-    if (socket_builder->input_reference_used_on_all_data_) {
-      rl::RelationsInNode &relations = this->get_reference_lifetime_relations();
-      const int reference_input = socket_builder->decl_base_->index;
-      for (const int data_input : data_inputs) {
-        relations.use_relations.append({reference_input, data_input});
-      }
-    }
-  }
-  for (BaseSocketDeclarationBuilder *socket_builder : output_socket_builders_) {
-    if (socket_builder->output_reference_available_on_all_data_) {
-      rl::RelationsInNode &relations = this->get_reference_lifetime_relations();
-      const int reference_output = socket_builder->decl_base_->index;
-      for (const int data_output : data_outputs) {
-        relations.available_relations.append({reference_output, data_output});
-      }
-    }
-    if (socket_builder->propagate_all_input_references_) {
-      rl::RelationsInNode &relations = this->get_reference_lifetime_relations();
-      const int reference_output = socket_builder->decl_base_->index;
-      for (const int input_i : declaration_.inputs.index_range()) {
-        SocketDeclaration &input_socket_decl = *declaration_.inputs[input_i];
-        if (ELEM(input_socket_decl.structure_type, StructureType::Field, StructureType::Dynamic) ||
-            ELEM(input_socket_decl.socket_type, SOCK_GEOMETRY, SOCK_BUNDLE, SOCK_CLOSURE))
-        {
-          relations.reference_propagations.append({input_i, reference_output});
-        }
-      }
-    }
-    if (socket_builder->propagate_all_input_data_) {
-      rl::RelationsInNode &relations = this->get_reference_lifetime_relations();
-      const int data_output = socket_builder->decl_base_->index;
-      for (const int data_input : data_inputs) {
-        relations.data_propagations.append({data_input, data_output});
-        relations.reference_propagations.append({data_input, data_output});
-      }
-    }
-    if (socket_builder->propagate_all_input_data_from_geometry_) {
-      rl::RelationsInNode &relations = this->get_reference_lifetime_relations();
-      const int data_output = socket_builder->decl_base_->index;
-      for (const int i : declaration_.inputs.index_range()) {
-        if (declaration_.inputs[i]->socket_type == SOCK_GEOMETRY) {
-          relations.data_propagations.append({i, data_output});
-          relations.reference_propagations.append({i, data_output});
-        }
-      }
-    }
-  }
-}
-
-void NodeDeclarationBuilder::finalize()
-{
-  this->build_remaining_anonymous_attribute_relations();
-#ifndef NDEBUG
-  declaration_.assert_valid();
-#endif
 }
 
 NodeDeclarationBuilder::NodeDeclarationBuilder(const bke::bNodeType &typeinfo,
@@ -343,9 +267,6 @@ static bool socket_type_to_static_decl_type(const eNodeSocketDatatype socket_typ
       return true;
     case SOCK_STRING:
       fn.template operator()<decl::String>();
-      return true;
-    case SOCK_GEOMETRY:
-      fn.template operator()<decl::Geometry>();
       return true;
     case SOCK_OBJECT:
       fn.template operator()<decl::Object>();
@@ -1169,27 +1090,10 @@ bool socket_type_supports_default_input_type(const bke::bNodeSocketType &socket_
   return false;
 }
 
-bool node_tree_type_supports_default_input_type(eNodeTree_Type node_tree_type,
+bool node_tree_type_supports_default_input_type(eNodeTree_Type /*node_tree_type*/,
                                                 NodeDefaultInputType input_type)
 {
-  switch (input_type) {
-    case NODE_DEFAULT_INPUT_VALUE:
-      return true;
-    case NODE_DEFAULT_INPUT_ID_INDEX_FIELD:
-    case NODE_DEFAULT_INPUT_INDEX_FIELD:
-    case NODE_DEFAULT_INPUT_NORMAL_FIELD:
-    case NODE_DEFAULT_INPUT_POSITION_FIELD:
-    case NODE_DEFAULT_INPUT_HANDLE_LEFT_FIELD:
-    case NODE_DEFAULT_INPUT_HANDLE_RIGHT_FIELD:
-    case NODE_DEFAULT_INPUT_INSTANCE_TRANSFORM_FIELD:
-    case NODE_DEFAULT_INPUT_SELF_OBJECT:
-      return node_tree_type == NTREE_GEOMETRY;
-    case NODE_DEFAULT_INPUT_SCENE_FRAME:
-      return ELEM(node_tree_type, NTREE_COMPOSIT, NTREE_GEOMETRY);
-    case NODE_DEFAULT_INPUT_UNIFORM_IMAGE_COORDINATES:
-      return node_tree_type == NTREE_COMPOSIT;
-  }
-  return false;
+  return input_type == NODE_DEFAULT_INPUT_VALUE;
 }
 
 bool default_input_type_is_field(const NodeDefaultInputType input_type)
