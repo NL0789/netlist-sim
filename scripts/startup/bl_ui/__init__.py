@@ -72,7 +72,6 @@ _modules = [
     "space_toolsystem_toolbar",
 
     "space_clip",
-    "space_console",
     "space_dopesheet",
     "space_filebrowser",
     "space_graph",
@@ -82,9 +81,7 @@ _modules = [
     "space_node",
     "space_outliner",
     "space_properties",
-    "space_sequencer",
     "space_spreadsheet",
-    "space_statusbar",
     "space_text",
     "space_time",
     "space_topbar",
