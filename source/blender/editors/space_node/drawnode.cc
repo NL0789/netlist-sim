@@ -62,8 +62,6 @@
 #include "IMB_imbuf_types.hh"
 
 #include "NOD_geometry.hh"
-#include "NOD_geometry_nodes_bundle.hh"
-#include "NOD_geometry_nodes_gizmos.hh"
 #include "NOD_node_declaration.hh"
 #include "NOD_socket.hh"
 #include "NOD_socket_declarations.hh"
@@ -362,67 +360,6 @@ static const SocketColorFn std_node_socket_color_funcs[] = {
     std_node_socket_color_fn<SOCK_INT_VECTOR>,
 };
 
-static bool socket_needs_attribute_search(bNode &node, bNodeSocket &socket)
-{
-  const nodes::NodeDeclaration *node_decl = node.declaration();
-  if (node_decl == nullptr) {
-    return false;
-  }
-  if (node_decl->skip_updating_sockets) {
-    return false;
-  }
-  if (socket.in_out == SOCK_OUT) {
-    return false;
-  }
-  return socket.runtime->declaration->is_attribute_name;
-}
-
-static bool socket_needs_layer_search(const bNode &node, const bNodeSocket &socket)
-{
-  const nodes::NodeDeclaration *node_decl = node.declaration();
-  if (node_decl == nullptr) {
-    return false;
-  }
-  if (node_decl->skip_updating_sockets) {
-    return false;
-  }
-  if (socket.in_out == SOCK_OUT) {
-    return false;
-  }
-  return socket.runtime->declaration->is_layer_name;
-}
-
-static bool socket_needs_volume_grid_search(const bNode &node, const bNodeSocket &socket)
-{
-  const nodes::NodeDeclaration *node_decl = node.declaration();
-  if (node_decl == nullptr) {
-    return false;
-  }
-  if (node_decl->skip_updating_sockets) {
-    return false;
-  }
-  if (socket.in_out == SOCK_OUT) {
-    return false;
-  }
-  return socket.runtime->declaration->is_volume_grid_name;
-}
-
-static bool socket_needs_bundle_type_search(const bNode &node, const bNodeSocket &socket)
-{
-  if (node.type_legacy == NODE_COMBINE_BUNDLE) {
-    return socket.name == nodes::Bundle::type_item_name.ustr();
-  }
-  if (node.is_type("NodeGetNestedBundlePaths"_ustr)) {
-    return socket.name == StringRef("Bundle Type");
-  }
-  return false;
-}
-
-static void draw_gizmo_pin_icon(ui::Layout *layout, PointerRNA *socket_ptr)
-{
-  layout->prop(socket_ptr, "pin_gizmo", UI_ITEM_NONE, "", ICON_GIZMO);
-}
-
 static void draw_node_socket_name_editable(ui::Layout *layout,
                                            bNodeSocket *sock,
                                            const StringRef text)
@@ -454,7 +391,6 @@ static void std_node_socket_draw(
 {
   bNode *node = static_cast<bNode *>(node_ptr->data);
   bNodeSocket *sock = static_cast<bNodeSocket *>(ptr->data);
-  bNodeTree *tree = reinterpret_cast<bNodeTree *>(ptr->owner_id);
   int type = sock->typeinfo->type;
   // int subtype = sock->typeinfo->subtype;
 
@@ -467,41 +403,11 @@ static void std_node_socket_draw(
   const bool optional_label = (socket_decl && socket_decl->optional_label) || label.is_empty();
   const StringRef label_or_empty = optional_label ? "" : label;
 
-  const bool has_gizmo = tree->runtime->gizmo_propagation ?
-                             tree->runtime->gizmo_propagation->gizmo_endpoint_sockets.contains(
-                                 sock) :
-                             false;
-
-  if (has_gizmo) {
-    if (sock->in_out == SOCK_OUT && node->is_group_input()) {
-      ui::Layout &row = layout->row(false);
-      row.alignment_set(ui::LayoutAlign::Right);
-      node_socket_button_label(C, &row, ptr, node_ptr, label);
-      row.label("", ICON_GIZMO);
-      return;
-    }
-    if (sock->in_out == SOCK_IN && sock->index() == 0 &&
-        nodes::gizmos::is_builtin_gizmo_node(*node))
-    {
-      ui::Layout *row = &layout->row(false);
-      node_socket_button_label(C, row, ptr, node_ptr, label);
-      draw_gizmo_pin_icon(row, ptr);
-      return;
-    }
-  }
-
   if ((sock->in_out == SOCK_OUT) || (sock->flag & SOCK_HIDE_VALUE) || sock->is_logically_linked())
   {
     draw_node_socket_without_value(layout, sock, label);
     return;
   }
-  if (tree->type == NTREE_GEOMETRY &&
-      ELEM(sock->display_shape, SOCK_DISPLAY_SHAPE_LIST, SOCK_DISPLAY_SHAPE_VOLUME_GRID))
-  {
-    draw_node_socket_without_value(layout, sock, label);
-    return;
-  }
-
   /* Some socket types draw the gizmo icon in a special way to look better. All others use a
    * fallback default code path. */
   bool gizmo_handled = false;
@@ -590,62 +496,20 @@ static void std_node_socket_draw(
       break;
     }
     case SOCK_STRING: {
-      if (socket_needs_attribute_search(*node, *sock)) {
-        if (optional_label) {
-          node_geometry_add_attribute_search_button(*C, *node, *ptr, *layout, label);
-        }
-        else {
-          ui::Layout *row = &layout->split(0.4f, false);
-          row->label(label, ICON_NONE);
-          node_geometry_add_attribute_search_button(*C, *node, *ptr, *row);
-        }
-      }
-      else if (socket_needs_layer_search(*node, *sock)) {
-        if (optional_label) {
-          node_geometry_add_layer_search_button(*C, *node, *ptr, *layout, label);
-        }
-        else {
-          ui::Layout *row = &layout->split(0.4f, false);
-          row->label(label, ICON_NONE);
-          node_geometry_add_layer_search_button(*C, *node, *ptr, *row);
-        }
-      }
-      else if (socket_needs_volume_grid_search(*node, *sock)) {
-        if (optional_label) {
-          node_geometry_add_volume_grid_search_button(*C, *node, *ptr, *layout, label);
-        }
-        else {
-          ui::Layout *row = &layout->split(0.4f, false);
-          row->label(label, ICON_NONE);
-          node_geometry_add_volume_grid_search_button(*C, *node, *ptr, *row);
-        }
-      }
-      else if (socket_needs_bundle_type_search(*node, *sock)) {
-        if (optional_label) {
-          node_bundle_type_add_string_search_button(*C, *node, *ptr, *layout, label);
-        }
-        else {
-          ui::Layout *row = &layout->split(0.4f, false);
-          row->label(label, ICON_NONE);
-          node_bundle_type_add_string_search_button(*C, *node, *ptr, *row);
-        }
+      if (optional_label) {
+        layout->prop(ptr,
+                     RNA_struct_find_property(ptr, "default_value"),
+                     -1,
+                     0,
+                     UI_ITEM_NONE,
+                     "",
+                     ICON_NONE,
+                     label);
       }
       else {
-        if (optional_label) {
-          layout->prop(ptr,
-                       RNA_struct_find_property(ptr, "default_value"),
-                       -1,
-                       0,
-                       UI_ITEM_NONE,
-                       "",
-                       ICON_NONE,
-                       label);
-        }
-        else {
-          ui::Layout *row = &layout->split(0.4f, false);
-          row->label(label, ICON_NONE);
-          row->prop(ptr, "default_value", DEFAULT_FLAGS, "", ICON_NONE);
-        }
+        ui::Layout *row = &layout->split(0.4f, false);
+        row->label(label, ICON_NONE);
+        row->prop(ptr, "default_value", DEFAULT_FLAGS, "", ICON_NONE);
       }
       break;
     }
@@ -747,21 +611,7 @@ static void std_node_socket_draw(
       break;
     }
     case SOCK_IMAGE: {
-      const bNodeTree *node_tree = id_cast<const bNodeTree *>(node_ptr->owner_id);
-      if (node_tree->type == NTREE_GEOMETRY) {
-        if (optional_label) {
-          template_id(layout, C, ptr, "default_value", "image.new", "image.open", nullptr);
-        }
-        else {
-          /* 0.3 split ratio is inconsistent, but use it here because the "New" button is large. */
-          ui::Layout *row = &layout->split(0.3f, false);
-          row->label(label, ICON_NONE);
-          template_id(row, C, ptr, "default_value", "image.new", "image.open", nullptr);
-        }
-      }
-      else {
-        layout->prop(ptr, "default_value", DEFAULT_FLAGS, label_or_empty, ICON_NONE);
-      }
+      layout->prop(ptr, "default_value", DEFAULT_FLAGS, label_or_empty, ICON_NONE);
       break;
     }
     case SOCK_TEXTURE: {
@@ -884,16 +734,6 @@ static void std_node_socket_interface_draw(ID *id,
   col = &layout->column(false);
 
   const bNodeTree *node_tree = reinterpret_cast<const bNodeTree *>(id);
-  if (interface_socket->flag & NODE_INTERFACE_SOCKET_INPUT &&
-      ELEM(node_tree->type, NTREE_GEOMETRY, NTREE_COMPOSIT))
-  {
-    if (ELEM(type, SOCK_INT, SOCK_FLOAT, SOCK_VECTOR, SOCK_MATRIX) ||
-        (node_tree->type == NTREE_GEOMETRY && type == SOCK_OBJECT))
-    {
-      col->prop(&ptr, "default_input", DEFAULT_FLAGS, std::nullopt, ICON_NONE);
-    }
-  }
-
   if (interface_socket->flag & NODE_INTERFACE_SOCKET_INPUT) {
     col->prop(&ptr, "optional_label", DEFAULT_FLAGS, std::nullopt, ICON_NONE);
   }
@@ -903,15 +743,7 @@ static void std_node_socket_interface_draw(ID *id,
     sub->prop(&ptr, "hide_value", DEFAULT_FLAGS, std::nullopt, ICON_NONE);
   }
 
-  if (interface_socket->flag & NODE_INTERFACE_SOCKET_INPUT && node_tree->type == NTREE_GEOMETRY) {
-    if (type == SOCK_BOOLEAN) {
-      col->prop(&ptr, "layer_selection_field", DEFAULT_FLAGS, std::nullopt, ICON_NONE);
-    }
-    ui::Layout *sub = &col->column(false);
-    sub->active_set(!is_layer_selection_field(*interface_socket));
-    sub->prop(&ptr, "hide_in_modifier", DEFAULT_FLAGS, std::nullopt, ICON_NONE);
-    sub->prop(&ptr, "structure_type", DEFAULT_FLAGS, IFACE_("Shape"), ICON_NONE);
-  }
+
 }
 
 static void node_socket_virtual_draw_color(bContext * /*C*/,
@@ -1473,39 +1305,6 @@ static void node_draw_link_end_markers(const bNodeLink &link,
   }
 }
 
-static bool node_link_is_field_link(const SpaceNode &snode, const bNodeLink &link)
-{
-  const bNodeTree &tree = *snode.edittree;
-  if (tree.type != NTREE_GEOMETRY) {
-    return false;
-  }
-  if (!link.fromsock) {
-    return false;
-  }
-  if (!nodes::socket_type_supports_fields(link.fromsock->type)) {
-    /* Normally, StructureType::Dynamic would result in dashed links. We override that for socket
-     * types we know currently can't be used as fields. */
-    return false;
-  }
-  if (!link.fromsock->may_be_field()) {
-    return false;
-  }
-  return true;
-}
-
-static bool node_link_is_gizmo_link(const SpaceNode &snode, const bNodeLink &link)
-{
-  if (snode.edittree->type != NTREE_GEOMETRY) {
-    return false;
-  }
-  if (!link.fromsock || !link.tosock) {
-    return false;
-  }
-  const bNodeTree &tree = *snode.edittree;
-  return tree.runtime->sockets_on_active_gizmo_paths.contains(link.fromsock) &&
-         tree.runtime->sockets_on_active_gizmo_paths.contains(link.tosock);
-}
-
 static NodeLinkDrawConfig nodelink_get_draw_config(const bContext &C,
                                                    const View2D &v2d,
                                                    const SpaceNode &snode,
@@ -1526,17 +1325,13 @@ static NodeLinkDrawConfig nodelink_get_draw_config(const bContext &C,
   bTheme *btheme = ui::theme::theme_get();
   draw_config.dash_alpha = btheme->space_node.dash_alpha;
 
-  const bool field_link = node_link_is_field_link(snode, link);
-  const bool gizmo_link = node_link_is_gizmo_link(snode, link);
-
-  draw_config.dash_factor = field_link ? 0.75f : 1.0f;
+  draw_config.dash_factor = 1.0f;
   draw_config.dash_length = 10.0f * UI_SCALE_FAC;
 
   const float scale = ui::view2d_scale_get_x(&v2d);
   /* Clamp the thickness to make the links more readable when zooming out. */
-  draw_config.thickness = LINK_WIDTH * max_ff(UI_SCALE_FAC * scale, 1.0f) *
-                          (field_link ? 0.7f : 1.0f);
-  draw_config.has_back_link = gizmo_link;
+  draw_config.thickness = LINK_WIDTH * max_ff(UI_SCALE_FAC * scale, 1.0f);
+  draw_config.has_back_link = false;
   draw_config.highlighted = link.flag & NODE_LINK_TEMP_HIGHLIGHT;
   draw_config.draw_arrow = ((link.tonode && link.tonode->is_reroute()) &&
                             (link.fromnode && link.fromnode->is_reroute()));
