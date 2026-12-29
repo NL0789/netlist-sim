@@ -48,12 +48,9 @@
 #include "DEG_depsgraph_debug.hh"
 #include "DEG_depsgraph_query.hh"
 
-#include "RE_engine.h"
-#include "RE_pipeline.h"
 
 #include "ED_image.hh"
 #include "ED_node.hh" /* own include */
-#include "ED_render.hh"
 #include "ED_screen.hh"
 
 #include "RNA_access.hh"
@@ -65,12 +62,10 @@
 
 #include "UI_view2d.hh"
 
-#include "GPU_material.hh"
 
 #include "IMB_imbuf.hh"
 #include "IMB_imbuf_types.hh"
 
-#include "NOD_geometry.hh"
 #include "NOD_netlist.hh"
 #include "NOD_socket.hh"
 #include "node_intern.hh" /* own include */
@@ -97,25 +92,9 @@ void ED_node_set_tree_type(SpaceNode *snode, bke::bNodeTreeType *typeinfo)
   snode->selected_node_group = nullptr;
 }
 
-bool ED_node_is_compositor(const SpaceNode * /*snode*/)
-{
-  return false;
-}
 
-bool ED_node_is_shader(SpaceNode * /*snode*/)
-{
-  return false;
-}
 
-bool ED_node_is_texture(SpaceNode * /*snode*/)
-{
-  return false;
-}
 
-bool ED_node_is_geometry(const SpaceNode *snode)
-{
-  return snode->tree_idname == ntreeType_Geometry->idname;
-}
 
 bool ED_node_is_netlist(const SpaceNode *snode)
 {

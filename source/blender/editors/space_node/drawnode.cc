@@ -61,7 +61,6 @@
 #include "IMB_colormanagement.hh"
 #include "IMB_imbuf_types.hh"
 
-#include "NOD_geometry.hh"
 #include "NOD_node_declaration.hh"
 #include "NOD_socket.hh"
 #include "NOD_socket_declarations.hh"
@@ -387,9 +386,8 @@ static void draw_node_socket_without_value(ui::Layout *layout,
 }
 
 static void std_node_socket_draw(
-    bContext *C, ui::Layout *layout, PointerRNA *ptr, PointerRNA *node_ptr, StringRef label)
+    bContext *C, ui::Layout *layout, PointerRNA *ptr, PointerRNA * /*node_ptr*/, StringRef label)
 {
-  bNode *node = static_cast<bNode *>(node_ptr->data);
   bNodeSocket *sock = static_cast<bNodeSocket *>(ptr->data);
   int type = sock->typeinfo->type;
   // int subtype = sock->typeinfo->subtype;
@@ -433,10 +431,6 @@ static void std_node_socket_draw(
             if (!optional_label) {
               draw_node_socket_name_editable(row, sock, label_or_empty);
             }
-            if (has_gizmo) {
-              draw_gizmo_pin_icon(row, ptr);
-              gizmo_handled = true;
-            }
           }
           column->prop(ptr, "default_value", DEFAULT_FLAGS, "", ICON_NONE);
         }
@@ -463,10 +457,6 @@ static void std_node_socket_draw(
         ui::Layout *row = &column->row(true);
         if (!optional_label) {
           draw_node_socket_name_editable(row, sock, label_or_empty);
-        }
-        if (has_gizmo) {
-          draw_gizmo_pin_icon(row, ptr);
-          gizmo_handled = true;
         }
       }
       column->prop(ptr, "default_value", DEFAULT_FLAGS, "", ICON_NONE);
@@ -632,9 +622,6 @@ static void std_node_socket_draw(
       break;
   }
 
-  if (has_gizmo && !gizmo_handled) {
-    draw_gizmo_pin_icon(layout, ptr);
-  }
 }
 
 static void std_node_socket_interface_draw(ID *id,

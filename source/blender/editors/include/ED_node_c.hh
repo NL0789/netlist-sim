@@ -65,7 +65,6 @@ void ED_node_type_draw_color(const char *idname, float *r_color);
 /* `node_edit.cc` */
 
 void ED_node_set_tree_type(SpaceNode *snode, bke::bNodeTreeType *typeinfo);
-bool ED_node_is_geometry(const SpaceNode *snode);
 bool ED_node_is_netlist(const SpaceNode *snode);
 
 /**

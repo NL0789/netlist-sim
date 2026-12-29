@@ -50,7 +50,6 @@
 #include "UI_resources.hh"
 
 #include "NOD_common.hh"
-#include "NOD_geometry.hh"
 #include "NOD_node_declaration.hh"
 #include "NOD_socket.hh"
 #include "NOD_netlist.hh"
@@ -69,7 +68,7 @@ static bool node_group_operator_active_poll(bContext *C)
     SpaceNode *snode = CTX_wm_space_node(C);
 
     /* Group operators are available for the retained node tree types. */
-    return STR_ELEM(snode->tree_idname, "NetlistNodeTree", "GeometryNodeTree");
+    return snode->tree_idname == "NetlistNodeTree";
   }
   return false;
 }
