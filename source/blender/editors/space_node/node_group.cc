@@ -50,12 +50,9 @@
 #include "UI_resources.hh"
 
 #include "NOD_common.hh"
-#include "NOD_composite.hh"
 #include "NOD_geometry.hh"
 #include "NOD_node_declaration.hh"
-#include "NOD_shader.h"
 #include "NOD_socket.hh"
-#include "NOD_texture.h"
 #include "NOD_netlist.hh"
 
 #include "node_intern.hh" /* own include */
@@ -71,18 +68,8 @@ static bool node_group_operator_active_poll(bContext *C)
   if (ED_operator_node_active(C)) {
     SpaceNode *snode = CTX_wm_space_node(C);
 
-    /* Group operators only defined for standard node tree types.
-     * Disabled otherwise to allow python-nodes define their own operators
-     * with same key-map. */
-    if (STR_ELEM(snode->tree_idname,
-                 "ShaderNodeTree",
-                 "CompositorNodeTree",
-                 "TextureNodeTree",
-                 "NetlistNodeTree",
-                 "GeometryNodeTree"))
-    {
-      return true;
-    }
+    /* Group operators are available for the retained node tree types. */
+    return STR_ELEM(snode->tree_idname, "NetlistNodeTree", "GeometryNodeTree");
   }
   return false;
 }
@@ -92,14 +79,7 @@ static bool node_group_operator_editable(bContext *C)
   if (ED_operator_node_editable(C)) {
     SpaceNode *snode = CTX_wm_space_node(C);
 
-    /* Group operators only defined for standard node tree types.
-     * Disabled otherwise to allow python-nodes define their own operators
-     * with same key-map. */
-    if (ED_node_is_shader(snode) || ED_node_is_compositor(snode) || ED_node_is_texture(snode) ||
-        ED_node_is_geometry(snode) || ED_node_is_netlist(snode))
-    {
-      return true;
-    }
+    return ED_node_is_geometry(snode) || ED_node_is_netlist(snode);
   }
   return false;
 }
@@ -114,15 +94,6 @@ UString node_group_idname(const bContext *C)
 {
   SpaceNode *snode = CTX_wm_space_node(C);
 
-  if (ED_node_is_shader(snode)) {
-    return ntreeType_Shader->group_idname;
-  }
-  if (ED_node_is_compositor(snode)) {
-    return ntreeType_Composite->group_idname;
-  }
-  if (ED_node_is_texture(snode)) {
-    return ntreeType_Texture->group_idname;
-  }
   if (ED_node_is_geometry(snode)) {
     return ntreeType_Geometry->group_idname;
   }

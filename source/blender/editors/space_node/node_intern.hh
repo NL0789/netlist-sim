@@ -424,10 +424,6 @@ bool space_node_view_flag(
 void NODE_OT_view_all(wmOperatorType *ot);
 void NODE_OT_view_selected(wmOperatorType *ot);
 
-void NODE_OT_backimage_move(wmOperatorType *ot);
-void NODE_OT_backimage_zoom(wmOperatorType *ot);
-void NODE_OT_backimage_fit(wmOperatorType *ot);
-void NODE_OT_backimage_sample(wmOperatorType *ot);
 
 /* `drawnode.cc` */
 
@@ -491,20 +487,8 @@ bNode *add_static_node(const bContext &C, int type, const float2 &location);
 
 void NODE_OT_add_reroute(wmOperatorType *ot);
 void NODE_OT_add_group(wmOperatorType *ot);
-void NODE_OT_add_group_asset(wmOperatorType *ot);
-void NODE_OT_add_object(wmOperatorType *ot);
-void NODE_OT_add_collection(wmOperatorType *ot);
-void NODE_OT_add_image(wmOperatorType *ot);
-void NODE_OT_add_mask(wmOperatorType *ot);
-void NODE_OT_add_material(wmOperatorType *ot);
-void NODE_OT_add_color(wmOperatorType *ot);
-void NODE_OT_add_import_node(wmOperatorType *ot);
-void NODE_OT_swap_group_asset(wmOperatorType *ot);
 void NODE_OT_new_node_tree(wmOperatorType *ot);
 void NODE_OT_new_compositing_node_group(wmOperatorType *ot);
-void NODE_OT_duplicate_compositing_node_group(wmOperatorType *ot);
-void NODE_OT_duplicate_compositing_modifier_node_group(wmOperatorType *ot);
-void NODE_OT_new_compositor_sequencer_node_group(wmOperatorType *operator_type);
 void NODE_OT_add_group_input_node(wmOperatorType *ot);
 
 /* `node_group.cc` */
@@ -538,7 +522,6 @@ void NODE_OT_attach(wmOperatorType *ot);
 void NODE_OT_detach(wmOperatorType *ot);
 void NODE_OT_join_nodes(wmOperatorType *ot);
 
-void NODE_OT_link_viewer(wmOperatorType *ot);
 
 void NODE_OT_insert_offset(wmOperatorType *ot);
 void NODE_OT_netlist_generate(wmOperatorType *ot);
@@ -554,9 +537,7 @@ float2 node_link_calculate_multi_input_position(const float2 &socket_position,
 
 float node_socket_calculate_height(const bNodeSocket &socket);
 
-bool composite_node_active(bContext *C);
 /** Operator poll callback. */
-bool composite_node_editable(bContext *C);
 
 bool node_has_hidden_sockets(bNode *node);
 void node_set_hidden_sockets(bNode *node, int set);
@@ -579,16 +560,9 @@ void NODE_OT_resize(wmOperatorType *ot);
 void NODE_OT_mute_toggle(wmOperatorType *ot);
 void NODE_OT_collapse_toggle(wmOperatorType *ot);
 void NODE_OT_hide_socket_toggle(wmOperatorType *ot);
-void NODE_OT_preview_toggle(wmOperatorType *ot);
 void NODE_OT_options_toggle(wmOperatorType *ot);
 void NODE_OT_node_copy_color(wmOperatorType *ot);
-void NODE_OT_deactivate_viewer(wmOperatorType *ot);
-void NODE_OT_activate_viewer(wmOperatorType *ot);
-void NODE_OT_toggle_viewer(wmOperatorType *ot);
-void NODE_OT_test_inlining_shader_nodes(wmOperatorType *ot);
 
-void NODE_OT_read_viewlayers(wmOperatorType *ot);
-void NODE_OT_render_changed(wmOperatorType *ot);
 
 /**
  * \note clipboard_cut is a simple macro of copy + delete.
@@ -596,13 +570,8 @@ void NODE_OT_render_changed(wmOperatorType *ot);
 void NODE_OT_clipboard_copy(wmOperatorType *ot);
 void NODE_OT_clipboard_paste(wmOperatorType *ot);
 
-void NODE_OT_shader_script_update(wmOperatorType *ot);
 
-void NODE_OT_viewer_border(wmOperatorType *ot);
-void NODE_OT_clear_viewer_border(wmOperatorType *ot);
 
-void NODE_OT_cryptomatte_layer_add(wmOperatorType *ot);
-void NODE_OT_cryptomatte_layer_remove(wmOperatorType *ot);
 
 /* `node_gizmo.cc` */
 

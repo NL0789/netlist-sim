@@ -41,14 +41,9 @@ void node_operatortypes()
 
   WM_operatortype_append(NODE_OT_mute_toggle);
   WM_operatortype_append(NODE_OT_collapse_toggle);
-  WM_operatortype_append(NODE_OT_preview_toggle);
   WM_operatortype_append(NODE_OT_options_toggle);
   WM_operatortype_append(NODE_OT_hide_socket_toggle);
   WM_operatortype_append(NODE_OT_node_copy_color);
-  WM_operatortype_append(NODE_OT_deactivate_viewer);
-  WM_operatortype_append(NODE_OT_activate_viewer);
-  WM_operatortype_append(NODE_OT_toggle_viewer);
-  WM_operatortype_append(NODE_OT_test_inlining_shader_nodes);
 
   WM_operatortype_append(NODE_OT_duplicate);
   WM_operatortype_append(NODE_OT_delete);
@@ -71,38 +66,15 @@ void node_operatortypes()
 
   WM_operatortype_append(NODE_OT_default_group_width_set);
 
-  WM_operatortype_append(NODE_OT_link_viewer);
-
   WM_operatortype_append(NODE_OT_insert_offset);
 
-  WM_operatortype_append(NODE_OT_read_viewlayers);
-  WM_operatortype_append(NODE_OT_render_changed);
-
-  WM_operatortype_append(NODE_OT_backimage_move);
-  WM_operatortype_append(NODE_OT_backimage_zoom);
-  WM_operatortype_append(NODE_OT_backimage_fit);
-  WM_operatortype_append(NODE_OT_backimage_sample);
-
   WM_operatortype_append(NODE_OT_add_group);
-  WM_operatortype_append(NODE_OT_add_group_asset);
-  WM_operatortype_append(NODE_OT_add_object);
-  WM_operatortype_append(NODE_OT_add_collection);
-  WM_operatortype_append(NODE_OT_add_image);
-  WM_operatortype_append(NODE_OT_add_mask);
-  WM_operatortype_append(NODE_OT_add_material);
-  WM_operatortype_append(NODE_OT_add_color);
-  WM_operatortype_append(NODE_OT_add_import_node);
   WM_operatortype_append(NODE_OT_add_group_input_node);
-
-  WM_operatortype_append(NODE_OT_swap_group_asset);
 
   WM_operatortype_append(NODE_OT_netlist_generate);
 
   WM_operatortype_append(NODE_OT_new_node_tree);
   WM_operatortype_append(NODE_OT_new_compositing_node_group);
-  WM_operatortype_append(NODE_OT_duplicate_compositing_node_group);
-  WM_operatortype_append(NODE_OT_duplicate_compositing_modifier_node_group);
-  WM_operatortype_append(NODE_OT_new_compositor_sequencer_node_group);
 
   WM_operatortype_append(NODE_OT_parent_set);
   WM_operatortype_append(NODE_OT_join);
@@ -112,14 +84,6 @@ void node_operatortypes()
 
   WM_operatortype_append(NODE_OT_clipboard_copy);
   WM_operatortype_append(NODE_OT_clipboard_paste);
-
-  WM_operatortype_append(NODE_OT_shader_script_update);
-
-  WM_operatortype_append(NODE_OT_viewer_border);
-  WM_operatortype_append(NODE_OT_clear_viewer_border);
-
-  WM_operatortype_append(NODE_OT_cryptomatte_layer_add);
-  WM_operatortype_append(NODE_OT_cryptomatte_layer_remove);
 
   WM_operatortype_append(NODE_OT_sockets_sync);
 

@@ -48,8 +48,6 @@
 #include "DEG_depsgraph_debug.hh"
 #include "DEG_depsgraph_query.hh"
 
-#include "NOD_shader_nodes_inline.hh"
-#include "RE_compositor.hh"
 #include "RE_engine.h"
 #include "RE_pipeline.h"
 
@@ -57,7 +55,6 @@
 #include "ED_node.hh" /* own include */
 #include "ED_render.hh"
 #include "ED_screen.hh"
-#include "ED_viewer_path.hh"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -73,47 +70,14 @@
 #include "IMB_imbuf.hh"
 #include "IMB_imbuf_types.hh"
 
-#include "NOD_composite.hh"
 #include "NOD_geometry.hh"
 #include "NOD_netlist.hh"
-#include "NOD_shader.h"
 #include "NOD_socket.hh"
-#include "NOD_texture.h"
 #include "node_intern.hh" /* own include */
 
 namespace blender {
 
 namespace ed::space_node {
-
-/* -------------------------------------------------------------------- */
-/** \name Composite Poll & Utility Functions
- * \{ */
-
-bool composite_node_active(bContext *C)
-{
-  if (ED_operator_node_active(C)) {
-    SpaceNode *snode = CTX_wm_space_node(C);
-    if (ED_node_is_compositor(snode)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool composite_node_editable(bContext *C)
-{
-  if (ED_operator_node_editable(C)) {
-    SpaceNode *snode = CTX_wm_space_node(C);
-    if (ED_node_is_compositor(snode)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** \} */
-
-}  // namespace ed::space_node
 
 /* -------------------------------------------------------------------- */
 /** \name Node Editor Public API Functions
@@ -133,21 +97,6 @@ void ED_node_set_tree_type(SpaceNode *snode, bke::bNodeTreeType *typeinfo)
   snode->selected_node_group = nullptr;
 }
 
-bool ED_node_is_compositor(const SpaceNode *snode)
-{
-  return snode->tree_idname == ntreeType_Composite->idname;
-}
-
-bool ED_node_is_shader(SpaceNode *snode)
-{
-  return snode->tree_idname == ntreeType_Shader->idname;
-}
-
-bool ED_node_is_texture(SpaceNode *snode)
-{
-  return snode->tree_idname == ntreeType_Texture->idname;
-}
-
 bool ED_node_is_geometry(const SpaceNode *snode)
 {
   return snode->tree_idname == ntreeType_Geometry->idname;
@@ -156,40 +105,6 @@ bool ED_node_is_geometry(const SpaceNode *snode)
 bool ED_node_is_netlist(const SpaceNode *snode)
 {
   return snode->tree_idname == ntreeType_Netlist->idname;
-}
-
-bool ED_node_supports_preview(SpaceNode *snode)
-{
-  return ED_node_is_compositor(snode) ||
-         (USER_EXPERIMENTAL_TEST(&U, use_shader_node_previews) && ED_node_is_shader(snode));
-}
-
-void ED_node_texture_default(const bContext *C, Tex *tex)
-{
-  if (tex->nodetree) {
-    if (G.debug & G_DEBUG) {
-      printf("error in texture initialize\n");
-    }
-    return;
-  }
-
-  tex->nodetree = bke::node_tree_add_tree_embedded(
-      nullptr, &tex->id, "Texture Nodetree", ntreeType_Texture->idname.ref());
-
-  bNode *out = bke::node_add_static_node(C, *tex->nodetree, TEX_NODE_OUTPUT);
-  out->location[0] = 300.0f;
-  out->location[1] = 300.0f;
-
-  bNode *in = bke::node_add_static_node(C, *tex->nodetree, TEX_NODE_CHECKER);
-  in->location[0] = 10.0f;
-  in->location[1] = 300.0f;
-  bke::node_set_active(*tex->nodetree, *in);
-
-  bNodeSocket *fromsock = static_cast<bNodeSocket *>(in->outputs.first);
-  bNodeSocket *tosock = static_cast<bNodeSocket *>(out->inputs.first);
-  bke::node_add_link(*tex->nodetree, *in, *fromsock, *out, *tosock);
-
-  BKE_ntree_update_after_single_tree_change(*CTX_data_main(C), *tex->nodetree);
 }
 
 namespace ed::space_node {
@@ -241,7 +156,7 @@ void snode_set_context(const bContext &C)
 }  // namespace ed::space_node
 
 void ED_node_set_active(
-    Main *bmain, SpaceNode *snode, bNodeTree *ntree, bNode *node, bool *r_active_texture_changed)
+    Main *bmain, SpaceNode * /*snode*/, bNodeTree *ntree, bNode *node, bool *r_active_texture_changed)
 {
   if (r_active_texture_changed) {
     *r_active_texture_changed = false;
@@ -252,10 +167,6 @@ void ED_node_set_active(
     return;
   }
 
-  const bool was_output = (node->flag & NODE_DO_OUTPUT) != 0;
-  bool do_update = false;
-
-  /* Generic node group output: set node as active output. */
   if (node->is_group_output()) {
     for (bNode *node_iter : ntree->all_nodes()) {
       if (node_iter->is_group_output()) {
@@ -264,108 +175,8 @@ void ED_node_set_active(
     }
 
     node->flag |= NODE_DO_OUTPUT;
-    if (!was_output) {
-      do_update = true;
-      BKE_ntree_update_tag_active_output_changed(ntree);
-    }
-  }
-
-  /* Tree specific activate calls. */
-  if (ntree->type == NTREE_SHADER) {
-    if (ELEM(node->type_legacy,
-             SH_NODE_OUTPUT_MATERIAL,
-             SH_NODE_OUTPUT_WORLD,
-             SH_NODE_OUTPUT_LIGHT,
-             SH_NODE_OUTPUT_LINESTYLE))
-    {
-      for (bNode *node_iter : ntree->all_nodes()) {
-        if (node_iter->type_legacy == node->type_legacy) {
-          node_iter->flag &= ~NODE_DO_OUTPUT;
-        }
-      }
-
-      node->flag |= NODE_DO_OUTPUT;
-      BKE_ntree_update_tag_active_output_changed(ntree);
-    }
-
+    BKE_ntree_update_tag_active_output_changed(ntree);
     BKE_main_ensure_invariants(*bmain, ntree->id);
-
-    if (node->flag & NODE_ACTIVE_TEXTURE) {
-      /* If active texture changed, free GLSL materials. */
-      for (Material &ma : bmain->materials) {
-        if (ma.nodetree && bke::node_tree_contains_tree(*ma.nodetree, *ntree)) {
-          GPU_material_free(&ma.gpumaterial);
-
-          /* Sync to active texpaint slot, otherwise we can end up painting on a different slot
-           * than we are looking at. */
-          if (ma.texpaintslot) {
-            if (node->id != nullptr && GS(node->id->name) == ID_IM) {
-              Image *image = id_cast<Image *>(node->id);
-              for (int i = 0; i < ma.tot_slots; i++) {
-                if (ma.texpaintslot[i].ima == image) {
-                  ma.paint_active_slot = i;
-                  DEG_id_tag_update(&ma.id, ID_RECALC_SYNC_TO_EVAL);
-                }
-              }
-            }
-          }
-        }
-      }
-
-      for (World &wo : bmain->worlds) {
-        if (wo.nodetree && bke::node_tree_contains_tree(*wo.nodetree, *ntree)) {
-          GPU_material_free(&wo.gpumaterial);
-        }
-      }
-
-      /* Sync to Image Editor under the following conditions:
-       * - current image is not pinned
-       * - current image is not a Render Result or ViewerNode (want to keep looking at these) */
-      if (node->id != nullptr && GS(node->id->name) == ID_IM) {
-        Image *image = id_cast<Image *>(node->id);
-        ED_space_image_sync(bmain, image, true);
-      }
-
-      if (r_active_texture_changed) {
-        *r_active_texture_changed = true;
-      }
-      BKE_main_ensure_invariants(*bmain, ntree->id);
-      WM_main_add_notifier(NC_IMAGE, nullptr);
-    }
-
-    WM_main_add_notifier(NC_MATERIAL | ND_NODES, node->id);
-  }
-  else if (ntree->type == NTREE_COMPOSIT) {
-    /* Make active viewer, currently only one is supported. */
-    if (node->type_legacy == CMP_NODE_VIEWER) {
-      for (bNode *node_iter : ntree->all_nodes()) {
-        if (node_iter->type_legacy == CMP_NODE_VIEWER) {
-          node_iter->flag &= ~NODE_DO_OUTPUT;
-        }
-      }
-
-      node->flag |= NODE_DO_OUTPUT;
-      if (was_output == 0) {
-        BKE_ntree_update_tag_active_output_changed(ntree);
-        BKE_main_ensure_invariants(*bmain, ntree->id);
-      }
-    }
-    else if (do_update) {
-      BKE_main_ensure_invariants(*bmain, ntree->id);
-    }
-  }
-  else if (ntree->type == NTREE_GEOMETRY) {
-    if (node->type_legacy == GEO_NODE_VIEWER) {
-      if ((node->flag & NODE_DO_OUTPUT) == 0) {
-        for (bNode *node_iter : ntree->all_nodes()) {
-          if (node_iter->type_legacy == GEO_NODE_VIEWER) {
-            node_iter->flag &= ~NODE_DO_OUTPUT;
-          }
-        }
-        node->flag |= NODE_DO_OUTPUT;
-      }
-      ed::viewer_path::activate_geometry_node(*bmain, *snode, *node);
-    }
   }
 }
 
@@ -740,20 +551,6 @@ void node_set_hidden_sockets(bNode *node, int set)
   }
 }
 
-bool node_is_previewable(const SpaceNode &snode, const bNodeTree &ntree, const bNode &node)
-{
-  if (!(snode.overlay.flag & SN_OVERLAY_SHOW_OVERLAYS) ||
-      !(snode.overlay.flag & SN_OVERLAY_SHOW_PREVIEWS))
-  {
-    return false;
-  }
-  if (ntree.type == NTREE_SHADER) {
-    return USER_EXPERIMENTAL_TEST(&U, use_shader_node_previews) && !node.is_frame() &&
-           snode.shaderfrom == SNODE_SHADER_OBJECT;
-  }
-  return node.typeinfo->flag & NODE_PREVIEW;
-}
-
 float node_socket_calculate_height(const bNodeSocket &socket)
 {
   float sock_height = NODE_SOCKSIZE;
@@ -1122,108 +919,6 @@ void NODE_OT_duplicate(wmOperatorType *ot)
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 }
 
-/* Goes over all scenes, reads render layers. */
-static wmOperatorStatus node_read_viewlayers_exec(bContext *C, wmOperator * /*op*/)
-{
-  Main *bmain = CTX_data_main(C);
-  SpaceNode *snode = CTX_wm_space_node(C);
-  Scene *curscene = CTX_data_scene(C);
-  bNodeTree &edit_tree = *snode->edittree;
-
-  ED_preview_kill_jobs(CTX_wm_manager(C), bmain);
-
-  /* first tag scenes unread */
-  for (Scene &scene : bmain->scenes) {
-    scene.id.tag |= ID_TAG_DOIT;
-  }
-
-  for (bNode *node : edit_tree.all_nodes()) {
-    if ((node->type_legacy == CMP_NODE_R_LAYERS) ||
-        (node->type_legacy == CMP_NODE_CRYPTOMATTE &&
-         node->custom1 == CMP_NODE_CRYPTOMATTE_SOURCE_RENDER))
-    {
-      ID *id = node->id;
-      if (id == nullptr) {
-        continue;
-      }
-      if (id->tag & ID_TAG_DOIT) {
-        RE_ReadRenderResult(curscene, id_cast<Scene *>(id));
-        ntreeCompositTagRender(id_cast<Scene *>(id));
-        id->tag &= ~ID_TAG_DOIT;
-      }
-    }
-  }
-
-  BKE_main_ensure_invariants(*bmain, edit_tree.id);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_read_viewlayers(wmOperatorType *ot)
-{
-  ot->name = "Read View Layers";
-  ot->idname = "NODE_OT_read_viewlayers";
-  ot->description = "Read all render layers of all used scenes";
-
-  ot->exec = node_read_viewlayers_exec;
-
-  ot->poll = composite_node_active;
-}
-
-wmOperatorStatus node_render_changed_exec(bContext *C, wmOperator * /*op*/)
-{
-  Scene *sce = CTX_data_scene(C);
-
-  /* This is actually a test whether scene is used by the compositor or not.
-   * All the nodes are using same render result, so there is no need to do
-   * anything smart about check how exactly scene is used. */
-  bNode *node = nullptr;
-  for (bNode *node_iter : sce->compositing_node_group->all_nodes()) {
-    if (node_iter->id == id_cast<ID *>(sce)) {
-      node = node_iter;
-      break;
-    }
-  }
-
-  if (node) {
-    ViewLayer *view_layer = static_cast<ViewLayer *>(
-        BLI_findlink(&sce->view_layers, node->custom1));
-
-    if (view_layer) {
-      PointerRNA op_ptr = WM_operator_properties_create("RENDER_OT_render");
-      RNA_string_set(&op_ptr, "layer", view_layer->name);
-      RNA_string_set(&op_ptr, "scene", sce->id.name + 2);
-
-      /* To keep keyframe positions. */
-      sce->r.scemode |= R_NO_FRAME_UPDATE;
-
-      WM_operator_name_call(
-          C, "RENDER_OT_render", wm::OpCallContext::InvokeDefault, &op_ptr, nullptr);
-
-      WM_operator_properties_free(&op_ptr);
-
-      return OPERATOR_FINISHED;
-    }
-  }
-  return OPERATOR_CANCELLED;
-}
-
-void NODE_OT_render_changed(wmOperatorType *ot)
-{
-  ot->name = "Render Changed Layer";
-  ot->idname = "NODE_OT_render_changed";
-  ot->description = "Render current scene, when input node's layer has been changed";
-
-  ot->exec = node_render_changed_exec;
-
-  ot->poll = composite_node_active;
-
-  /* flags */
-  ot->flag = 0;
-}
-
-/** \} */
-
 /* -------------------------------------------------------------------- */
 /** \name Node Collapse Operator
  * \{ */
@@ -1241,10 +936,6 @@ static void node_flag_toggle_exec(SpaceNode *snode,
 
   for (bNode *node : snode->edittree->all_nodes()) {
     if (node->flag & SELECT) {
-
-      if (toggle_flag == NODE_PREVIEW && !node_is_previewable(*snode, *snode->edittree, *node)) {
-        continue;
-      }
       if (toggle_flag == NODE_OPTIONS &&
           !(node->typeinfo->draw_buttons || node->typeinfo->draw_buttons_ex))
       {
@@ -1261,10 +952,6 @@ static void node_flag_toggle_exec(SpaceNode *snode,
   }
   for (bNode *node : snode->edittree->all_nodes()) {
     if (node->flag & SELECT) {
-
-      if (toggle_flag == NODE_PREVIEW && !node_is_previewable(*snode, *snode->edittree, *node)) {
-        continue;
-      }
       if (toggle_flag == NODE_OPTIONS &&
           !(node->typeinfo->draw_buttons || node->typeinfo->draw_buttons_ex))
       {
@@ -1314,229 +1001,6 @@ void NODE_OT_collapse_toggle(wmOperatorType *ot)
   ot->poll = ED_operator_node_active;
 
   /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-static wmOperatorStatus node_preview_toggle_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode *snode = CTX_wm_space_node(C);
-
-  /* Sanity checking (poll callback checks this already). */
-  if ((snode == nullptr) || (snode->edittree == nullptr)) {
-    return OPERATOR_CANCELLED;
-  }
-
-  node_flag_toggle_exec(snode, NODE_PREVIEW, true);
-
-  WM_event_add_notifier(C, NC_NODE | NA_EDITED, &snode->edittree->id);
-  WM_event_add_notifier(C, NC_NODE | ND_DISPLAY, &snode->edittree->id);
-
-  BKE_main_ensure_invariants(*CTX_data_main(C), snode->edittree->id);
-
-  return OPERATOR_FINISHED;
-}
-
-static bool node_previewable(bContext *C)
-{
-  if (ED_operator_node_active(C)) {
-    SpaceNode *snode = CTX_wm_space_node(C);
-    if (ED_node_supports_preview(snode)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-void NODE_OT_preview_toggle(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Toggle Node Preview";
-  ot->description = "Toggle preview display for selected nodes";
-  ot->idname = "NODE_OT_preview_toggle";
-
-  /* callbacks */
-  ot->exec = node_preview_toggle_exec;
-  ot->poll = node_previewable;
-
-  /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-static wmOperatorStatus node_activate_viewer_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode *snode = CTX_wm_space_node(C);
-  PointerRNA ptr = CTX_data_pointer_get(C, "node");
-  Main *bmain = CTX_data_main(C);
-  bNodeTree *ntree = nullptr;
-  bNode *node = nullptr;
-
-  if (ptr.data) {
-    node = static_cast<bNode *>(ptr.data);
-    ntree = reinterpret_cast<bNodeTree *>(ptr.owner_id);
-  }
-  else if (snode && snode->edittree) {
-    ntree = snode->edittree;
-    node = bke::node_get_active(*ntree);
-  }
-
-  if (!node) {
-    return OPERATOR_CANCELLED;
-  }
-
-  if (node->is_type("CompositorNodeViewer"_ustr)) {
-    for (bNode *other_node : ntree->all_nodes()) {
-      if (other_node->type_legacy == node->type_legacy) {
-        other_node->flag &= ~NODE_DO_OUTPUT;
-      }
-      node->flag |= NODE_DO_OUTPUT;
-
-      WM_main_add_notifier(NC_NODE | NA_EDITED, &ntree->id);
-      WM_main_add_notifier(NC_SCENE | ND_NODES, &ntree->id);
-    }
-  }
-  else if (node->is_type("GeometryNodeViewer"_ustr)) {
-    /* Geometry nodes viewers don't rely on NODE_DO_OUTPUT flag alone. */
-    viewer_path::activate_geometry_node(*bmain, *snode, *node);
-  }
-  else {
-    return OPERATOR_CANCELLED;
-  }
-
-  BKE_ntree_update_tag_active_output_changed(snode->edittree);
-  BKE_main_ensure_invariants(*bmain, snode->edittree->id);
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_activate_viewer(wmOperatorType *ot)
-{
-  ot->name = "Activate Viewer Node";
-  ot->description = "Activate selected viewer node in compositor and geometry nodes";
-  ot->idname = "NODE_OT_activate_viewer";
-
-  ot->exec = node_activate_viewer_exec;
-  ot->poll = ED_operator_node_active;
-
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-static wmOperatorStatus test_inline_shader_nodes_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode &snode = *CTX_wm_space_node(C);
-  bNodeTree &ntree = *snode.edittree;
-  Main &bmain = *CTX_data_main(C);
-
-  bNodeTree *new_tree = bke::node_tree_add_tree(
-      &bmain, (StringRef(ntree.id.name) + " Inlined").c_str(), ntree.idname);
-
-  nodes::InlineShaderNodeTreeParams params;
-  params.allow_preserving_repeat_zones = false;
-  nodes::inline_shader_node_tree(ntree, *new_tree, params);
-  bNode *group_node = bke::node_add_node(C, ntree, ntree.typeinfo->group_idname);
-  group_node->id = &new_tree->id;
-  node_deselect_all(ntree);
-  bke::node_set_selected(*group_node, true);
-  bke::node_set_active(ntree, *group_node);
-
-  BKE_main_ensure_invariants(bmain);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_test_inlining_shader_nodes(wmOperatorType *ot)
-{
-  ot->name = "Test Inlining Shader Nodes";
-  ot->description = "Create a new inlined shader node tree as is consumed by renderers";
-  ot->idname = "NODE_OT_test_inlining_shader_nodes";
-
-  ot->exec = test_inline_shader_nodes_exec;
-  ot->poll = ED_operator_node_active;
-
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-static wmOperatorStatus node_deactivate_viewer_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode &snode = *CTX_wm_space_node(C);
-  WorkSpace &workspace = *CTX_wm_workspace(C);
-
-  bNode *active_viewer = viewer_path::find_geometry_nodes_viewer(workspace.viewer_path, snode);
-
-  for (bNode *node : snode.edittree->all_nodes()) {
-    if (node->type_legacy != GEO_NODE_VIEWER) {
-      continue;
-    }
-    if (node == active_viewer) {
-      node->flag &= ~NODE_DO_OUTPUT;
-      BKE_ntree_update_tag_node_property(snode.edittree, node);
-      /* At most, only one viewer is active so break early. */
-      break;
-    }
-  }
-
-  BKE_main_ensure_invariants(*CTX_data_main(C), snode.edittree->id);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_deactivate_viewer(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Deactivate Viewer Node";
-  ot->description = "Deactivate selected viewer node in geometry nodes";
-  ot->idname = __func__;
-
-  /* callbacks */
-  ot->exec = node_deactivate_viewer_exec;
-  ot->poll = ED_operator_node_active;
-
-  /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-static wmOperatorStatus node_toggle_viewer_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode *snode = CTX_wm_space_node(C);
-  WorkSpace *workspace = CTX_wm_workspace(C);
-  PointerRNA ptr = CTX_data_pointer_get(C, "node");
-  bNode *node = nullptr;
-  bNodeTree *ntree = nullptr;
-  wmOperatorStatus ret = OPERATOR_FINISHED;
-
-  if (ptr.data) {
-    node = static_cast<bNode *>(ptr.data);
-    ntree = reinterpret_cast<bNodeTree *>(ptr.owner_id);
-  }
-  else if (snode && snode->edittree) {
-    ntree = snode->edittree;
-    node = bke::node_get_active(*ntree);
-  }
-
-  if (!node) {
-    return OPERATOR_CANCELLED;
-  }
-
-  bNode *active_viewer = viewer_path::find_geometry_nodes_viewer(workspace->viewer_path, *snode);
-  if (node == active_viewer) {
-    ret = WM_operator_name_call(
-        C, "NODE_OT_deactivate_viewer", wm::OpCallContext::InvokeDefault, nullptr, nullptr);
-  }
-  else {
-    ret = WM_operator_name_call(
-        C, "NODE_OT_activate_viewer", wm::OpCallContext::InvokeDefault, nullptr, nullptr);
-  }
-
-  return ret;
-}
-
-void NODE_OT_toggle_viewer(wmOperatorType *ot)
-{
-  ot->name = "Toggle Viewer Node";
-  ot->description = "Toggle selected viewer node in compositor and geometry nodes";
-  ot->idname = "NODE_OT_toggle_viewer";
-
-  ot->exec = node_toggle_viewer_exec;
-  ot->poll = ED_operator_node_active;
-
   ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
 }
 
@@ -1827,307 +1291,6 @@ void NODE_OT_node_copy_color(wmOperatorType *ot)
 /** \name Node Shader Script Update
  * \{ */
 
-static bool node_shader_script_update_poll(bContext *C)
-{
-  RenderEngineType *type = CTX_data_engine_type(C);
-  SpaceNode *snode = CTX_wm_space_node(C);
-
-  /* Test if we have a render engine that supports shaders scripts. */
-  if (!(type && type->update_script_node)) {
-    return false;
-  }
-
-  /* See if we have a shader script node in context. */
-  bNode *node = static_cast<bNode *>(
-      CTX_data_pointer_get_type(C, "node", RNA_ShaderNodeScript).data);
-
-  if (!node && snode && snode->edittree) {
-    node = bke::node_get_active(*snode->edittree);
-  }
-
-  if (node && node->type_legacy == SH_NODE_SCRIPT) {
-    NodeShaderScript *nss = static_cast<NodeShaderScript *>(node->storage);
-
-    if (node->id || nss->filepath[0]) {
-      return ED_operator_node_editable(C);
-    }
-  }
-
-  return false;
-}
-
-static wmOperatorStatus node_shader_script_update_exec(bContext *C, wmOperator *op)
-{
-  RenderEngineType *type = CTX_data_engine_type(C);
-  SpaceNode *snode = CTX_wm_space_node(C);
-  PointerRNA nodeptr = CTX_data_pointer_get_type(C, "node", RNA_ShaderNodeScript);
-
-  /* setup render engine */
-  RenderEngine *engine = RE_engine_create(type);
-  engine->reports = op->reports;
-
-  bNodeTree *ntree_base = nullptr;
-  bNode *node = nullptr;
-  if (nodeptr.data) {
-    ntree_base = id_cast<bNodeTree *>(nodeptr.owner_id);
-    node = static_cast<bNode *>(nodeptr.data);
-  }
-  else if (snode && snode->edittree) {
-    ntree_base = snode->edittree;
-    node = bke::node_get_active(*snode->edittree);
-  }
-
-  /* Update node. */
-  type->update_script_node(engine, ntree_base, node);
-
-  RE_engine_free(engine);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_shader_script_update(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Script Node Update";
-  ot->description = "Update shader script node with new sockets and options from the script";
-  ot->idname = "NODE_OT_shader_script_update";
-
-  /* API callbacks. */
-  ot->exec = node_shader_script_update_exec;
-  ot->poll = node_shader_script_update_poll;
-
-  /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
-/** \name Node Viewer Border
- * \{ */
-
-static void viewer_border_corner_to_backdrop(SpaceNode *snode,
-                                             ARegion *region,
-                                             int x,
-                                             int y,
-                                             int backdrop_width,
-                                             int backdrop_height,
-                                             float *fx,
-                                             float *fy)
-{
-  float bufx = backdrop_width * snode->zoom;
-  float bufy = backdrop_height * snode->zoom;
-
-  *fx = (bufx > 0.0f ? (float(x) - 0.5f * region->winx - snode->xof) / bufx + 0.5f : 0.0f);
-  *fy = (bufy > 0.0f ? (float(y) - 0.5f * region->winy - snode->yof) / bufy + 0.5f : 0.0f);
-}
-
-static wmOperatorStatus viewer_border_exec(bContext *C, wmOperator *op)
-{
-  Main *bmain = CTX_data_main(C);
-  void *lock;
-
-  ED_preview_kill_jobs(CTX_wm_manager(C), bmain);
-
-  Image *ima = BKE_image_ensure_viewer(bmain, IMA_TYPE_COMPOSITE, "Viewer Node");
-  ImBuf *ibuf = BKE_image_acquire_ibuf(ima, nullptr, &lock);
-
-  if (ibuf) {
-    ARegion *region = CTX_wm_region(C);
-    SpaceNode *snode = CTX_wm_space_node(C);
-    bNodeTree *btree = snode->nodetree;
-    rcti rect;
-    rctf rectf;
-
-    /* Get border from operator. */
-    WM_operator_properties_border_to_rcti(op, &rect);
-
-    /* Convert border to unified space within backdrop image. */
-    viewer_border_corner_to_backdrop(
-        snode, region, rect.xmin, rect.ymin, ibuf->x, ibuf->y, &rectf.xmin, &rectf.ymin);
-
-    viewer_border_corner_to_backdrop(
-        snode, region, rect.xmax, rect.ymax, ibuf->x, ibuf->y, &rectf.xmax, &rectf.ymax);
-
-    /* Clamp coordinates. */
-    rectf.xmin = max_ff(rectf.xmin, 0.0f);
-    rectf.ymin = max_ff(rectf.ymin, 0.0f);
-    rectf.xmax = min_ff(rectf.xmax, 1.0f);
-    rectf.ymax = min_ff(rectf.ymax, 1.0f);
-
-    if (rectf.xmin < rectf.xmax && rectf.ymin < rectf.ymax) {
-      btree->viewer_border = rectf;
-
-      if (rectf.xmin == 0.0f && rectf.ymin == 0.0f && rectf.xmax == 1.0f && rectf.ymax == 1.0f) {
-        btree->flag &= ~NTREE_VIEWER_BORDER;
-      }
-      else {
-        btree->flag |= NTREE_VIEWER_BORDER;
-      }
-
-      BKE_main_ensure_invariants(*bmain, btree->id);
-      WM_event_add_notifier(C, NC_NODE | ND_DISPLAY, nullptr);
-    }
-    else {
-      btree->flag &= ~NTREE_VIEWER_BORDER;
-    }
-  }
-
-  BKE_image_release_ibuf(ima, ibuf, lock);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_viewer_border(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Viewer Region";
-  ot->description = "Set the boundaries for viewer operations (Not implemented)";
-  ot->idname = "NODE_OT_viewer_border";
-
-  /* API callbacks. */
-  ot->invoke = WM_gesture_box_invoke;
-  ot->exec = viewer_border_exec;
-  ot->modal = WM_gesture_box_modal;
-  ot->cancel = WM_gesture_box_cancel;
-  ot->poll = composite_node_active;
-
-  /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-
-  /* properties */
-  WM_operator_properties_gesture_box(ot);
-}
-
-static wmOperatorStatus clear_viewer_border_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode *snode = CTX_wm_space_node(C);
-  bNodeTree *btree = snode->nodetree;
-
-  btree->flag &= ~NTREE_VIEWER_BORDER;
-  BKE_main_ensure_invariants(*CTX_data_main(C), btree->id);
-  WM_event_add_notifier(C, NC_NODE | ND_DISPLAY, nullptr);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_clear_viewer_border(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Clear Viewer Region";
-  ot->description = "Clear the boundaries for viewer operations";
-  ot->idname = "NODE_OT_clear_viewer_border";
-
-  /* API callbacks. */
-  ot->exec = clear_viewer_border_exec;
-  ot->poll = composite_node_active;
-
-  /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
-/** \name Cryptomatte Add Socket
- * \{ */
-
-static wmOperatorStatus node_cryptomatte_add_socket_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode *snode = CTX_wm_space_node(C);
-  PointerRNA ptr = CTX_data_pointer_get(C, "node");
-  bNodeTree *ntree = nullptr;
-  bNode *node = nullptr;
-
-  if (ptr.data) {
-    node = static_cast<bNode *>(ptr.data);
-    ntree = id_cast<bNodeTree *>(ptr.owner_id);
-  }
-  else if (snode && snode->edittree) {
-    ntree = snode->edittree;
-    node = bke::node_get_active(*snode->edittree);
-  }
-
-  if (!node || node->type_legacy != CMP_NODE_CRYPTOMATTE_LEGACY) {
-    return OPERATOR_CANCELLED;
-  }
-
-  ntreeCompositCryptomatteAddSocket(node);
-
-  BKE_ntree_update_tag_node_property(ntree, node);
-  BKE_main_ensure_invariants(*CTX_data_main(C), ntree->id);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_cryptomatte_layer_add(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Add Cryptomatte Socket";
-  ot->description = "Add a new input layer to a Cryptomatte node";
-  ot->idname = "NODE_OT_cryptomatte_layer_add";
-
-  /* callbacks */
-  ot->exec = node_cryptomatte_add_socket_exec;
-  ot->poll = composite_node_editable;
-
-  /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
-/** \name Cryptomatte Remove Socket
- * \{ */
-
-static wmOperatorStatus node_cryptomatte_remove_socket_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode *snode = CTX_wm_space_node(C);
-  PointerRNA ptr = CTX_data_pointer_get(C, "node");
-  bNodeTree *ntree = nullptr;
-  bNode *node = nullptr;
-
-  if (ptr.data) {
-    node = static_cast<bNode *>(ptr.data);
-    ntree = id_cast<bNodeTree *>(ptr.owner_id);
-  }
-  else if (snode && snode->edittree) {
-    ntree = snode->edittree;
-    node = bke::node_get_active(*snode->edittree);
-  }
-
-  if (!node || node->type_legacy != CMP_NODE_CRYPTOMATTE_LEGACY) {
-    return OPERATOR_CANCELLED;
-  }
-
-  if (!ntreeCompositCryptomatteRemoveSocket(node)) {
-    return OPERATOR_CANCELLED;
-  }
-
-  BKE_ntree_update_tag_node_property(ntree, node);
-  BKE_main_ensure_invariants(*CTX_data_main(C), ntree->id);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_cryptomatte_layer_remove(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Remove Cryptomatte Socket";
-  ot->description = "Remove layer from a Cryptomatte node";
-  ot->idname = "NODE_OT_cryptomatte_layer_remove";
-
-  /* callbacks */
-  ot->exec = node_cryptomatte_remove_socket_exec;
-  ot->poll = composite_node_editable;
-
-  /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-/** \} */
-
-}  // namespace ed::space_node
+/** \name }  // namespace ed::space_node
 
 }  // namespace blender
