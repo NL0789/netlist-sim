@@ -5,7 +5,6 @@
 #include <optional>
 #include <regex>
 
-#include "NOD_geometry_nodes_execute.hh"
 #include "NOD_menu_value.hh"
 #include "NOD_multi_function.hh"
 #include "NOD_node_declaration.hh"
@@ -13,7 +12,6 @@
 #include "NOD_socket_usage_inference.hh"
 
 #include "DNA_anim_types.h"
-#include "DNA_material_types.h"
 #include "DNA_node_types.h"
 
 #include "BKE_compute_context_cache.hh"
@@ -27,6 +25,7 @@
 
 #include "BLI_listbase.h"
 #include "BLI_stack.hh"
+#include "BLI_resource_scope.hh"
 
 namespace blender::nodes::socket_usage_inference {
 
@@ -229,70 +228,6 @@ class SocketUsageInferencerImpl {
         this->usage_task__input__group_output_node(socket);
         break;
       }
-      case GEO_NODE_SWITCH: {
-        this->usage_task__input__generic_switch(
-            socket, switch_node_inference_utils::is_socket_selected__switch);
-        break;
-      }
-      case GEO_NODE_INDEX_SWITCH: {
-        this->usage_task__input__generic_switch(
-            socket, switch_node_inference_utils::is_socket_selected__index_switch);
-        break;
-      }
-      case GEO_NODE_MENU_SWITCH: {
-        if (socket->index() == 0) {
-          this->usage_task__input__fallback(socket);
-        }
-        else {
-          this->usage_task__input__generic_switch(
-              socket, switch_node_inference_utils::is_socket_selected__menu_switch);
-        }
-        break;
-      }
-      case SH_NODE_MIX: {
-        this->usage_task__input__generic_switch(
-            socket, switch_node_inference_utils::is_socket_selected__mix_node);
-        break;
-      }
-      case SH_NODE_MIX_SHADER: {
-        this->usage_task__input__generic_switch(
-            socket, switch_node_inference_utils::is_socket_selected__shader_mix_node);
-        break;
-      }
-      case GEO_NODE_SIMULATION_INPUT: {
-        this->usage_task__input__simulation_input_node(socket);
-        break;
-      }
-      case GEO_NODE_REPEAT_INPUT: {
-        this->usage_task__input__repeat_input_node(socket);
-        break;
-      }
-      case GEO_NODE_FOREACH_GEOMETRY_ELEMENT_INPUT: {
-        this->usage_task__input__foreach_element_input_node(socket);
-        break;
-      }
-      case GEO_NODE_FOREACH_GEOMETRY_ELEMENT_OUTPUT: {
-        this->usage_task__input__foreach_element_output_node(socket);
-        break;
-      }
-      case GEO_NODE_CAPTURE_ATTRIBUTE: {
-        this->usage_task__input__capture_attribute_node(socket);
-        break;
-      }
-      case GEO_NODE_WARNING: {
-        this->usage_task__input__warning_node(socket);
-        break;
-      }
-      case SH_NODE_OUTPUT_AOV:
-      case SH_NODE_OUTPUT_LIGHT:
-      case SH_NODE_OUTPUT_WORLD:
-      case SH_NODE_OUTPUT_LINESTYLE:
-      case SH_NODE_OUTPUT_MATERIAL:
-      case CMP_NODE_OUTPUT_FILE:
-      case TEX_NODE_OUTPUT: {
-        this->usage_task__input__output_node(socket);
-        break;
-      }
       default: {
         if (node->is_type("NodeEnableOutput"_ustr)) {
           this->usage_task__input__enable_output(socket);
@@ -304,54 +239,6 @@ class SocketUsageInferencerImpl {
     }
   }
 
-  void usage_task__input__output_node(const SocketInContext &socket)
-  {
-    all_socket_usages_.add_new(socket, true);
-  }
-
-  /**
-   * Assumes that the first input is a condition that selects one of the remaining inputs which is
-   * then output. If necessary, this can trigger a value task for the condition socket.
-   */
-  void usage_task__input__generic_switch(
-      const SocketInContext &socket,
-      const FunctionRef<bool(const SocketInContext &socket, const InferenceValue &condition)>
-          is_selected_socket)
-  {
-    const NodeInContext node = socket.owner_node();
-    BLI_assert(node->input_sockets().size() >= 1);
-    BLI_assert(node->output_sockets().size() >= 1);
-
-    if (socket->type == SOCK_CUSTOM && STREQ(socket->idname, "NodeSocketVirtual")) {
-      all_socket_usages_.add_new(socket, false);
-      return;
-    }
-    const SocketInContext output_socket{socket.context,
-                                        get_first_available_bsocket(node->output_sockets())};
-    const std::optional<bool> output_is_used = all_socket_usages_.lookup_try(output_socket);
-    if (!output_is_used.has_value()) {
-      this->push_usage_task(output_socket);
-      return;
-    }
-    if (!*output_is_used) {
-      all_socket_usages_.add_new(socket, false);
-      return;
-    }
-    const SocketInContext condition_socket{socket.context,
-                                           get_first_available_bsocket(node->input_sockets())};
-    if (socket == condition_socket) {
-      all_socket_usages_.add_new(socket, true);
-      return;
-    }
-    const InferenceValue condition_value = this->get_socket_value(condition_socket);
-    if (condition_value.is_unknown()) {
-      /* The exact condition value is unknown, so any input may be used. */
-      all_socket_usages_.add_new(socket, true);
-      return;
-    }
-    const bool is_used = is_selected_socket(socket, condition_value);
-    all_socket_usages_.add_new(socket, is_used);
-  }
 
   void usage_task__input__group_node(const SocketInContext &socket)
   {
@@ -411,115 +298,6 @@ class SocketUsageInferencerImpl {
     this->usage_task__with_dependent_sockets(socket, dependent_sockets, {}, socket.context);
   }
 
-  void usage_task__input__simulation_input_node(const SocketInContext &socket)
-  {
-    const NodeInContext node = socket.owner_node();
-    const bNodeTree &tree = socket->owner_tree();
-
-    const NodeGeometrySimulationInput &storage = *static_cast<const NodeGeometrySimulationInput *>(
-        node->storage);
-    const bNode *sim_output_node = tree.node_by_id(storage.output_node_id);
-    if (!sim_output_node) {
-      all_socket_usages_.add_new(socket, false);
-      return;
-    }
-    /* Simulation inputs are also used when any of the simulation outputs are used. */
-    Vector<const bNodeSocket *, 16> dependent_sockets;
-    dependent_sockets.extend(node->output_sockets());
-    dependent_sockets.extend(sim_output_node->output_sockets());
-    this->usage_task__with_dependent_sockets(socket, dependent_sockets, {}, socket.context);
-  }
-
-  void usage_task__input__repeat_input_node(const SocketInContext &socket)
-  {
-    const NodeInContext node = socket.owner_node();
-    const bNodeTree &tree = socket->owner_tree();
-
-    const NodeGeometryRepeatInput &storage = *static_cast<const NodeGeometryRepeatInput *>(
-        node->storage);
-    const bNode *repeat_output_node = tree.node_by_id(storage.output_node_id);
-    if (!repeat_output_node) {
-      all_socket_usages_.add_new(socket, false);
-      return;
-    }
-    /* Assume that all repeat inputs are used when any of the outputs are used. This check could
-     * become more precise in the future if necessary. */
-    Vector<const bNodeSocket *, 16> dependent_sockets;
-    dependent_sockets.extend(node->output_sockets());
-    dependent_sockets.extend(repeat_output_node->output_sockets());
-    this->usage_task__with_dependent_sockets(socket, dependent_sockets, {}, socket.context);
-  }
-
-  void usage_task__input__foreach_element_output_node(const SocketInContext &socket)
-  {
-    const NodeInContext node = socket.owner_node();
-    this->usage_task__with_dependent_sockets(
-        socket, {node->output_by_identifier(socket->identifier_ustr())}, {}, socket.context);
-  }
-
-  void usage_task__input__capture_attribute_node(const SocketInContext &socket)
-  {
-    const NodeInContext node = socket.owner_node();
-    this->usage_task__with_dependent_sockets(
-        socket, {&node->output_socket(socket->index())}, {}, socket.context);
-  }
-
-  void usage_task__input__warning_node(const SocketInContext &socket)
-  {
-    const NodeInContext node = socket.owner_node();
-    const SocketInContext show_input_socket = node.input_socket(0);
-    const SocketInContext message_input_socket = node.input_socket(1);
-    const SocketInContext show_output_socket = node.output_socket(0);
-    if (show_output_socket->is_directly_linked()) {
-      if (socket == show_input_socket) {
-        this->usage_task__with_dependent_sockets(
-            show_input_socket, {&*show_output_socket}, {}, socket.context);
-      }
-      if (socket == message_input_socket) {
-        this->usage_task__with_dependent_sockets(
-            message_input_socket, {&*show_output_socket}, {&*show_input_socket}, socket.context);
-      }
-      return;
-    }
-    const ComputeContext *context = node.context;
-    const bool is_top_level = context == nullptr;
-    if (is_top_level) {
-      if (socket == show_input_socket) {
-        /* At the top level, the show input is always used. */
-        all_socket_usages_.add_new(socket, true);
-      }
-      if (socket == message_input_socket) {
-        /* The message input is used if the show input is true. */
-        const InferenceValue show_inference_value = this->get_socket_value(show_input_socket);
-        const bool show_value = show_inference_value.get_if_primitive<bool>().value_or(true);
-        all_socket_usages_.add_new(socket, show_value);
-      }
-      return;
-    }
-    const bool is_in_zone = !dynamic_cast<const bke::GroupNodeComputeContext *>(context);
-    if (is_in_zone) {
-      /* Warning nodes where the output is not linked must not be in a zone. */
-      all_socket_usages_.add_new(socket, false);
-      return;
-    }
-    const bNode *output_node = node->owner_tree().group_output_node();
-    if (!output_node) {
-      all_socket_usages_.add_new(socket, false);
-      return;
-    }
-    const Span<const bNodeSocket *> group_output_sockets = output_node->input_sockets().drop_back(
-        1);
-    /* The warning is used if any of the group outputs is used. */
-    if (socket == show_input_socket) {
-      this->usage_task__with_dependent_sockets(
-          show_input_socket, group_output_sockets, {}, context);
-    }
-    if (socket == message_input_socket) {
-      this->usage_task__with_dependent_sockets(
-          message_input_socket, group_output_sockets, {&*show_input_socket}, context);
-    }
-  }
-
   void usage_task__input__enable_output(const SocketInContext &socket)
   {
     const NodeInContext node = socket.owner_node();
@@ -554,30 +332,6 @@ class SocketUsageInferencerImpl {
       return;
     }
     all_socket_usages_.add_new(socket, *is_used);
-  }
-
-  void usage_task__input__foreach_element_input_node(const SocketInContext &socket)
-  {
-    const NodeInContext node = socket.owner_node();
-    const bNodeTree &tree = socket->owner_tree();
-
-    const NodeGeometryForeachGeometryElementInput &storage =
-        *static_cast<const NodeGeometryForeachGeometryElementInput *>(node->storage);
-    const bNode *foreach_output_node = tree.node_by_id(storage.output_node_id);
-    if (!foreach_output_node) {
-      all_socket_usages_.add_new(socket, false);
-      return;
-    }
-    Vector<const bNodeSocket *, 16> dependent_sockets;
-    if (StringRef(socket->identifier).startswith("Input_")) {
-      dependent_sockets.append(node->output_by_identifier(socket->identifier_ustr()));
-    }
-    else {
-      /* The geometry and selection inputs are used whenever any of the zone outputs is used. */
-      dependent_sockets.extend(node->output_sockets());
-      dependent_sockets.extend(foreach_output_node->output_sockets());
-    }
-    this->usage_task__with_dependent_sockets(socket, dependent_sockets, {}, socket.context);
   }
 
   void usage_task__input__muted_node(const SocketInContext &socket)
@@ -1033,17 +787,6 @@ void infer_group_interface_inputs_usage(const bNodeTree &group,
   infer_group_interface_usage(group, input_values, r_input_usages, {});  // TODO
 }
 
-void infer_group_interface_inputs_usage(const bNodeTree &group,
-                                        const PointerRNA &properties_ptr,
-                                        MutableSpan<SocketUsage> r_input_usages,
-                                        std::optional<MutableSpan<SocketUsage>> r_output_usages)
-{
-  ResourceScope scope;
-  const Vector<InferenceValue> group_input_values =
-      nodes::get_geometry_nodes_input_inference_values(group, properties_ptr, scope);
-  nodes::socket_usage_inference::infer_group_interface_usage(
-      group, group_input_values, r_input_usages, r_output_usages);
-}
 
 SocketUsageParams::SocketUsageParams(SocketUsageInferencer &inferencer,
                                      const ComputeContext *compute_context,

@@ -63,7 +63,6 @@ set(SRC
   intern/dependencies.cc
   netlist/node_netlist_tree.cc
   intern/inverse_eval.cc
-  intern/list_function_eval.cc
   intern/math_functions.cc
   intern/node_caller_ui.cc
   intern/node_common.cc
@@ -113,7 +112,6 @@ set(SRC
   NOD_string_pattern.hh
   NOD_value_elem.hh
   NOD_value_elem_eval.hh
-  intern/list_function_eval.hh
   intern/node_common.h
   intern/node_exec.hh
   intern/node_util.hh
