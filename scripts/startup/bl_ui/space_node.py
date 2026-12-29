@@ -13,11 +13,7 @@ from bpy.app.translations import (
     pgettext_iface as iface_,
     contexts as i18n_contexts,
 )
-from bl_ui import anim, node_add_menu
-from bl_ui.utils import PresetPanel
-from bl_ui.space_toolsystem_common import (
-    ToolActivePanelHelper,
-)
+from bl_ui import node_add_menu
 
 
 class NODE_HT_header(Header):
@@ -56,29 +52,6 @@ class NODE_HT_header(Header):
             layout.operator("node.netlist_generate", text="Generate Netlist", icon='FILE_TEXT')
 
 
-class NODE_PT_gizmo_display(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'HEADER'
-    bl_label = "Gizmos"
-    bl_ui_units_x = 8
-
-    def draw(self, context):
-        layout = self.layout
-        snode = context.space_data
-
-        if not is_compositor:
-            return
-
-        col = layout.column()
-        col.label(text="Viewport Gizmos")
-        col.separator()
-
-        col.active = snode.show_gizmo
-        colsub = col.column()
-        colsub.active = snode.node_tree is not None and col.active
-        colsub.prop(snode, "show_gizmo_active_node", text="Active Node")
-
-
 class NODE_MT_editor_menus(Menu):
     bl_idname = "NODE_MT_editor_menus"
     bl_label = ""
@@ -111,17 +84,6 @@ class NODE_MT_add(node_add_menu.AddNodeMenu):
         layout.menu_contents("NODE_MT_netlist_node_add_all")
 
 
-class NODE_MT_swap(node_add_menu.SwapNodeMenu):
-    bl_space_type = 'NODE_EDITOR'
-    bl_label = "Swap"
-    bl_translation_context = i18n_contexts.operator_default
-    bl_options = {'SEARCH_ON_KEY_PRESS'}
-
-    def draw(self, context):
-        # Netlist nodes do not define node-swap categories.
-        return
-
-
 class NODE_MT_view(Menu):
     bl_label = "View"
 
@@ -129,7 +91,6 @@ class NODE_MT_view(Menu):
         layout = self.layout
 
         snode = context.space_data
-        is_compositor = snode.tree_type == 'CompositorNodeTree'
 
         layout.prop(snode, "show_region_toolbar")
         layout.prop(snode, "show_region_ui")
@@ -240,7 +201,6 @@ class NODE_MT_node(Menu):
             layout.operator("node.group_ungroup")
 
         layout.separator()
-        layout.menu("NODE_MT_swap")
         layout.menu("NODE_MT_context_menu_show_hide_menu")
 
 
@@ -254,20 +214,6 @@ class NODE_MT_view_pie(Menu):
         pie = layout.menu_pie()
         pie.operator("node.view_all")
         pie.operator("node.view_selected", icon='ZOOM_SELECTED')
-
-
-class NODE_PT_active_tool(ToolActivePanelHelper, Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'UI'
-    bl_category = "Tool"
-
-
-class NODE_PT_node_color_presets(PresetPanel, Panel):
-    """Predefined node color"""
-    bl_label = "Color Presets"
-    preset_subdir = "node_color"
-    preset_operator = "script.execute_preset"
-    preset_add_operator = "node.node_color_preset_add"
 
 
 class NODE_MT_node_color_context_menu(Menu):
@@ -444,11 +390,6 @@ class NODE_PT_active_node_generic(Panel):
         sub.active = node.use_custom_color
         sub.prop(node, "color", text="")
         sub.menu("NODE_MT_node_color_context_menu", text="", icon='DOWNARROW_HLT')
-        sub.popover(
-            panel="NODE_PT_node_color_presets",
-            icon='PRESET',
-            text="",
-        )
 
         col = layout.column()
         col.prop(node, "show_options")
@@ -507,28 +448,6 @@ class NODE_PT_overlay(Panel):
         col.prop(overlay, "show_context_path", text="Context Path")
         col.prop(snode, "show_annotation", text="Annotations")
 
-        if snode.supports_previews:
-            col.separator()
-            col.prop(overlay, "show_previews", text="Previews")
-            if snode.tree_type == 'ShaderNodeTree':
-                row = col.row()
-                row.prop(overlay, "preview_shape", expand=True)
-                row.active = overlay.show_previews
-
-        if snode.tree_type == 'GeometryNodeTree':
-            col.separator()
-            col.prop(overlay, "show_timing", text="Timings")
-            col.prop(overlay, "show_named_attributes", text="Named Attributes")
-
-        if snode.tree_type == 'CompositorNodeTree':
-            col.prop(overlay, "show_timing", text="Timings")
-
-            subcol = col.column(align=True)
-            subcol.active = overlay.show_render_size and snode.show_backdrop
-
-            row = subcol.row(align=True)
-            row.prop(overlay, "show_render_size", text="Render Region")
-            row.prop(overlay, "passepartout_alpha", text="Passepartout")
 
 
 class NODE_PT_node_tree_properties(Panel):
@@ -573,62 +492,12 @@ class NODE_PT_node_tree_properties(Panel):
         row.prop(group, "default_group_node_width", text="Node Width")
         row.operator("node.default_group_width_set", text="", icon='NODE')
 
-        if group.bl_idname == "GeometryNodeTree":
-            row = col.row()
-            row.active = group.is_modifier
-            row.prop(group, "show_modifier_manage_panel")
-
-            header, body = col.panel("group_usage")
-            header.label(text="Usage")
-            if body:
-                col = body.column(align=True)
-                col.prop(group, "is_modifier")
-                col.prop(group, "is_tool")
-        elif group.bl_idname == "CompositorNodeTree":
-            header, body = col.panel("group_usage")
-            header.label(text="Usage")
-            if body:
-                col = body.column(align=True)
-                col.prop(group, "is_strip_modifier")
-
-
-class NODE_PT_node_tree_animation(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'UI'
-    bl_category = "Group"
-    bl_label = "Animation"
-    bl_options = {'DEFAULT_CLOSED'}
-    bl_order = 20
-
-    @classmethod
-    def poll(cls, context):
-        snode = context.space_data
-        if snode is None:
-            return False
-        group = snode.edit_tree
-        if group is None:
-            return False
-        if group.is_embedded_data:
-            return False
-        return True
-
-    def draw(self, context):
-        layout = self.layout
-        layout.use_property_split = True
-        layout.use_property_decorate = False
-
-        snode = context.space_data
-        group = snode.edit_tree
-
-        col = layout.column(align=True)
-        anim.draw_action_and_slot_selector_for_id(col, group)
 
 
 classes = (
     NODE_HT_header,
     NODE_MT_editor_menus,
     NODE_MT_add,
-    NODE_MT_swap,
     NODE_MT_select,
     NODE_MT_node,
     NODE_MT_node_color_context_menu,
@@ -637,13 +506,8 @@ classes = (
     NODE_MT_context_menu,
     NODE_MT_view,
     NODE_MT_view_pie,
-    NODE_PT_node_color_presets,
     NODE_PT_node_tree_properties,
-    NODE_MT_node_tree_interface_new_item,
-    NODE_MT_node_tree_interface_context_menu,
-    NODE_PT_node_tree_animation,
     NODE_PT_active_node_generic,
-    NODE_PT_active_tool,
     NODE_PT_overlay,
     NODE_PT_active_node_properties,
 
