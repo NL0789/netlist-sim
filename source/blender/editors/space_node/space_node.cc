@@ -26,8 +26,6 @@
 
 #include "MEM_guardedalloc.h"
 
-#include "BKE_compute_context_cache.hh"
-#include "BKE_compute_contexts.hh"
 #include "BKE_context.hh"
 #include "BKE_gpencil_legacy.h"
 #include "BKE_idprop.hh"
@@ -36,7 +34,6 @@
 #include "BKE_lib_remap.hh"
 #include "BKE_node_legacy_types.hh"
 #include "BKE_node_runtime.hh"
-#include "BKE_node_tree_zones.hh"
 #include "BKE_screen.hh"
 
 #include "BLT_translation.hh"
@@ -48,8 +45,6 @@
 
 #include "UI_view2d.hh"
 
-#include "DEG_depsgraph.hh"
-#include "DEG_depsgraph_query.hh"
 
 #include "BLO_read_write.hh"
 
@@ -180,7 +175,7 @@ void ED_node_tree_pop(ARegion *region, SpaceNode *snode)
     ui::view2d_center_set(&region->v2d, path->view_center[0], path->view_center[1]);
   }
 
-  ED_node_set_active_viewer_key(snode);
+  
   snode->runtime->node_can_sync_states.clear();
 
   WM_main_add_notifier(NC_SCENE | ND_NODES, nullptr);
@@ -772,7 +767,7 @@ static void node_id_remap(ID *old_id, ID *new_id, SpaceNode *snode)
     if (snode->treepath.last) {
       path = static_cast<bNodeTreePath *>(snode->treepath.last);
       snode->edittree = path->nodetree;
-      ED_node_set_active_viewer_key(snode);
+      
     }
     else {
       snode->edittree = nullptr;

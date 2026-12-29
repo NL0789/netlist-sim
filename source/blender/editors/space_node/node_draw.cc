@@ -124,21 +124,6 @@ struct TreeDrawContext {
   ARegion *region;
   Depsgraph *depsgraph;
 
-  /**
-   * Whether a viewer node is active in geometry nodes can not be determined by a flag on the node
-   * alone. That's because if the node group with the viewer is used multiple times, it's only
-   * active in one of these cases.
-   * The active node is cached here to avoid doing the more expensive check for every viewer node
-   * in the tree.
-   */
-  const bNode *active_geometry_nodes_viewer = nullptr;
-  /**
-   * Geometry nodes logs various data during execution. The logged data that corresponds to the
-   * currently drawn node tree can be retrieved from the log below.
-   */
-  nodes::eval_log::ContextualNodeTreeLogs tree_logs;
-
-  NestedTreePreviews *nested_group_infos = nullptr;
 
   /**
    * Label for reroute nodes that is derived from upstream reroute nodes.
@@ -146,19 +131,11 @@ struct TreeDrawContext {
   Map<const bNode *, StringRef> reroute_auto_labels;
 
   /**
-   * Index Switch nodes can draw labels retrieved from a connected menu switch node. The
-   * corresponding node pairs are preprocessed to avoid the overhead of having to detect them while
-   * drawing individual sockets.
-   */
-  Map<const bNode *, const bNode *> menu_switch_source_by_index_switch;
-
-  /**
    * Precomputed extra info rows for each node. This avoids having to compute them multiple times
    * during drawing. The array is indexed by `bNode::index()`.
    */
   Array<Vector<NodeExtraInfoRow>> extra_info_rows_per_node;
 
-  Map<int32_t, VectorSet<std::string>> shader_node_errors;
 
   ~TreeDrawContext()
   {
@@ -452,7 +429,7 @@ static void draw_socket_layout(TreeDrawContext &tree_draw_ctx,
                                        node_ptr,
                                        socket_ptr,
                                        label,
-                                       &tree_draw_ctx.menu_switch_source_by_index_switch};
+                                       nullptr};
   if (socket_decl) {
     if (socket_decl->custom_draw_fn) {
       (*socket_decl->custom_draw_fn)(params);
