@@ -25,215 +25,26 @@ class NODE_HT_header(Header):
 
     def draw(self, context):
         layout = self.layout
-
-        scene = context.scene
         snode = context.space_data
         overlay = snode.overlay
-        snode_id = snode.id
-        id_from = snode.id_from
-        tool_settings = context.tool_settings
-        is_compositor = snode.tree_type == 'CompositorNodeTree'
 
         layout.template_header()
-
-        # Now expanded via the `ui_type`.
-        # layout.prop(snode, "tree_type", text="")
-
-        display_pin = True
-        if snode.tree_type == 'ShaderNodeTree':
-            layout.prop(snode, "shader_type", text="")
-
-            ob = context.object
-            if snode.shader_type == 'OBJECT' and ob:
-                ob_type = ob.type
-
-                NODE_MT_editor_menus.draw_collapsible(context, layout)
-                types_that_support_material = {
-                    'MESH', 'CURVE', 'SURFACE', 'FONT', 'META', 'GPENCIL', 'VOLUME', 'CURVES', 'POINTCLOUD',
-                }
-
-                layout.separator_spacer()
-
-                # disable material slot buttons when pinned, cannot find correct slot within id_from (#36589)
-                # disable also when the selected object does not support materials
-                has_material_slots = not snode.pin and ob_type in types_that_support_material
-
-                if ob_type != 'LIGHT':
-                    row = layout.row()
-                    row.enabled = has_material_slots
-                    row.ui_units_x = 4
-                    row.popover(panel="NODE_PT_material_slots")
-
-                row = layout.row()
-                row.enabled = has_material_slots
-
-                # Show material.new when no active ID/slot exists
-                if not id_from and ob_type in types_that_support_material:
-                    row.template_ID(ob, "active_material", new="material.new")
-                # Material ID, but not for Lights
-                if id_from and ob_type != 'LIGHT':
-                    row.template_ID(id_from, "active_material", new="material.new")
-
-            if snode.shader_type == 'WORLD':
-                NODE_MT_editor_menus.draw_collapsible(context, layout)
-                world = scene.world
-
-                if snode_id:
-                    row = layout.row()
-                    if world and world.use_eevee_finite_volume:
-                        row.operator("world.convert_volume_to_mesh", emboss=False, icon='WORLD', text="Convert Volume")
-
-                layout.separator_spacer()
-
-                row = layout.row()
-                row.enabled = not snode.pin
-                row.template_ID(scene, "world", new="world.new")
-
-            if snode.shader_type == 'LINESTYLE':
-                view_layer = context.view_layer
-                lineset = view_layer.freestyle_settings.linesets.active
-
-                if lineset is not None:
-                    NODE_MT_editor_menus.draw_collapsible(context, layout)
-
-                    if snode_id:
-                        row = layout.row()
-                        row.prop(snode_id, "use_nodes")
-
-                    layout.separator_spacer()
-
-                    row = layout.row()
-                    row.enabled = not snode.pin
-                    row.template_ID(lineset, "linestyle", new="scene.freestyle_linestyle_new")
-
-        elif snode.tree_type == 'TextureNodeTree':
-            layout.prop(snode, "texture_type", text="")
-
-            NODE_MT_editor_menus.draw_collapsible(context, layout)
-
-            if snode_id:
-                layout.prop(snode_id, "use_nodes")
-
-            layout.separator_spacer()
-
-            if id_from:
-                if snode.texture_type == 'BRUSH':
-                    layout.template_ID(id_from, "texture", new="texture.new")
-                else:
-                    layout.template_ID(id_from, "active_texture", new="texture.new")
-
-        elif snode.tree_type == 'CompositorNodeTree':
-            layout.prop(snode, "node_tree_sub_type", text="")
-            NODE_MT_editor_menus.draw_collapsible(context, layout)
-            layout.separator_spacer()
-
-            if snode.node_tree_sub_type == 'SCENE':
-                row = layout.row()
-                if snode.pin:
-                    row.enabled = False
-                    row.template_ID(snode, "node_tree", new="node.new_compositing_node_group")
-                elif scene.compositing_node_group:
-                    row.template_ID(scene, "compositing_node_group", new="node.duplicate_compositing_node_group")
-                else:
-                    row.template_ID(scene, "compositing_node_group", new="node.new_compositing_node_group")
-            elif snode.node_tree_sub_type == 'SEQUENCER':
-                row = layout.row()
-                sequencer_scene = context.workspace.sequencer_scene
-                sequencer_editor = sequencer_scene.sequence_editor if sequencer_scene else None
-                active_strip = sequencer_editor.active_strip if sequencer_editor else None
-                if active_strip:
-                    active_modifier = active_strip.modifiers.active
-                    is_compositor_modifier_active = active_modifier and active_modifier.type == 'COMPOSITOR'
-                    is_compositor_effect_active = active_strip.type == 'COMPOSITOR'
-                    if is_compositor_effect_active and not snode.pin:
-                        row.template_ID(  # @TODO: duplicate operator
-                            active_strip,
-                            "node_group",
-                            new="node.new_compositor_sequencer_node_group")
-                    elif is_compositor_modifier_active and not snode.pin:
-                        if active_modifier.node_group:
-                            row.template_ID(active_modifier,
-                                            "node_group",
-                                            new="node.duplicate_compositing_modifier_node_group")
-                        else:
-                            row.template_ID(
-                                active_modifier,
-                                "node_group",
-                                new="node.new_compositor_sequencer_node_group")
-                    elif active_strip.type != 'SOUND':
-                        row.template_ID(snode, "node_tree", new="node.new_compositor_sequencer_node_group")
-
-        elif snode.tree_type == 'GeometryNodeTree':
-            layout.prop(snode, "node_tree_sub_type", text="")
-            NODE_MT_editor_menus.draw_collapsible(context, layout)
-            layout.separator_spacer()
-
-            if snode.node_tree_sub_type == 'MODIFIER':
-                ob = context.object
-
-                row = layout.row()
-                if snode.pin:
-                    row.enabled = False
-                    row.template_ID(snode, "node_tree", new="node.new_geometry_node_group_assign")
-                elif ob:
-                    row.enabled = geometry_modifier_poll(context)
-
-                    active_modifier = ob.modifiers.active
-                    if active_modifier and active_modifier.type == 'NODES':
-                        if active_modifier.node_group:
-                            row.template_ID(active_modifier, "node_group", new="object.geometry_node_tree_copy_assign")
-                        else:
-                            row.template_ID(active_modifier, "node_group", new="node.new_geometry_node_group_assign")
-                    else:
-                        row.template_ID(snode, "node_tree", new="node.new_geometry_nodes_modifier")
-            else:
-                layout.template_ID(snode, "selected_node_group", new="node.new_geometry_node_group_tool")
-                if snode.node_tree:
-                    layout.popover(panel="NODE_PT_geometry_node_tool_object_types", text="Types")
-                    layout.popover(panel="NODE_PT_geometry_node_tool_mode", text="Modes")
-                    layout.popover(panel="NODE_PT_geometry_node_tool_options", text="Options")
-                display_pin = False
-        else:
-            # Custom node tree is edited as independent ID block
-            NODE_MT_editor_menus.draw_collapsible(context, layout)
-
-            layout.separator_spacer()
-
-            layout.template_ID(snode, "node_tree", new="node.new_node_tree")
-
-        # Put pin next to ID block
-        if display_pin:
-            layout.prop(snode, "pin", text="", emboss=False)
+        NODE_MT_editor_menus.draw_collapsible(context, layout)
 
         layout.separator_spacer()
+        if snode.node_tree:
+            layout.prop(snode, "pin", text="", emboss=False)
+        else:
+            layout.template_ID(snode, "node_tree", new="node.new_node_tree")
 
         if len(snode.path) > 1:
             op = layout.operator("node.tree_path_parent", text="", icon='FILE_PARENT')
             op.parent_tree_index = len(snode.path) - 2
 
-        # Backdrop
-        if is_compositor and snode.node_tree_sub_type == 'SCENE':
-            row = layout.row(align=True)
-            row.prop(snode, "show_backdrop", toggle=True)
-            row.active = snode.node_tree is not None
-            sub = row.row(align=True)
-            sub.active = snode.show_backdrop
-            sub.prop(snode, "backdrop_channels", icon_only=True, text="")
-
-            # Gizmo toggle and popover.
-            row = layout.row(align=True)
-            row.prop(snode, "show_gizmo", icon='GIZMO', text="")
-            row.active = snode.node_tree is not None
-            sub = row.row(align=True)
-            sub.active = snode.show_gizmo and row.active
-            sub.popover(panel="NODE_PT_gizmo_display", text="")
-
-        # Snap
         row = layout.row(align=True)
-        row.prop(tool_settings, "use_snap_node", text="")
+        row.prop(context.tool_settings, "use_snap_node", text="")
         row.active = snode.node_tree is not None
 
-        # Overlay toggle & popover
         row = layout.row(align=True)
         row.prop(overlay, "show_overlays", icon='OVERLAY', text="")
         sub = row.row(align=True)
@@ -241,7 +52,6 @@ class NODE_HT_header(Header):
         sub.active = overlay.show_overlays and row.active
         sub.popover(panel="NODE_PT_overlay", text="")
 
-        # Netlist code generation is a primary action for this custom node tree.
         if snode.tree_type == 'NetlistNodeTree' and snode.node_tree:
             layout.operator("node.netlist_generate", text="Generate Netlist", icon='FILE_TEXT')
 
@@ -255,7 +65,6 @@ class NODE_PT_gizmo_display(Panel):
     def draw(self, context):
         layout = self.layout
         snode = context.space_data
-        is_compositor = snode.tree_type == 'CompositorNodeTree'
 
         if not is_compositor:
             return
@@ -289,7 +98,6 @@ class NODE_MT_add(node_add_menu.AddNodeMenu):
     bl_options = {'SEARCH_ON_KEY_PRESS'}
 
     def draw(self, context):
-        import nodeitems_utils
 
         layout = self.layout
 
@@ -300,20 +108,7 @@ class NODE_MT_add(node_add_menu.AddNodeMenu):
 
         layout.operator_context = 'INVOKE_REGION_WIN'
 
-        snode = context.space_data
-        if snode.tree_type == 'GeometryNodeTree':
-            layout.menu_contents("NODE_MT_geometry_node_add_all")
-        elif snode.tree_type == 'CompositorNodeTree':
-            layout.menu_contents("NODE_MT_compositor_node_add_all")
-        elif snode.tree_type == 'ShaderNodeTree':
-            layout.menu_contents("NODE_MT_shader_node_add_all")
-        elif snode.tree_type == 'TextureNodeTree':
-            layout.menu_contents("NODE_MT_texture_node_add_all")
-        elif snode.tree_type == 'NetlistNodeTree':
-            layout.menu_contents("NODE_MT_netlist_node_add_all")
-        elif nodeitems_utils.has_node_categories(context):
-            # Actual node sub-menus are defined by draw functions from node categories.
-            nodeitems_utils.draw_node_categories_menu(self, context)
+        layout.menu_contents("NODE_MT_netlist_node_add_all")
 
 
 class NODE_MT_swap(node_add_menu.SwapNodeMenu):
@@ -323,24 +118,8 @@ class NODE_MT_swap(node_add_menu.SwapNodeMenu):
     bl_options = {'SEARCH_ON_KEY_PRESS'}
 
     def draw(self, context):
-        layout = self.layout
-
-        if layout.operator_context == 'EXEC_REGION_WIN':
-            layout.operator_context = 'INVOKE_REGION_WIN'
-            layout.operator("WM_OT_search_single_menu", text="Search...", icon='VIEWZOOM').menu_idname = "NODE_MT_swap"
-            layout.separator()
-
-        layout.operator_context = 'INVOKE_REGION_WIN'
-
-        snode = context.space_data
-        if snode.tree_type == 'GeometryNodeTree':
-            layout.menu_contents("NODE_MT_geometry_node_swap_all")
-        elif snode.tree_type == 'CompositorNodeTree':
-            layout.menu_contents("NODE_MT_compositor_node_swap_all")
-        elif snode.tree_type == 'ShaderNodeTree':
-            layout.menu_contents("NODE_MT_shader_node_swap_all")
-        elif snode.tree_type == 'TextureNodeTree':
-            layout.menu_contents("NODE_MT_texture_node_swap_all")
+        # Netlist nodes do not define node-swap categories.
+        return
 
 
 class NODE_MT_view(Menu):
@@ -355,8 +134,6 @@ class NODE_MT_view(Menu):
         layout.prop(snode, "show_region_toolbar")
         layout.prop(snode, "show_region_ui")
 
-        if is_compositor:
-            layout.prop(snode, "show_region_asset_shelf")
 
         layout.separator()
 
@@ -371,13 +148,6 @@ class NODE_MT_view(Menu):
         layout.operator("node.view_selected")
         layout.operator("node.view_all")
 
-        if context.space_data.show_backdrop:
-            layout.separator()
-
-            layout.operator("node.backimage_move", text="Backdrop Move")
-            layout.operator("node.backimage_zoom", text="Backdrop Zoom In").factor = 1.2
-            layout.operator("node.backimage_zoom", text="Backdrop Zoom Out").factor = 1.0 / 1.2
-            layout.operator("node.backimage_fit", text="Fit Backdrop to Available Space")
 
         layout.separator()
 
@@ -473,9 +243,6 @@ class NODE_MT_node(Menu):
         layout.menu("NODE_MT_swap")
         layout.menu("NODE_MT_context_menu_show_hide_menu")
 
-        if is_compositor:
-            layout.separator()
-            layout.operator("node.read_viewlayers", icon='RENDERLAYERS')
 
 
 class NODE_MT_view_pie(Menu):
@@ -523,10 +290,6 @@ class NODE_MT_context_menu_show_hide_menu(Menu):
 
         layout.operator("node.mute_toggle", text="Mute")
 
-        # Node previews are only available in the Compositor.
-        if is_compositor:
-            layout.operator("node.preview_toggle", text="Node Preview")
-
         layout.operator("node.options_toggle", text="Node Options")
 
         layout.separator()
@@ -562,7 +325,6 @@ class NODE_MT_context_menu(Menu):
         snode = context.space_data
         is_nested = (len(snode.path) > 1)
         parent_tree_index = len(snode.path) - 2
-        is_geometrynodes = snode.tree_type == 'GeometryNodeTree'
         group = snode.edit_tree
 
         selected_nodes_len = len(context.selected_nodes)
@@ -582,10 +344,6 @@ class NODE_MT_context_menu(Menu):
 
             layout.separator()
 
-            if is_geometrynodes:
-                layout.operator_context = 'INVOKE_DEFAULT'
-                layout.operator("node.select", text="Clear Viewer", icon='HIDE_ON').clear_viewer = True
-
             layout.operator("node.links_cut")
             layout.operator("node.links_mute")
 
@@ -597,12 +355,6 @@ class NODE_MT_context_menu(Menu):
                     icon='FILE_PARENT').parent_tree_index = parent_tree_index
 
             return
-
-        if is_geometrynodes:
-            layout.operator_context = 'INVOKE_DEFAULT'
-            layout.operator("node.link_viewer", text="Link to Viewer", icon='HIDE_OFF')
-
-            layout.separator()
 
         layout.operator("node.delete_copy_reconnect", text="Cut")
         layout.operator("node.clipboard_copy", text="Copy", icon='COPYDOWN')
@@ -894,7 +646,6 @@ classes = (
     NODE_PT_active_tool,
     NODE_PT_overlay,
     NODE_PT_active_node_properties,
-    NODE_PT_gizmo_display,
 
 )
 
