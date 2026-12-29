@@ -11,20 +11,14 @@
 
 #include "MEM_guardedalloc.h"
 
-#include "DNA_layer_types.h"
-#include "DNA_material_types.h"
 #include "DNA_node_types.h"
-#include "DNA_text_types.h"
-#include "DNA_world_types.h"
 
 #include "BKE_callbacks.hh"
 #include "BKE_context.hh"
 #include "BKE_global.hh"
-#include "BKE_image.hh"
 #include "BKE_lib_id.hh"
 #include "BKE_main.hh"
 #include "BKE_main_invariants.hh"
-#include "BKE_material.hh"
 #include "BKE_node.hh"
 #include "BKE_node_legacy_types.hh"
 #include "BKE_node_runtime.hh"
@@ -49,7 +43,6 @@
 #include "DEG_depsgraph_query.hh"
 
 
-#include "ED_image.hh"
 #include "ED_node.hh" /* own include */
 #include "ED_screen.hh"
 
@@ -776,7 +769,6 @@ static wmOperatorStatus node_duplicate_exec(bContext *C, wmOperator *op)
   bool linked = RNA_boolean_get(op->ptr, "linked") || ((U.dupflag & USER_DUP_NTREE) == 0);
   const bool dupli_node_tree = !linked;
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), bmain);
 
   Map<bNode *, bNode *> node_map;
   Map<const bNodeSocket *, bNodeSocket *> socket_map;
@@ -1038,7 +1030,6 @@ static wmOperatorStatus node_socket_toggle_exec(bContext *C, wmOperator * /*op*/
     return OPERATOR_CANCELLED;
   }
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), CTX_data_main(C));
 
   /* Toggle for all selected nodes */
   bool hidden = false;
@@ -1092,7 +1083,6 @@ static wmOperatorStatus node_mute_exec(bContext *C, wmOperator * /*op*/)
   Main *bmain = CTX_data_main(C);
   SpaceNode *snode = CTX_wm_space_node(C);
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), bmain);
 
   for (bNode *node : snode->edittree->all_nodes()) {
     if ((node->flag & SELECT) && !node->typeinfo->no_muting) {
@@ -1132,7 +1122,6 @@ static wmOperatorStatus node_delete_exec(bContext *C, wmOperator * /*op*/)
   Main *bmain = CTX_data_main(C);
   SpaceNode *snode = CTX_wm_space_node(C);
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), bmain);
 
   /* Delete paired nodes as well. */
   node_select_paired(*snode->edittree);
@@ -1193,7 +1182,6 @@ static wmOperatorStatus node_delete_reconnect_exec(bContext *C, wmOperator * /*o
   Main *bmain = CTX_data_main(C);
   SpaceNode *snode = CTX_wm_space_node(C);
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), CTX_data_main(C));
 
   /* Delete paired nodes as well. */
   node_select_paired(*snode->edittree);

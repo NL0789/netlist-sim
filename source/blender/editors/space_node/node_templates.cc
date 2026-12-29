@@ -288,15 +288,6 @@ static void node_socket_add_replace(const bContext *C,
       }
     }
 
-    /* also preserve mapping for texture nodes */
-    if (node_from->typeinfo->nclass == NODE_CLASS_TEXTURE &&
-        node_prev->typeinfo->nclass == NODE_CLASS_TEXTURE &&
-        /* White noise texture node does not have NodeTexBase. */
-        node_from->storage != nullptr && node_prev->storage != nullptr)
-    {
-      memcpy(node_from->storage, node_prev->storage, sizeof(NodeTexBase));
-    }
-
     /* remove node */
     node_remove_linked(bmain, ntree, node_prev);
   }
@@ -468,19 +459,6 @@ static int ui_node_item_name_compare(const void *a, const void *b)
   return BLI_strcasecmp_natural(type_a->ui_name.c_str(), type_b->ui_name.c_str());
 }
 
-static bool ui_node_item_special_poll(const bNodeTree * /*ntree*/, const bke::bNodeType *ntype)
-{
-  if (ntype->is_type("ShaderNodeUVAlongStroke"_ustr)) {
-    /* TODO(sergey): Currently we don't have Freestyle nodes edited from
-     * the buttons context, so can ignore its nodes completely.
-     *
-     * However, we might want to do some extra checks here later.
-     */
-    return false;
-  }
-  return true;
-}
-
 static void ui_node_menu_column(NodeLinkArg *arg, int nclass, const char *cname)
 {
   bNodeTree *ntree = arg->ntree;
@@ -501,10 +479,6 @@ static void ui_node_menu_column(NodeLinkArg *arg, int nclass, const char *cname)
     }
 
     if (ntype->nclass != nclass) {
-      continue;
-    }
-
-    if (!ui_node_item_special_poll(ntree, ntype)) {
       continue;
     }
 
@@ -970,16 +944,7 @@ static void ui_node_draw_input(ui::Layout &layout,
           }
           break;
         case SOCK_STRING: {
-          const bNodeTree *node_tree = id_cast<const bNodeTree *>(nodeptr.owner_id);
-          SpaceNode *snode = CTX_wm_space_node(&C);
-          if (node_tree->type == NTREE_GEOMETRY && snode != nullptr) {
-            /* Only add the attribute search in the node editor, in other places there is not
-             * enough context. */
-            node_geometry_add_attribute_search_button(C, node, inputptr, *sub);
-          }
-          else {
-            sub->prop(&inputptr, "default_value", UI_ITEM_NONE, "", ICON_NONE);
-          }
+          sub->prop(&inputptr, "default_value", UI_ITEM_NONE, "", ICON_NONE);
           if (split_wrapper.decorate_column) {
             split_wrapper.decorate_column->decorator(&inputptr, "default_value", RNA_NO_INDEX);
           }
