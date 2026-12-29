@@ -130,14 +130,11 @@ set(LIB
   PRIVATE bf::depsgraph
   PRIVATE bf::dna
   PRIVATE bf::functions
-  PRIVATE bf::geometry
   PRIVATE bf::gpu
   PRIVATE bf::imbuf
   PRIVATE bf::intern::guardedalloc
   ${_NODE_FAMILY_LIBS}
   PRIVATE bf::extern::xxhash
-  PRIVATE bf::render
-  PRIVATE bf::sequencer
   PRIVATE bf::windowmanager
   PRIVATE bf::intern::clog
   PRIVATE bf::dependencies::optional::gmp

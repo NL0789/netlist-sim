@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 #include <optional>
-#include <regex>
 
 #include "NOD_menu_value.hh"
 #include "NOD_multi_function.hh"
