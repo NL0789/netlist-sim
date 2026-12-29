@@ -6,7 +6,6 @@
  * \ingroup spnode
  */
 
-#include "AS_asset_representation.hh"
 
 #include "BKE_node_socket_value.hh"
 #include "BLI_listbase.h"
@@ -27,7 +26,6 @@
 
 #include "MEM_guardedalloc.h"
 
-#include "BKE_asset.hh"
 #include "BKE_compute_context_cache.hh"
 #include "BKE_compute_contexts.hh"
 #include "BKE_context.hh"
@@ -43,10 +41,8 @@
 
 #include "BLT_translation.hh"
 
-#include "ED_asset_shelf.hh"
 #include "ED_image.hh"
 #include "ED_node.hh"
-#include "ED_node_preview.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 
@@ -65,7 +61,6 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
-#include "NOD_trace_values.hh"
 
 #include "io_utils.hh"
 
@@ -155,7 +150,7 @@ void ED_node_tree_push(ARegion *region, SpaceNode *snode, bNodeTree *ntree, bNod
   /* update current tree */
   snode->edittree = ntree;
 
-  ED_node_set_active_viewer_key(snode);
+  
   snode->runtime->node_can_sync_states.clear();
 
   WM_main_add_notifier(NC_SCENE | ND_NODES, nullptr);
