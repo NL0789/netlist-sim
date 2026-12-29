@@ -64,15 +64,6 @@ set(INC
   ${CMAKE_BINARY_DIR}/source/blender/makesrna
 )
 
-if(NOT WITH_NETLIST_MINIMAL)
-  list(APPEND INC
-    composite
-    function
-    shader
-    texture
-  )
-endif()
-
 set(INC_SYS
 )
 
@@ -195,8 +186,6 @@ set(_NODE_FAMILY_LIBS
   bf_nodes_geometry
   bf_nodes_netlist
 )
-
-
 
 set(LIB
   PRIVATE bf::blenkernel

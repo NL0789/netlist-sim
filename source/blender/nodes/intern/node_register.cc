@@ -139,7 +139,7 @@ static void register_zone_types()
 
 void register_nodes()
 {
-register_zone_types();
+  register_zone_types();
 
   register_undefined_types();
 
@@ -148,7 +148,7 @@ register_zone_types();
 
   register_node_tree_type_geo();
   register_node_tree_type_netlist();
-  
+
   register_node_type_frame();
   register_node_type_reroute();
   register_node_type_implicit_conversion();
