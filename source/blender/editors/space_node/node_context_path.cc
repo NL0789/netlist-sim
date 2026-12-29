@@ -12,6 +12,11 @@
 
 #include "DNA_ID.h"
 #include "DNA_node_types.h"
+#include "DNA_space_types.h"
+
+#include "BKE_context.hh"
+
+#include "ED_node_c.hh"
 
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"

@@ -36,8 +36,6 @@
 #include "DEG_depsgraph_build.hh"
 
 #include "ED_node.hh"
-#include "ED_node_preview.hh"
-#include "ED_render.hh"
 #include "ED_screen.hh"
 
 #include "RNA_access.hh"
@@ -124,7 +122,6 @@ static wmOperatorStatus node_group_edit_exec(bContext *C, wmOperator *op)
   const UString node_idname = node_group_idname(C);
   const bool exit = RNA_boolean_get(op->ptr, "exit");
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), CTX_data_main(C));
 
   bNode *gnode = node_group_get_active(C, node_idname);
 
@@ -288,7 +285,6 @@ static wmOperatorStatus node_group_ungroup_exec(bContext *C, wmOperator * /*op*/
   SpaceNode *snode = CTX_wm_space_node(C);
   const UString node_idname = node_group_idname(C);
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), bmain);
 
   Vector<bNode *> nodes_to_ungroup;
   for (bNode *node : snode->edittree->all_nodes()) {
@@ -382,7 +378,6 @@ static wmOperatorStatus node_group_separate_exec(bContext *C, wmOperator *op)
   SpaceNode *snode = CTX_wm_space_node(C);
   int type = RNA_enum_get(op->ptr, "type");
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), bmain);
 
   /* are we inside of a group? */
   bNodeTree *ngroup = snode->edittree;
@@ -700,7 +695,6 @@ static wmOperatorStatus node_group_make_exec(bContext *C, wmOperator *op)
   const UString node_idname = node_group_idname(C);
   Main *bmain = CTX_data_main(C);
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), CTX_data_main(C));
 
   VectorSet<bNode *> nodes_to_group = get_nodes_to_group(ntree, nullptr);
   if (!node_group_make_test_selected(ntree, nodes_to_group, ntree_idname, *op->reports)) {
@@ -761,7 +755,6 @@ static wmOperatorStatus node_group_insert_exec(bContext *C, wmOperator *op)
   bNodeTree *ntree = snode->edittree;
   const UString node_idname = node_group_idname(C);
 
-  ED_preview_kill_jobs(CTX_wm_manager(C), CTX_data_main(C));
 
   bNode *gnode = node_group_get_active(C, node_idname);
   if (!gnode || !gnode->id) {

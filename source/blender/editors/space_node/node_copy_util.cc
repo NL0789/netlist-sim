@@ -35,8 +35,6 @@
 #include "DEG_depsgraph_build.hh"
 
 #include "ED_node.hh"
-#include "ED_node_preview.hh"
-#include "ED_render.hh"
 #include "ED_screen.hh"
 
 #include "RNA_access.hh"

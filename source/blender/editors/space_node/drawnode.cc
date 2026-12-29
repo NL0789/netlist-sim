@@ -408,7 +408,6 @@ static void std_node_socket_draw(
   }
   /* Some socket types draw the gizmo icon in a special way to look better. All others use a
    * fallback default code path. */
-  bool gizmo_handled = false;
 
   switch (type) {
     case SOCK_FLOAT:
@@ -720,7 +719,6 @@ static void std_node_socket_interface_draw(ID *id,
 
   col = &layout->column(false);
 
-  const bNodeTree *node_tree = reinterpret_cast<const bNodeTree *>(id);
   if (interface_socket->flag & NODE_INTERFACE_SOCKET_INPUT) {
     col->prop(&ptr, "optional_label", DEFAULT_FLAGS, std::nullopt, ICON_NONE);
   }
