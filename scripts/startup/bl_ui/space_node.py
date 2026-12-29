@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 import bpy
-import rna_prop_ui
 
 from bpy.types import (
     Header,
@@ -16,26 +15,9 @@ from bpy.app.translations import (
 )
 from bl_ui import anim, node_add_menu
 from bl_ui.utils import PresetPanel
-from bl_ui.properties_grease_pencil_common import (
-    AnnotationDataPanel,
-)
 from bl_ui.space_toolsystem_common import (
     ToolActivePanelHelper,
 )
-from bl_ui.properties_material import (
-    EEVEE_MATERIAL_PT_settings,
-    EEVEE_MATERIAL_PT_settings_surface,
-    EEVEE_MATERIAL_PT_settings_volume,
-    MATERIAL_PT_viewport,
-)
-from bl_ui.properties_world import (
-    WORLD_PT_viewport_display
-)
-from bl_ui.properties_data_light import (
-    DATA_PT_light,
-    DATA_PT_EEVEE_light,
-)
-from bl_operators.geometry_nodes import geometry_modifier_poll
 
 
 class NODE_HT_header(Header):
@@ -513,129 +495,6 @@ class NODE_PT_active_tool(ToolActivePanelHelper, Panel):
     bl_category = "Tool"
 
 
-class NODE_PT_material_slots(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'HEADER'
-    bl_label = "Slot"
-    bl_ui_units_x = 12
-
-    def draw_header(self, context):
-        ob = context.object
-        self.bl_label = (
-            iface_("Slot {:d}").format(ob.active_material_index + 1) if ob.material_slots else
-            iface_("Slot")
-        )
-
-    # Duplicate part of `EEVEE_MATERIAL_PT_context_material`.
-    def draw(self, context):
-        layout = self.layout
-        row = layout.row()
-        col = row.column()
-
-        ob = context.object
-        col.template_list("MATERIAL_UL_matslots", "", ob, "material_slots", ob, "active_material_index")
-
-        col = row.column(align=True)
-        col.operator("object.material_slot_add", icon='ADD', text="")
-        col.operator("object.material_slot_remove", icon='REMOVE', text="")
-
-        col.separator()
-
-        col.menu("MATERIAL_MT_context_menu", icon='DOWNARROW_HLT', text="")
-
-        if len(ob.material_slots) > 1:
-            col.separator()
-
-            col.operator("object.material_slot_move", icon='TRIA_UP', text="").direction = 'UP'
-            col.operator("object.material_slot_move", icon='TRIA_DOWN', text="").direction = 'DOWN'
-
-        if ob.mode == 'EDIT':
-            row = layout.row(align=True)
-            row.operator("object.material_slot_assign", text="Assign")
-            if ob.type != 'FONT':
-                row.operator("object.material_slot_select", text="Select")
-                row.operator("object.material_slot_deselect", text="Deselect")
-
-
-class NODE_PT_geometry_node_tool_object_types(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'HEADER'
-    bl_label = "Object Types"
-    bl_ui_units_x = 8
-
-    def draw(self, context):
-        layout = self.layout
-
-        snode = context.space_data
-        group = snode.node_tree
-
-        types = [
-            ("is_type_mesh", "Mesh", 'MESH_DATA'),
-            ("is_type_curve", "Hair Curves", 'CURVES_DATA'),
-            ("is_type_grease_pencil", "Grease Pencil", 'OUTLINER_OB_GREASEPENCIL'),
-            ("is_type_pointcloud", "Point Cloud", 'POINTCLOUD_DATA'),
-        ]
-
-        col = layout.column()
-        col.active = group.is_tool
-        for prop, name, icon in types:
-            row = col.row(align=True)
-            row.label(text=name, icon=icon)
-            row.prop(group, prop, text="")
-
-
-class NODE_PT_geometry_node_tool_mode(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'HEADER'
-    bl_label = "Modes"
-    bl_ui_units_x = 8
-
-    def draw(self, context):
-        layout = self.layout
-
-        snode = context.space_data
-        group = snode.node_tree
-
-        modes = (
-            ("is_mode_object", "Object Mode", 'OBJECT_DATAMODE'),
-            ("is_mode_edit", "Edit Mode", 'EDITMODE_HLT'),
-            ("is_mode_sculpt", "Sculpt Mode", 'SCULPTMODE_HLT'),
-        )
-
-        col = layout.column()
-        col.active = group.is_tool
-        for prop, name, icon in modes:
-            row = col.row(align=True)
-            row.label(text=name, icon=icon)
-            row.prop(group, prop, text="")
-
-        if group.is_type_grease_pencil:
-            row = col.row(align=True)
-            row.label(text="Draw Mode", icon='GREASEPENCIL')
-            row.prop(group, "is_mode_paint", text="")
-
-
-class NODE_PT_geometry_node_tool_options(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'HEADER'
-    bl_label = "Options"
-    bl_ui_units_x = 12
-
-    def draw(self, context):
-        layout = self.layout
-        layout.use_property_split = True
-        layout.use_property_decorate = False
-
-        snode = context.space_data
-        group = snode.node_tree
-
-        layout.prop(group, "use_wait_for_click")
-        layout.prop(group, "node_tool_idname", text="Identifier")
-        layout.template_node_operator_registration_errors(idname=group.node_tool_idname)
-        if len(group.node_tool_idname) == 0:
-            layout.label(icon='ERROR', text="Missing operator identifier")
-
-
 class NODE_PT_node_color_presets(PresetPanel, Panel):
     """Predefined node color"""
     bl_label = "Color Presets"
@@ -872,110 +731,6 @@ class NODE_PT_active_node_custom_properties(rna_prop_ui.PropertyPanel, Panel):
     _property_type = bpy.types.Node
 
 
-class NODE_PT_texture_mapping(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'UI'
-    bl_category = "Node"
-    bl_label = "Texture Mapping"
-    bl_options = {'DEFAULT_CLOSED'}
-    COMPAT_ENGINES = {
-        'BLENDER_RENDER',
-        'BLENDER_WORKBENCH',
-    }
-
-    @classmethod
-    def poll(cls, context):
-        node = context.active_node
-        return node and hasattr(node, "texture_mapping") and (context.engine in cls.COMPAT_ENGINES)
-
-    def draw(self, context):
-        layout = self.layout
-        layout.use_property_split = True
-        layout.use_property_decorate = False  # No animation.
-
-        node = context.active_node
-        mapping = node.texture_mapping
-
-        layout.prop(mapping, "vector_type")
-
-        layout.separator()
-
-        col = layout.column(align=True)
-        col.prop(mapping, "mapping_x", text="Projection X")
-        col.prop(mapping, "mapping_y", text="Y")
-        col.prop(mapping, "mapping_z", text="Z")
-
-        layout.separator()
-
-        layout.prop(mapping, "translation")
-        layout.prop(mapping, "rotation")
-        layout.prop(mapping, "scale")
-
-
-# Node Backdrop options
-class NODE_PT_backdrop(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'UI'
-    bl_category = "View"
-    bl_label = "Backdrop"
-
-    @classmethod
-    def poll(cls, context):
-        snode = context.space_data
-        return snode.tree_type == 'CompositorNodeTree'
-
-    def draw_header(self, context):
-        snode = context.space_data
-        self.layout.prop(snode, "show_backdrop", text="")
-
-    def draw(self, context):
-        layout = self.layout
-        layout.use_property_split = True
-        layout.use_property_decorate = False
-
-        snode = context.space_data
-        layout.active = snode.show_backdrop
-
-        col = layout.column()
-
-        col.prop(snode, "backdrop_channels", text="Channels")
-        col.prop(snode, "backdrop_zoom", text="Zoom")
-
-        col.prop(snode, "backdrop_offset", text="Offset")
-
-        col.separator()
-
-        col.operator("node.backimage_move", text="Move")
-        col.operator("node.backimage_fit", text="Fit")
-
-
-class NODE_PT_quality(Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'UI'
-    bl_category = "Options"
-    bl_label = "Performance"
-
-    @classmethod
-    def poll(cls, context):
-        snode = context.space_data
-        return snode.tree_type == 'CompositorNodeTree' and snode.node_tree is not None
-
-    def draw(self, context):
-        layout = self.layout
-        layout.use_property_split = True
-        layout.use_property_decorate = False
-
-        scene = context.scene
-        rd = scene.render
-
-        snode = context.space_data
-
-        col = layout.column()
-        col.prop(rd, "compositor_device", text="Device")
-        if rd.compositor_device == 'GPU':
-            col.prop(rd, "compositor_precision", text="Precision")
-
-
 class NODE_PT_overlay(Panel):
     bl_space_type = 'NODE_EDITOR'
     bl_region_type = 'HEADER'
@@ -1022,36 +777,6 @@ class NODE_PT_overlay(Panel):
             row = subcol.row(align=True)
             row.prop(overlay, "show_render_size", text="Render Region")
             row.prop(overlay, "passepartout_alpha", text="Passepartout")
-
-
-class NODE_MT_node_tree_interface_context_menu(Menu):
-    bl_label = "Node Tree Interface Specials"
-
-    def draw(self, context):
-        layout = self.layout
-        snode = context.space_data
-        tree = snode.edit_tree
-        active_item = tree.interface.active
-
-        layout.operator("node.interface_item_duplicate", icon='DUPLICATE')
-        layout.separator()
-        if active_item.item_type == 'SOCKET':
-            layout.operator("node.interface_item_make_panel_toggle")
-        elif active_item.item_type == 'PANEL':
-            layout.operator("node.interface_item_unlink_panel_toggle")
-
-
-class NODE_MT_node_tree_interface_new_item(Menu):
-    bl_label = "New Item"
-
-    def draw(self, context):
-        layout = self.layout
-        layout.operator_enum("node.interface_item_new", "item_type")
-
-        active_item = context.space_data.edit_tree.interface.active
-
-        if active_item and active_item.item_type == 'PANEL':
-            layout.operator("node.interface_item_new_panel_toggle", text="Panel Toggle")
 
 
 class NODE_PT_node_tree_properties(Panel):
@@ -1147,86 +872,6 @@ class NODE_PT_node_tree_animation(Panel):
         anim.draw_action_and_slot_selector_for_id(col, group)
 
 
-# Grease Pencil properties
-class NODE_PT_annotation(AnnotationDataPanel, Panel):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'UI'
-    bl_category = "View"
-    bl_options = {'DEFAULT_CLOSED'}
-
-    # NOTE: this is just a wrapper around the generic GP Panel
-
-    @classmethod
-    def poll(cls, context):
-        snode = context.space_data
-        return snode is not None and snode.node_tree is not None
-
-
-# Adapt properties editor panel to display in node editor. We have to
-# copy the class rather than inherit due to the way bpy registration works.
-def node_panel(cls):
-    node_cls_dict = cls.__dict__.copy()
-
-    # Needed for re-registration.
-    node_cls_dict.pop("bl_rna", None)
-
-    node_cls = type('NODE_' + cls.__name__, cls.__bases__, node_cls_dict)
-
-    node_cls.bl_space_type = 'NODE_EDITOR'
-    node_cls.bl_region_type = 'UI'
-    node_cls.bl_category = "Options"
-    if hasattr(node_cls, "bl_parent_id"):
-        node_cls.bl_parent_id = "NODE_" + node_cls.bl_parent_id
-
-    return node_cls
-
-
-class NODE_AST_compositor(bpy.types.AssetShelf):
-    bl_space_type = 'NODE_EDITOR'
-    bl_region_type = 'UI'
-    bl_options = {'DEFAULT_VISIBLE', 'STORE_ENABLED_CATALOGS_IN_PREFERENCES'}
-    filter_node_tree = True
-
-    @classmethod
-    def poll(cls, context):
-        return context.space_data.tree_type == 'CompositorNodeTree'
-
-    @classmethod
-    def asset_poll(cls, asset):
-        import os
-        from pathlib import Path
-
-        compositing_type = bpy.types.NodeTree.bl_rna.properties["type"].enum_items["COMPOSITING"]
-        if asset.id_type != 'NODETREE' or asset.metadata.get("type") != compositing_type.value:
-            return False
-
-        # Don't display these node groups from the essentials. They will be displayed in the "Add" menu, but are a bit
-        # too low level for the Asset Shelf. The fact that they are assets is more of an implementation detail.
-        # Could use a nicer solution, like a flag or tag on the asset. Not worth if it's just these few assets though.
-        ignored_essentials = {
-            "Combine Cylindrical",
-            "Combine Spherical",
-            "Separate Cylindrical",
-            "Separate Spherical",
-            "3D to Screen Space",
-            "Screen to 3D Space",
-            "Project with Depth",
-            "Transform and Project",
-        }
-
-        compositor_essentials_path = Path(os.path.join(
-            bpy.utils.system_resource('DATAFILES'),
-            "assets",
-            "nodes",
-            "compositing_nodes_essentials.blend"
-        ))
-        if Path(asset.full_library_path) == compositor_essentials_path:
-            if asset.name in ignored_essentials:
-                return False
-
-        return True
-
-
 classes = (
     NODE_HT_header,
     NODE_MT_editor_menus,
@@ -1240,34 +885,17 @@ classes = (
     NODE_MT_context_menu,
     NODE_MT_view,
     NODE_MT_view_pie,
-    NODE_PT_material_slots,
-    NODE_PT_geometry_node_tool_object_types,
-    NODE_PT_geometry_node_tool_mode,
-    NODE_PT_geometry_node_tool_options,
     NODE_PT_node_color_presets,
     NODE_PT_node_tree_properties,
     NODE_MT_node_tree_interface_new_item,
     NODE_MT_node_tree_interface_context_menu,
     NODE_PT_node_tree_animation,
     NODE_PT_active_node_generic,
-    NODE_PT_texture_mapping,
     NODE_PT_active_tool,
-    NODE_PT_backdrop,
-    NODE_PT_quality,
-    NODE_PT_annotation,
     NODE_PT_overlay,
     NODE_PT_active_node_properties,
-    NODE_PT_active_node_custom_properties,
     NODE_PT_gizmo_display,
-    NODE_AST_compositor,
 
-    node_panel(EEVEE_MATERIAL_PT_settings),
-    node_panel(EEVEE_MATERIAL_PT_settings_surface),
-    node_panel(EEVEE_MATERIAL_PT_settings_volume),
-    node_panel(MATERIAL_PT_viewport),
-    node_panel(WORLD_PT_viewport_display),
-    node_panel(DATA_PT_light),
-    node_panel(DATA_PT_EEVEE_light),
 )
 
 
