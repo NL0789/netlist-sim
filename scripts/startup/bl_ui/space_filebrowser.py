@@ -78,7 +78,6 @@ class FILEBROWSER_PT_filter(FileBrowserPanel, Panel):
 
         space = context.space_data
         params = space.params
-        is_lib_browser = params.use_library_browsing
 
         col = layout.column()
         col.active = params.use_filter
@@ -119,26 +118,6 @@ class FILEBROWSER_PT_filter(FileBrowserPanel, Panel):
             row.prop(params, "use_filter_volume", text="Volume Files", toggle=False)
 
         col.separator()
-
-        if is_lib_browser:
-            row = col.row()
-            row.label(icon='BLANK1')  # Indentation
-            row.prop(params, "use_filter_blendid", text="Blender IDs", toggle=False)
-            if params.use_filter_blendid:
-                row = col.row()
-                row.label(icon='BLANK1')  # Indentation
-
-                sub = row.column(align=True)
-
-
-                filter_id = params.filter_id
-                for identifier in dir(filter_id):
-                    if identifier.startswith("category_"):
-                        subrow = sub.row()
-                        subrow.label(icon=filter_id.bl_rna.properties[identifier].icon)
-                        subrow.prop(filter_id, identifier, toggle=False)
-
-                col.separator()
 
         layout.prop(params, "show_hidden")
 
@@ -299,40 +278,6 @@ class FILEBROWSER_PT_bookmarks_recents(Panel):
 
             col = row.column(align=True)
             col.menu("FILEBROWSER_MT_bookmarks_recents_specials_menu", icon='DOWNARROW_HLT', text="")
-
-
-class FILEBROWSER_PT_advanced_filter(Panel):
-    bl_space_type = 'FILE_BROWSER'
-    bl_region_type = 'TOOLS'
-    bl_category = "Filter"
-    bl_label = "Advanced Filter"
-
-    @classmethod
-    def poll(cls, context):
-        # only useful in append/link (library) context currently...
-        return (
-            context.space_data.params and
-            context.space_data.params.use_library_browsing and
-            panel_poll_is_upper_region(context.region) and
-        )
-
-    def draw(self, context):
-        layout = self.layout
-        space = context.space_data
-        params = space.params
-
-        layout.prop(params, "use_filter_blendid")
-        if params.use_filter_blendid:
-            layout.separator()
-            col = layout.column(align=True)
-
-
-            filter_id = params.filter_id
-            for identifier in dir(filter_id):
-                if identifier.startswith("filter_"):
-                    row = col.row()
-                    row.label(icon=filter_id.bl_rna.properties[identifier].icon)
-                    row.prop(filter_id, identifier, toggle=False)
 
 
 def is_option_region_visible(context, space):
@@ -538,7 +483,6 @@ classes = (
     FILEBROWSER_PT_bookmarks_favorites,
     FILEBROWSER_MT_bookmarks_recents_specials_menu,
     FILEBROWSER_PT_bookmarks_recents,
-    FILEBROWSER_PT_advanced_filter,
     FILEBROWSER_PT_directory_path,
     FILEBROWSER_MT_editor_menus,
     FILEBROWSER_MT_view,
