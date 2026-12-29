@@ -2,7 +2,6 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-#include "NOD_geometry.hh"
 #include "NOD_register.hh"
 #include "NOD_socket.hh"
 #include "NOD_netlist.hh"
@@ -51,102 +50,13 @@ static void register_undefined_types()
   bke::NodeSocketTypeUndefined.output_link_limit = 0xFFF;
 }
 
-class SimulationZoneType : public bke::bNodeZoneType {
- public:
-  SimulationZoneType()
-  {
-    this->input_idname = "GeometryNodeSimulationInput"_ustr;
-    this->output_idname = "GeometryNodeSimulationOutput"_ustr;
-    this->input_type = GEO_NODE_SIMULATION_INPUT;
-    this->output_type = GEO_NODE_SIMULATION_OUTPUT;
-    this->theme_id = TH_NODE_ZONE_SIMULATION;
-  }
-
-  const int &get_corresponding_output_id(const bNode &input_bnode) const override
-  {
-    BLI_assert(input_bnode.type_legacy == this->input_type);
-    return static_cast<NodeGeometrySimulationInput *>(input_bnode.storage)->output_node_id;
-  }
-};
-
-class RepeatZoneType : public bke::bNodeZoneType {
- public:
-  RepeatZoneType()
-  {
-    this->input_idname = "GeometryNodeRepeatInput"_ustr;
-    this->output_idname = "GeometryNodeRepeatOutput"_ustr;
-    this->input_type = GEO_NODE_REPEAT_INPUT;
-    this->output_type = GEO_NODE_REPEAT_OUTPUT;
-    this->theme_id = TH_NODE_ZONE_REPEAT;
-  }
-
-  const int &get_corresponding_output_id(const bNode &input_bnode) const override
-  {
-    BLI_assert(input_bnode.type_legacy == this->input_type);
-    return static_cast<NodeGeometryRepeatInput *>(input_bnode.storage)->output_node_id;
-  }
-};
-
-class ForeachGeometryElementZoneType : public bke::bNodeZoneType {
- public:
-  ForeachGeometryElementZoneType()
-  {
-    this->input_idname = "GeometryNodeForeachGeometryElementInput"_ustr;
-    this->output_idname = "GeometryNodeForeachGeometryElementOutput"_ustr;
-    this->input_type = GEO_NODE_FOREACH_GEOMETRY_ELEMENT_INPUT;
-    this->output_type = GEO_NODE_FOREACH_GEOMETRY_ELEMENT_OUTPUT;
-    this->theme_id = TH_NODE_ZONE_FOREACH_GEOMETRY_ELEMENT;
-  }
-
-  const int &get_corresponding_output_id(const bNode &input_bnode) const override
-  {
-    BLI_assert(input_bnode.type_legacy == this->input_type);
-    return static_cast<NodeGeometryForeachGeometryElementInput *>(input_bnode.storage)
-        ->output_node_id;
-  }
-};
-
-class ClosureZoneType : public bke::bNodeZoneType {
- public:
-  ClosureZoneType()
-  {
-    this->input_idname = "NodeClosureInput"_ustr;
-    this->output_idname = "NodeClosureOutput"_ustr;
-    this->input_type = NODE_CLOSURE_INPUT;
-    this->output_type = NODE_CLOSURE_OUTPUT;
-    this->theme_id = TH_NODE_ZONE_CLOSURE;
-  }
-
-  const int &get_corresponding_output_id(const bNode &input_bnode) const override
-  {
-    BLI_assert(input_bnode.type_legacy == this->input_type);
-    return static_cast<NodeClosureInput *>(input_bnode.storage)->output_node_id;
-  }
-};
-
-static void register_zone_types()
-{
-  static SimulationZoneType simulation_zone_type;
-  static RepeatZoneType repeat_zone_type;
-  static ForeachGeometryElementZoneType foreach_geometry_element_zone_type;
-  static ClosureZoneType closure_zone_type;
-  bke::register_node_zone_type(simulation_zone_type);
-  bke::register_node_zone_type(repeat_zone_type);
-  bke::register_node_zone_type(foreach_geometry_element_zone_type);
-  bke::register_node_zone_type(closure_zone_type);
-}
-
-
 void register_nodes()
 {
-  register_zone_types();
-
   register_undefined_types();
 
   register_standard_node_socket_types();
   register_netlist_socket_types();
 
-  register_node_tree_type_geo();
   register_node_tree_type_netlist();
 
   register_node_type_frame();

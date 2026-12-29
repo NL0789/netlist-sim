@@ -39,19 +39,14 @@ function(add_node_discovery
   add_library(${lib_name} ${output_file})
 endfunction()
 
-# Geometry node support code is still referenced by Blender's generic node
-# editor and node-tree update paths, but its node types are not registered.
-add_subdirectory(geometry)
 add_subdirectory(netlist)
 
 add_definitions(-DWITH_NETLIST_MINIMAL)
 
 set(INC
   PUBLIC .
-  geometry
   netlist
   intern
-  geometry/include
   ../animrig
   ../compositor
   ../compositor/cached_resources
@@ -183,7 +178,6 @@ set(SRC
 )
 
 set(_NODE_FAMILY_LIBS
-  bf_nodes_geometry
   bf_nodes_netlist
 )
 
