@@ -38,8 +38,6 @@
 
 #include "BLT_translation.hh"
 
-#include "BKE_compute_context_cache.hh"
-#include "BKE_compute_contexts.hh"
 #include "BKE_context.hh"
 #include "BKE_curves.hh"
 #include "BKE_global.hh"
@@ -78,11 +76,9 @@
 
 #include "ED_gpencil_legacy.hh"
 #include "ED_node.hh"
-#include "ED_node_preview.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_util.hh"
-#include "ED_viewer_path.hh"
 
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
@@ -93,8 +89,6 @@
 #include "RNA_path.hh"
 #include "RNA_prototypes.hh"
 
-#include "NOD_eval_log.hh"
-#include "NOD_geometry_nodes_gizmos.hh"
 #include "NOD_node_declaration.hh"
 #include "NOD_node_extra_info.hh"
 #include "NOD_sync_sockets.hh"
@@ -1393,11 +1387,7 @@ static int node_get_colorid(TreeDrawContext &tree_draw_ctx, const bNode &node)
     case NODE_CLASS_INPUT:
       return TH_NODE_INPUT;
     case NODE_CLASS_OUTPUT: {
-      if (node.type_legacy == GEO_NODE_VIEWER) {
-        return &node == tree_draw_ctx.active_geometry_nodes_viewer ? TH_NODE_OUTPUT : TH_NODE;
-      }
-      const bool is_output_node = (node.flag & NODE_DO_OUTPUT) ||
-                                  (node.type_legacy == CMP_NODE_OUTPUT_FILE);
+      const bool is_output_node = node.flag & NODE_DO_OUTPUT;
       return is_output_node ? TH_NODE_OUTPUT : TH_NODE;
     }
     case NODE_CLASS_CONVERTER:
@@ -1607,74 +1597,6 @@ static float node_tree_view_scale(const SpaceNode &snode)
 static bool draw_node_details(const SpaceNode &snode)
 {
   return node_tree_view_scale(snode) > NODE_TREE_SCALE_SMALL * UI_INV_SCALE_FAC;
-}
-
-static void node_draw_preview_background(rctf *rect)
-{
-  GPUVertFormat *format = immVertexFormat();
-  uint pos = GPU_vertformat_attr_add(format, "pos", gpu::VertAttrType::SFLOAT_32_32);
-
-  immBindBuiltinProgram(GPU_SHADER_2D_CHECKER);
-
-  /* Drawing the checkerboard. */
-  const float checker_dark = UI_ALPHA_CHECKER_DARK / 255.0f;
-  const float checker_light = UI_ALPHA_CHECKER_LIGHT / 255.0f;
-  immUniform4f("color1", checker_dark, checker_dark, checker_dark, 1.0f);
-  immUniform4f("color2", checker_light, checker_light, checker_light, 1.0f);
-  immUniform1i("size", 8);
-  immRectf(pos, rect->xmin, rect->ymin, rect->xmax, rect->ymax);
-  immUnbindProgram();
-}
-
-/* Not a callback. */
-static void node_draw_preview(const Scene *scene, const ImBuf *preview, const rctf *prv)
-{
-  float xrect = BLI_rctf_size_x(prv);
-  float yrect = BLI_rctf_size_y(prv);
-  float xscale = xrect / float(preview->x);
-  float yscale = yrect / float(preview->y);
-  float scale;
-
-  /* Uniform scale and offset. */
-  rctf draw_rect = *prv;
-  if (xscale < yscale) {
-    float offset = 0.5f * (yrect - float(preview->y) * xscale);
-    draw_rect.ymin += offset;
-    draw_rect.ymax -= offset;
-    scale = xscale;
-  }
-  else {
-    float offset = 0.5f * (xrect - float(preview->x) * yscale);
-    draw_rect.xmin += offset;
-    draw_rect.xmax -= offset;
-    scale = yscale;
-  }
-
-  node_draw_preview_background(&draw_rect);
-
-  GPU_blend(GPU_BLEND_ALPHA);
-  /* Pre-multiply graphics. */
-  GPU_blend(GPU_BLEND_ALPHA);
-
-  ED_draw_imbuf(preview,
-                draw_rect.xmin,
-                draw_rect.ymin,
-                false,
-                &scene->view_settings,
-                &scene->display_settings,
-                scale,
-                scale);
-
-  GPU_blend(GPU_BLEND_NONE);
-
-  float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-  draw_roundbox_corner_set(ui::CNR_ALL);
-  const float outline_width = 1.0f;
-  draw_rect.xmin -= outline_width;
-  draw_rect.xmax += outline_width;
-  draw_rect.ymin -= outline_width;
-  draw_rect.ymax += outline_width;
-  ui::draw_roundbox_4fv(&draw_rect, false, BASIS_RAD / 2, black);
 }
 
 /* Common handle function for operator buttons that need to select the node first. */
@@ -2122,353 +2044,10 @@ static nodes::NodeWarningType node_error_highest_priority(
   return highest_priority_type;
 }
 
-static std::string node_errors_tooltip_fn(const Span<nodes::eval_log::NodeWarning> warnings)
-{
-  std::string complete_string;
-
-  for (const nodes::eval_log::NodeWarning &warning : warnings.drop_back(1)) {
-    complete_string += warning.message;
-    /* Adding the period is not ideal for multi-line messages, but it is consistent
-     * with other tooltip implementations in Blender, so it is added here. */
-    complete_string += '.';
-    complete_string += '\n';
-  }
-
-  /* Let the tooltip system automatically add the last period. */
-  complete_string += warnings.last().message;
-
-  return complete_string;
-}
-
-#define NODE_HEADER_ICON_SIZE (0.8f * U.widget_unit)
-
-static ui::Button *add_error_message_button(ui::Block &block,
-                                            const rctf &rect,
-                                            const int icon,
-                                            float &icon_offset,
-                                            const char *tooltip = nullptr)
-{
-  icon_offset -= NODE_HEADER_ICON_SIZE;
-  block_emboss_set(&block, ui::EmbossType::None);
-  ui::Button *but = uiDefIconBut(&block,
-                                 ui::ButtonType::But,
-                                 icon,
-                                 icon_offset,
-                                 rect.ymax - NODE_DY,
-                                 NODE_HEADER_ICON_SIZE,
-                                 UI_UNIT_Y,
-                                 nullptr,
-                                 0,
-                                 0,
-                                 tooltip);
-  block_emboss_set(&block, ui::EmbossType::Emboss);
-  return but;
-}
-
-static void node_add_error_message_button(const TreeDrawContext &tree_draw_ctx,
-                                          const bNodeTree &ntree,
-                                          const bNode &node,
-                                          ui::Block &block,
-                                          const rctf &rect,
-                                          float &icon_offset)
-{
-  if (ELEM(ntree.type, NTREE_GEOMETRY, NTREE_COMPOSIT)) {
-    nodes::eval_log::NodeTreeLog *geo_tree_log = [&]() -> nodes::eval_log::NodeTreeLog * {
-      const bNodeTreeZones *zones = node.owner_tree().zones();
-      if (!zones) {
-        return nullptr;
-      }
-      const bNodeTreeZone *zone = zones->get_zone_by_node(node.identifier);
-      if (zone && ELEM(node.identifier, zone->input_node_id, zone->output_node_id)) {
-        zone = zone->parent_zone;
-      }
-      return tree_draw_ctx.tree_logs.get_main_tree_log(zone);
-    }();
-
-    Span<nodes::eval_log::NodeWarning> warnings;
-    if (geo_tree_log) {
-      nodes::eval_log::NodeLog *node_log = geo_tree_log->find_node_log(node.identifier);
-      if (node_log != nullptr) {
-        warnings = node_log->warnings;
-      }
-    }
-    if (warnings.is_empty()) {
-      return;
-    }
-
-    const nodes::NodeWarningType display_type = node_error_highest_priority(warnings);
-
-    ui::Button *but = add_error_message_button(
-        block, rect, nodes::node_warning_type_icon(display_type), icon_offset);
-    button_func_quick_tooltip_set(
-        but,
-        [warnings = Array<nodes::eval_log::NodeWarning>(warnings)](const ui::Button * /*but*/) {
-          return node_errors_tooltip_fn(warnings);
-        });
-    return;
-  }
-  if (ntree.type == NTREE_SHADER) {
-    const VectorSet<std::string> *errors = tree_draw_ctx.shader_node_errors.lookup_ptr(
-        node.identifier);
-    if (!errors) {
-      return;
-    }
-    if (errors->is_empty()) {
-      return;
-    }
-    ui::Button *but = add_error_message_button(block, rect, ICON_ERROR, icon_offset);
-    button_func_quick_tooltip_set(but, [errors = *errors](const ui::Button * /*but*/) {
-      std::string tooltip;
-      for (const int i : errors.index_range()) {
-        const StringRefNull error = errors[i];
-        tooltip += error.c_str();
-        if (i + 1 < errors.size()) {
-          tooltip += ".\n";
-        }
-      }
-      return tooltip;
-    });
-  }
-}
-
-static std::optional<std::chrono::nanoseconds> node_get_execution_time(
-    const TreeDrawContext &tree_draw_ctx, const SpaceNode &snode, const bNode &node)
-{
-  const bNodeTree &ntree = *snode.edittree;
-  if (!ELEM(ntree.type, NTREE_GEOMETRY, NTREE_COMPOSIT)) {
-    return std::nullopt;
-  }
-
-  nodes::eval_log::NodeTreeLog *tree_log = [&]() -> nodes::eval_log::NodeTreeLog * {
-    const bNodeTreeZones *zones = ntree.zones();
-    if (!zones) {
-      return nullptr;
-    }
-    const bNodeTreeZone *zone = zones->get_zone_by_node(node.identifier);
-    if (zone && ELEM(node.identifier, zone->input_node_id, zone->output_node_id)) {
-      zone = zone->parent_zone;
-    }
-    return tree_draw_ctx.tree_logs.get_main_tree_log(zone);
-  }();
-
-  if (tree_log == nullptr) {
-    return std::nullopt;
-  }
-  if (node.is_group_output()) {
-    return tree_log->execution_time;
-  }
-  if (node.is_type("CompositorNodeViewer"_ustr)) {
-    /* Don't display execution times on compositor viewer nodes for consistency with Geometry
-     * Nodes. */
-    return std::nullopt;
-  }
-  if (node.is_frame()) {
-    /* Could be cached in the future if this recursive code turns out to be slow. */
-    std::chrono::nanoseconds run_time{0};
-    bool found_node = false;
-
-    for (const bNode *tnode : node.direct_children_in_frame()) {
-      if (tnode->is_frame()) {
-        std::optional<std::chrono::nanoseconds> sub_frame_run_time = node_get_execution_time(
-            tree_draw_ctx, snode, *tnode);
-        if (sub_frame_run_time.has_value()) {
-          run_time += *sub_frame_run_time;
-          found_node = true;
-        }
-      }
-      else {
-        if (const nodes::eval_log::NodeLog *node_log = tree_log->find_node_log(tnode->identifier))
-        {
-          found_node = true;
-          run_time += node_log->execution_time;
-        }
-      }
-    }
-    if (found_node) {
-      return run_time;
-    }
-    return std::nullopt;
-  }
-  if (const nodes::eval_log::NodeLog *node_log = tree_log->find_node_log(node.identifier)) {
-    return node_log->execution_time;
-  }
-  return std::nullopt;
-}
-
-static std::string node_get_execution_time_label(TreeDrawContext &tree_draw_ctx,
-                                                 const SpaceNode &snode,
-                                                 const bNode &node)
-{
-  const std::optional<std::chrono::nanoseconds> exec_time = node_get_execution_time(
-      tree_draw_ctx, snode, node);
-
-  if (!exec_time.has_value()) {
-    return std::string("");
-  }
-
-  const uint64_t exec_time_us =
-      std::chrono::duration_cast<std::chrono::microseconds>(*exec_time).count();
-
-  /* Don't show time if execution time is 0 microseconds. */
-  if (exec_time_us == 0) {
-    return std::string("-");
-  }
-  if (exec_time_us < 100) {
-    return std::string("< 0.1 ms");
-  }
-
-  int precision = 0;
-  /* Show decimal if value is below 1ms */
-  if (exec_time_us < 1000) {
-    precision = 2;
-  }
-  else if (exec_time_us < 10000) {
-    precision = 1;
-  }
-
-  std::stringstream stream;
-  stream << std::fixed << std::setprecision(precision) << (exec_time_us / 1000.0f);
-  return stream.str() + " ms";
-}
-
-struct NamedAttributeTooltipArg {
-  Map<StringRefNull, nodes::eval_log::NamedAttributeUsage> usage_by_attribute;
-};
-
-static std::string named_attribute_tooltip(bContext * /*C*/, void *argN, const StringRef /*tip*/)
-{
-  NamedAttributeTooltipArg &arg = *static_cast<NamedAttributeTooltipArg *>(argN);
-
-  fmt::memory_buffer buf;
-  fmt::format_to(fmt::appender(buf), "{}", TIP_("Accessed named attributes:"));
-  fmt::format_to(fmt::appender(buf), "\n");
-
-  struct NameWithUsage {
-    StringRefNull name;
-    nodes::eval_log::NamedAttributeUsage usage;
-  };
-
-  Vector<NameWithUsage> sorted_used_attribute;
-  for (auto &&item : arg.usage_by_attribute.items()) {
-    sorted_used_attribute.append({item.key, item.value});
-  }
-  std::ranges::sort(sorted_used_attribute, [](const NameWithUsage &a, const NameWithUsage &b) {
-    return BLI_strcasecmp_natural(a.name.c_str(), b.name.c_str()) < 0;
-  });
-
-  for (const NameWithUsage &attribute : sorted_used_attribute) {
-    const StringRefNull name = attribute.name;
-    const nodes::eval_log::NamedAttributeUsage usage = attribute.usage;
-    fmt::format_to(fmt::appender(buf), fmt::runtime(TIP_("  \u2022 \"{}\": ")), name);
-    Vector<std::string> usages;
-    if (flag_is_set(usage, nodes::eval_log::NamedAttributeUsage::Read)) {
-      usages.append(TIP_("read"));
-    }
-    if (flag_is_set(usage, nodes::eval_log::NamedAttributeUsage::Write)) {
-      usages.append(TIP_("write"));
-    }
-    if (flag_is_set(usage, nodes::eval_log::NamedAttributeUsage::Remove)) {
-      usages.append(TIP_("remove"));
-    }
-    for (const int i : usages.index_range()) {
-      fmt::format_to(fmt::appender(buf), "{}", usages[i]);
-      if (i < usages.size() - 1) {
-        fmt::format_to(fmt::appender(buf), ", ");
-      }
-    }
-    fmt::format_to(fmt::appender(buf), "\n");
-  }
-  fmt::format_to(fmt::appender(buf), "\n");
-  fmt::format_to(
-      fmt::appender(buf),
-      fmt::runtime(TIP_("Attributes with these names used within the group may conflict with "
-                        "existing attributes")));
-  return fmt::to_string(buf);
-}
-
-static NodeExtraInfoRow row_from_used_named_attribute(
-    const Map<StringRefNull, nodes::eval_log::NamedAttributeUsage> &usage_by_attribute_name)
-{
-  const int attributes_num = usage_by_attribute_name.size();
-
-  NodeExtraInfoRow row;
-  row.text = std::to_string(attributes_num) +
-             (attributes_num == 1 ? RPT_(" Named Attribute") : RPT_(" Named Attributes"));
-  row.icon = ICON_SPREADSHEET;
-  row.tooltip_fn = named_attribute_tooltip;
-  row.tooltip_fn_arg = new NamedAttributeTooltipArg{usage_by_attribute_name};
-  row.tooltip_fn_free_arg = [](void *arg) { delete static_cast<NamedAttributeTooltipArg *>(arg); };
-  row.tooltip_fn_copy_arg = [](void *arg) -> void * {
-    return new NamedAttributeTooltipArg(*static_cast<NamedAttributeTooltipArg *>(arg));
-  };
-  return row;
-}
-
-static std::optional<NodeExtraInfoRow> node_get_accessed_attributes_row(
-    TreeDrawContext &tree_draw_ctx, const bNode &node)
-{
-  nodes::eval_log::NodeTreeLog *geo_tree_log = tree_draw_ctx.tree_logs.get_main_tree_log(node);
-  if (geo_tree_log == nullptr) {
-    return std::nullopt;
-  }
-  if (ELEM(node.type_legacy,
-           GEO_NODE_STORE_NAMED_ATTRIBUTE,
-           GEO_NODE_REMOVE_ATTRIBUTE,
-           GEO_NODE_INPUT_NAMED_ATTRIBUTE))
-  {
-    /* Only show the overlay when the name is passed in from somewhere else. */
-    for (const bNodeSocket *socket : node.input_sockets()) {
-      if (STREQ(socket->name, "Name")) {
-        if (!socket->is_directly_linked()) {
-          return std::nullopt;
-        }
-      }
-    }
-  }
-  geo_tree_log->ensure_used_named_attributes();
-  nodes::eval_log::NodeLog *node_log = geo_tree_log->find_node_log(node.identifier);
-  if (node_log == nullptr) {
-    return std::nullopt;
-  }
-  if (node_log->used_named_attributes.is_empty()) {
-    return std::nullopt;
-  }
-  return row_from_used_named_attribute(node_log->used_named_attributes);
-}
-
-static std::optional<NodeExtraInfoRow> node_get_execution_time_label_row(
-    TreeDrawContext &tree_draw_ctx, const SpaceNode &snode, const bNode &node)
-{
-  NodeExtraInfoRow row;
-  row.text = node_get_execution_time_label(tree_draw_ctx, snode, node);
-  if (row.text.empty()) {
-    return std::nullopt;
-  }
-  row.tooltip = TIP_(
-      "The execution time from the node tree's latest evaluation. For frame and group "
-      "nodes, the time for all sub-nodes");
-  row.icon = ICON_PREVIEW_RANGE;
-  return row;
-}
-
-static void node_get_compositor_extra_info(TreeDrawContext &tree_draw_ctx,
-                                           const SpaceNode &snode,
-                                           const bNode &node,
-                                           Vector<NodeExtraInfoRow> &rows)
-{
-  if (snode.overlay.flag & SN_OVERLAY_SHOW_TIMINGS) {
-    std::optional<NodeExtraInfoRow> row = node_get_execution_time_label_row(
-        tree_draw_ctx, snode, node);
-    if (row.has_value()) {
-      rows.append(std::move(*row));
-    }
-  }
-}
-
 static Vector<NodeExtraInfoRow> node_get_extra_info(const bContext &C,
-                                                    TreeDrawContext &tree_draw_ctx,
-                                                    const SpaceNode &snode,
-                                                    const bNode &node)
+                                                      TreeDrawContext & /*tree_draw_ctx*/,
+                                                      const SpaceNode &snode,
+                                                      const bNode &node)
 {
   Vector<NodeExtraInfoRow> rows;
 
@@ -2485,64 +2064,9 @@ static Vector<NodeExtraInfoRow> node_get_extra_info(const bContext &C,
     rows.append(std::move(row));
   }
 
-  if (snode.edittree->type == NTREE_COMPOSIT) {
-    node_get_compositor_extra_info(tree_draw_ctx, snode, node, rows);
-    return rows;
-  }
-
-  if (!(snode.edittree->type == NTREE_GEOMETRY)) {
-    /* Currently geometry and compositor nodes are the only nodes to have extra info per nodes. */
-    return rows;
-  }
-
-  if (snode.overlay.flag & SN_OVERLAY_SHOW_NAMED_ATTRIBUTES) {
-    if (std::optional<NodeExtraInfoRow> row = node_get_accessed_attributes_row(tree_draw_ctx,
-                                                                               node))
-    {
-      rows.append(std::move(*row));
-    }
-  }
-
-  if (snode.overlay.flag & SN_OVERLAY_SHOW_TIMINGS &&
-      (ELEM(node.typeinfo->nclass, NODE_CLASS_GEOMETRY, NODE_CLASS_GROUP, NODE_CLASS_ATTRIBUTE) ||
-       ELEM(node.type_legacy,
-            NODE_FRAME,
-            NODE_GROUP_OUTPUT,
-            GEO_NODE_SIMULATION_OUTPUT,
-            GEO_NODE_REPEAT_OUTPUT,
-            GEO_NODE_FOREACH_GEOMETRY_ELEMENT_OUTPUT,
-            NODE_EVALUATE_CLOSURE) ||
-       StringRef(node.idname).startswith("GeometryNodeImport") ||
-       node.is_type("GeometryNodeClosureToList"_ustr) ||
-       node.is_type("GeometryNodeFilterList"_ustr) ||
-       node.is_type("GeometryNodeListGetItem"_ustr) ||
-       node.is_type("GeometryNodeFieldToList"_ustr) ||
-       node.is_type("GeometryNodeListLength"_ustr)))
-  {
-    std::optional<NodeExtraInfoRow> row = node_get_execution_time_label_row(
-        tree_draw_ctx, snode, node);
-    if (row.has_value()) {
-      rows.append(std::move(*row));
-    }
-  }
-
-  nodes::eval_log::NodeTreeLog *tree_log = tree_draw_ctx.tree_logs.get_main_tree_log(node);
-
-  if (tree_log) {
-    tree_log->ensure_debug_messages();
-    const nodes::eval_log::NodeLog *node_log = tree_log->find_node_log(node.identifier);
-    if (node_log != nullptr) {
-      for (const StringRef message : node_log->debug_messages) {
-        NodeExtraInfoRow row;
-        row.text = message;
-        row.icon = ICON_INFO;
-        rows.append(std::move(row));
-      }
-    }
-  }
-
   return rows;
 }
+
 
 static void node_draw_extra_info_row(const bNode &node,
                                      ui::Block &block,
@@ -2637,30 +2161,22 @@ static void node_draw_extra_info_panel_back(const bNode &node, const rctf &extra
       &panel_back_rect, color, nullptr, 0.0f, color_outline, outline_width, BASIS_RAD);
 }
 
-static void node_draw_extra_info_panel(const bContext &C,
-                                       TreeDrawContext &tree_draw_ctx,
-                                       const SpaceNode &snode,
-                                       const bNode &node,
-                                       const ImBuf *preview,
-                                       ui::Block &block)
+static void node_draw_extra_info_panel(const TreeDrawContext &tree_draw_ctx,
+                                        const SpaceNode &snode,
+                                        const bNode &node,
+                                        ui::Block &block)
 {
-  const Scene *scene = CTX_data_scene(&C);
   if (!(snode.overlay.flag & SN_OVERLAY_SHOW_OVERLAYS)) {
     return;
   }
-  if (preview && !(preview->x > 0 && preview->y > 0)) {
-    /* If the preview has an non-drawable size, just don't draw it. */
-    preview = nullptr;
-  }
   const Span<NodeExtraInfoRow> extra_info_rows =
       tree_draw_ctx.extra_info_rows_per_node[node.index()];
-  if (extra_info_rows.is_empty() && !preview) {
+  if (extra_info_rows.is_empty()) {
     return;
   }
 
   const rctf &rct = node.runtime->draw_bounds;
   rctf extra_info_rect;
-
   if (node.is_frame()) {
     extra_info_rect.xmin = rct.xmin;
     extra_info_rect.xmax = rct.xmin + 95.0f * UI_SCALE_FAC;
@@ -2669,46 +2185,11 @@ static void node_draw_extra_info_panel(const bContext &C,
   }
   else {
     const float padding = 3.0f * UI_SCALE_FAC;
-
     extra_info_rect.xmin = rct.xmin + padding;
     extra_info_rect.xmax = rct.xmax - padding;
     extra_info_rect.ymin = rct.ymax;
     extra_info_rect.ymax = rct.ymax + extra_info_rows.size() * EXTRA_INFO_ROW_HEIGHT;
-
-    float preview_height = 0.0f;
-    rctf preview_rect;
-    if (preview) {
-      const float width = BLI_rctf_size_x(&extra_info_rect);
-      if (preview->x > preview->y) {
-        preview_height = (width - 2.0f * padding) * float(preview->y) / float(preview->x) +
-                         2.0f * padding;
-        preview_rect.ymin = extra_info_rect.ymin + padding;
-        preview_rect.ymax = extra_info_rect.ymin + preview_height - padding;
-        preview_rect.xmin = extra_info_rect.xmin + padding;
-        preview_rect.xmax = extra_info_rect.xmax - padding;
-        extra_info_rect.ymax += preview_height;
-      }
-      else {
-        preview_height = width;
-        const float preview_width = (width - 2.0f * padding) * float(preview->x) /
-                                        float(preview->y) +
-                                    2.0f * padding;
-        preview_rect.ymin = extra_info_rect.ymin + padding;
-        preview_rect.ymax = extra_info_rect.ymin + preview_height - padding;
-        preview_rect.xmin = extra_info_rect.xmin + padding + (width - preview_width) / 2;
-        preview_rect.xmax = extra_info_rect.xmax - padding - (width - preview_width) / 2;
-        extra_info_rect.ymax += preview_height;
-      }
-    }
-
     node_draw_extra_info_panel_back(node, extra_info_rect);
-
-    if (preview) {
-      node_draw_preview(scene, preview, &preview_rect);
-    }
-
-    /* Resize the rect to draw the textual infos on top of the preview. */
-    extra_info_rect.ymin += preview_height;
   }
 
   for (int row : extra_info_rows.index_range()) {
@@ -2716,35 +2197,6 @@ static void node_draw_extra_info_panel(const bContext &C,
   }
 }
 
-static short get_viewer_shortcut_icon(const bNode &node)
-{
-  BLI_assert(node.is_type("CompositorNodeViewer"_ustr) || node.is_type("GeometryNodeViewer"_ustr));
-  switch (node.custom1) {
-    case NODE_VIEWER_SHORTCUT_NONE:
-      /* No change by default. */
-      return node.typeinfo->ui_icon;
-    case NODE_VIEWER_SHORCTUT_SLOT_1:
-      return ICON_EVENT_ONEKEY;
-    case NODE_VIEWER_SHORCTUT_SLOT_2:
-      return ICON_EVENT_TWOKEY;
-    case NODE_VIEWER_SHORCTUT_SLOT_3:
-      return ICON_EVENT_THREEKEY;
-    case NODE_VIEWER_SHORCTUT_SLOT_4:
-      return ICON_EVENT_FOURKEY;
-    case NODE_VIEWER_SHORCTUT_SLOT_5:
-      return ICON_EVENT_FIVEKEY;
-    case NODE_VIEWER_SHORCTUT_SLOT_6:
-      return ICON_EVENT_SIXKEY;
-    case NODE_VIEWER_SHORCTUT_SLOT_7:
-      return ICON_EVENT_SEVENKEY;
-    case NODE_VIEWER_SHORCTUT_SLOT_8:
-      return ICON_EVENT_EIGHTKEY;
-    case NODE_VIEWER_SHORCTUT_SLOT_9:
-      return ICON_EVENT_NINEKEY;
-  }
-
-  return node.typeinfo->ui_icon;
-}
 
 /* Returns true if the given node has an undefined type, a missing group node tree, or is
  * unsupported in the given node tree. */
@@ -2852,18 +2304,8 @@ static void node_draw_basis(const bContext &C,
                             ui::Block &block)
 {
   const float iconbutw = NODE_HEADER_ICON_SIZE;
-  const bool show_preview = (snode.overlay.flag & SN_OVERLAY_SHOW_OVERLAYS) &&
-                            (snode.overlay.flag & SN_OVERLAY_SHOW_PREVIEWS) &&
-                            (node.flag & NODE_PREVIEW) &&
-                            (USER_EXPERIMENTAL_TEST(&U, use_shader_node_previews) ||
-                             ntree.type != NTREE_SHADER);
-
   /* Skip if out of view. */
-  rctf rect_with_preview = node.runtime->draw_bounds;
-  if (show_preview) {
-    rect_with_preview.ymax += NODE_WIDTH(node);
-  }
-  if (BLI_rctf_isect(&rect_with_preview, &v2d.cur, nullptr) == false) {
+  if (BLI_rctf_isect(&node.runtime->draw_bounds, &v2d.cur, nullptr) == false) {
     block_end_ex(&C,
                  tree_draw_ctx.bmain,
                  tree_draw_ctx.window,
@@ -2885,37 +2327,7 @@ static void node_draw_basis(const bContext &C,
 
   GPU_line_width(1.0f);
 
-  /* Overlay atop the node. */
-  {
-    bool drawn_with_previews = false;
-
-    if (show_preview) {
-      NestedTreePreviews *previews_shader = tree_draw_ctx.nested_group_infos;
-
-      if (previews_shader) {
-        ImBuf *preview = node_preview_acquire_ibuf(ntree, *previews_shader, node);
-        node_draw_extra_info_panel(C, tree_draw_ctx, snode, node, preview, block);
-        node_release_preview_ibuf(*previews_shader);
-        drawn_with_previews = true;
-      }
-
-      if (const nodes::eval_log::NodeTreeLog *tree_log = tree_draw_ctx.tree_logs.get_main_tree_log(
-              node))
-      {
-        if (const nodes::eval_log::NodeLog *node_log = tree_log->find_node_log(node.identifier)) {
-          if (node_log->image_preview) {
-            node_draw_extra_info_panel(
-                C, tree_draw_ctx, snode, node, node_log->image_preview, block);
-            drawn_with_previews = true;
-          }
-        }
-      }
-    }
-
-    if (drawn_with_previews == false) {
-      node_draw_extra_info_panel(C, tree_draw_ctx, snode, node, nullptr, block);
-    }
-  }
+  node_draw_extra_info_panel(tree_draw_ctx, snode, node, block);
 
   const float padding = 0.5f;
   const float corner_radius = BASIS_RAD + padding;
@@ -2962,30 +2374,6 @@ static void node_draw_basis(const bContext &C,
     block_emboss_set(&block, ui::EmbossType::Emboss);
   }
 
-  /* Preview. */
-  if (node_is_previewable(snode, ntree, node)) {
-    const bool is_active = node.flag & NODE_PREVIEW;
-    iconofs -= iconbutw;
-    block_emboss_set(&block, ui::EmbossType::None);
-    ui::Button *but = uiDefIconBut(&block,
-                                   ui::ButtonType::ButToggle,
-                                   is_active ? ICON_HIDE_OFF : ICON_HIDE_ON,
-                                   iconofs,
-                                   rct.ymax - NODE_DY,
-                                   iconbutw,
-                                   UI_UNIT_Y,
-                                   nullptr,
-                                   0,
-                                   0,
-                                   "");
-    /* The operator already adds an undo step, so no need for the button to also add one. */
-    button_flag_disable(but, ui::BUT_UNDO);
-    button_func_set(but,
-                    node_toggle_button_cb,
-                    POINTER_FROM_INT(node.identifier),
-                    (void *)("NODE_OT_preview_toggle"));
-    block_emboss_set(&block, ui::EmbossType::Emboss);
-  }
   if (ELEM(node.type_legacy, NODE_CUSTOM, NODE_CUSTOM_GROUP) &&
       node.typeinfo->ui_icon != ICON_NONE)
   {
@@ -3004,80 +2392,6 @@ static void node_draw_basis(const bContext &C,
                  "");
     block_emboss_set(&block, ui::EmbossType::Emboss);
   }
-  if (node.type_legacy == GEO_NODE_VIEWER) {
-    const bool is_active = &node == tree_draw_ctx.active_geometry_nodes_viewer;
-    iconofs -= iconbutw;
-    block_emboss_set(&block, ui::EmbossType::None);
-    ui::Button *but = uiDefIconBut(&block,
-                                   ui::ButtonType::But,
-                                   is_active ? ICON_RESTRICT_VIEW_OFF : ICON_RESTRICT_VIEW_ON,
-                                   iconofs,
-                                   rct.ymax - NODE_DY,
-                                   iconbutw,
-                                   UI_UNIT_Y,
-                                   nullptr,
-                                   0,
-                                   0,
-                                   "");
-    /* Selection implicitly activates the node. */
-    const char *operator_idname = is_active ? "NODE_OT_deactivate_viewer" :
-                                              "NODE_OT_activate_viewer";
-    button_func_set(
-        but, node_toggle_button_cb, POINTER_FROM_INT(node.identifier), (void *)(operator_idname));
-
-    short shortcut_icon = get_viewer_shortcut_icon(node);
-    uiDefIconBut(&block,
-                 ui::ButtonType::But,
-                 shortcut_icon,
-                 iconofs - 1.2 * iconbutw,
-                 rct.ymax - NODE_DY,
-                 iconbutw,
-                 UI_UNIT_Y,
-                 nullptr,
-                 0,
-                 0,
-                 "");
-    block_emboss_set(&block, ui::EmbossType::Emboss);
-  }
-  /* Viewer node shortcuts. */
-  if (node.is_type("CompositorNodeViewer"_ustr)) {
-    short shortcut_icon = get_viewer_shortcut_icon(node);
-    iconofs -= iconbutw;
-    const bool is_active = node.flag & NODE_DO_OUTPUT;
-    block_emboss_set(&block, ui::EmbossType::None);
-    ui::Button *but = uiDefIconBut(&block,
-                                   ui::ButtonType::But,
-                                   is_active ? ICON_RESTRICT_VIEW_OFF : ICON_RESTRICT_VIEW_ON,
-                                   iconofs,
-                                   rct.ymax - NODE_DY,
-                                   iconbutw,
-                                   UI_UNIT_Y,
-                                   nullptr,
-                                   0,
-                                   0,
-                                   "");
-
-    button_func_set(but,
-                    node_toggle_button_cb,
-                    POINTER_FROM_INT(node.identifier),
-                    (void *)("NODE_OT_activate_viewer"));
-
-    uiDefIconBut(&block,
-                 ui::ButtonType::But,
-                 shortcut_icon,
-                 iconofs - 1.2 * iconbutw,
-                 rct.ymax - NODE_DY,
-                 iconbutw,
-                 UI_UNIT_Y,
-                 nullptr,
-                 0,
-                 0,
-                 "");
-    block_emboss_set(&block, ui::EmbossType::Emboss);
-  }
-
-  node_add_error_message_button(tree_draw_ctx, ntree, node, block, rct, iconofs);
-
   /* Title. */
   if (node.flag & SELECT) {
     ui::theme::get_color_4fv(TH_SELECT, color);
@@ -3245,7 +2559,7 @@ static void node_draw_collapsed(const bContext &C,
 
   const int color_id = node_get_colorid(tree_draw_ctx, node);
 
-  node_draw_extra_info_panel(C, tree_draw_ctx, snode, node, nullptr, block);
+  node_draw_extra_info_panel(tree_draw_ctx, snode, node, block);
 
   /* Shadow. */
   node_draw_shadow(snode, node, BASIS_RAD, 1.0f);
@@ -3835,54 +3149,6 @@ static void frame_node_draw_overlay(const bContext &C,
                tree_draw_ctx.depsgraph,
                &block);
   block_draw(&C, &block);
-}
-
-static Set<const bNodeSocket *> find_sockets_on_active_gizmo_paths(
-    const bContext &C, const SpaceNode &snode, bke::ComputeContextCache &compute_context_cache)
-{
-  const std::optional<ed::space_node::ObjectAndModifier> object_and_modifier =
-      ed::space_node::get_modifier_for_node_editor(snode);
-  if (!object_and_modifier) {
-    return {};
-  }
-  snode.edittree->ensure_topology_cache();
-
-  const ComputeContext *current_compute_context = ed::space_node::compute_context_for_edittree(
-      snode, compute_context_cache);
-  if (!current_compute_context) {
-    return {};
-  }
-
-  Set<const bNodeSocket *> sockets_on_gizmo_paths;
-
-  nodes::gizmos::foreach_active_gizmo(
-      C,
-      compute_context_cache,
-      [&](const Object &gizmo_object,
-          const NodesModifierData &gizmo_nmd,
-          const ComputeContext &gizmo_context,
-          const bNode &gizmo_node,
-          const bNodeSocket &gizmo_socket) {
-        if (&gizmo_object != object_and_modifier->object) {
-          return;
-        }
-        if (&gizmo_nmd != object_and_modifier->nmd) {
-          return;
-        }
-        nodes::gizmos::foreach_socket_on_gizmo_path(
-            gizmo_context,
-            gizmo_node,
-            gizmo_socket,
-            [&](const ComputeContext &compute_context,
-                const bNodeSocket &socket,
-                const nodes::inverse_eval::ElemVariant & /*elem*/) {
-              if (compute_context.hash() == current_compute_context->hash()) {
-                sockets_on_gizmo_paths.add(&socket);
-              }
-            });
-      });
-
-  return sockets_on_gizmo_paths;
 }
 
 /**
@@ -4619,29 +3885,6 @@ static void snode_setup_v2d(SpaceNode &snode,
   snode.runtime->aspect = BLI_rctf_size_x(&v2d.cur) / float(region.winx);
 }
 
-static Map<const bNode *, const bNode *> find_menu_switch_sources_for_index_switch_nodes(
-    const SpaceNode &snode,
-    const bNodeTree &ntree,
-    bke::ComputeContextCache &compute_context_cache)
-{
-  Map<const bNode *, const bNode *> result;
-  for (const bNode *index_switch_node : ntree.nodes_by_type("GeometryNodeIndexSwitch"_ustr)) {
-    const bNodeSocket &index_socket = index_switch_node->input_socket(0);
-    const ComputeContext *compute_context = ed::space_node::compute_context_for_edittree_socket(
-        snode, compute_context_cache, index_socket);
-    if (!compute_context) {
-      continue;
-    }
-    const std::optional<nodes::NodeInContext> menu_switch = nodes::find_origin_index_menu_switch(
-        {compute_context, &index_socket}, compute_context_cache);
-    if (!menu_switch) {
-      continue;
-    }
-    result.add(index_switch_node, menu_switch->node);
-  }
-  return result;
-}
-
 static void draw_nodetree(const bContext &C, ARegion &region, bNodeTree &ntree)
 {
   SpaceNode *snode = CTX_wm_space_node(&C);
@@ -4651,8 +3894,6 @@ static void draw_nodetree(const bContext &C, ARegion &region, bNodeTree &ntree)
 
   Array<ui::Block *> blocks = node_uiblocks_init(C, nodes);
 
-  bke::ComputeContextCache compute_context_cache;
-
   TreeDrawContext tree_draw_ctx;
   tree_draw_ctx.bmain = CTX_data_main(&C);
   tree_draw_ctx.window = CTX_wm_window(&C);
@@ -4660,44 +3901,7 @@ static void draw_nodetree(const bContext &C, ARegion &region, bNodeTree &ntree)
   tree_draw_ctx.region = CTX_wm_region(&C);
   tree_draw_ctx.depsgraph = CTX_data_depsgraph_pointer(&C);
   tree_draw_ctx.extra_info_rows_per_node.reinitialize(nodes.size());
-  tree_draw_ctx.menu_switch_source_by_index_switch =
-      find_menu_switch_sources_for_index_switch_nodes(*snode, ntree, compute_context_cache);
 
-  if (ELEM(ntree.type, NTREE_GEOMETRY, NTREE_COMPOSIT)) {
-    tree_draw_ctx.tree_logs = nodes::eval_log::NodesEvalLog::get_contextual_tree_logs(*snode);
-    tree_draw_ctx.tree_logs.foreach_tree_log([&](nodes::eval_log::NodeTreeLog &log) {
-      log.ensure_node_warnings(*tree_draw_ctx.bmain);
-      log.ensure_execution_times();
-      log.ensure_node_image_previews();
-    });
-  }
-
-  BLI_SCOPED_DEFER([&]() { ntree.runtime->sockets_on_active_gizmo_paths.clear(); });
-  if (ntree.type == NTREE_GEOMETRY) {
-    const WorkSpace *workspace = CTX_wm_workspace(&C);
-    tree_draw_ctx.active_geometry_nodes_viewer = viewer_path::find_geometry_nodes_viewer(
-        workspace->viewer_path, *snode);
-
-    /* This set of socket is used when drawing links to determine which links should use the
-     * special gizmo drawing. */
-    ntree.runtime->sockets_on_active_gizmo_paths = find_sockets_on_active_gizmo_paths(
-        C, *snode, compute_context_cache);
-  }
-  else if (ntree.type == NTREE_SHADER) {
-    if (USER_EXPERIMENTAL_TEST(&U, use_shader_node_previews) &&
-        BKE_scene_uses_shader_previews(CTX_data_scene(&C)) &&
-        snode->overlay.flag & SN_OVERLAY_SHOW_OVERLAYS &&
-        snode->overlay.flag & SN_OVERLAY_SHOW_PREVIEWS)
-    {
-      tree_draw_ctx.nested_group_infos = get_nested_previews(C, *snode);
-    }
-    {
-      std::lock_guard lock(ntree.runtime->shader_node_errors_mutex);
-      /* Make a local copy to avoid mutex access for each node. Typically, there are only very few
-       * error message. */
-      tree_draw_ctx.shader_node_errors = ntree.runtime->shader_node_errors;
-    }
-  }
 
   for (const int i : nodes.index_range()) {
     const bNode &node = *nodes[i];
@@ -4722,7 +3926,6 @@ void node_draw_space(const bContext &C, ARegion &region)
   wmWindow *win = CTX_wm_window(&C);
   SpaceNode &snode = *CTX_wm_space_node(&C);
   View2D &v2d = region.v2d;
-  Scene &scene = *CTX_data_scene(&C);
 
   /* Setup off-screen buffers. */
   GPUViewport *viewport = WM_draw_region_get_viewport(&region);
@@ -4792,39 +3995,7 @@ void node_draw_space(const bContext &C, ARegion &region)
         GPU_matrix_push_projection();
         wmOrtho2_region_pixelspace(&region);
 
-        const bool show_render_region = ED_node_is_compositor(&snode) &&
-                                        snode.overlay.flag & SN_OVERLAY_SHOW_OVERLAYS &&
-                                        snode.overlay.flag & SN_OVERLAY_SHOW_RENDER_REGION &&
-                                        snode.flag & SNODE_BACKDRAW;
-        if (show_render_region) {
-          int render_size_x, render_size_y;
-          BKE_render_resolution(&scene.r, true, &render_size_x, &render_size_y);
-          rcti render_region;
-          BLI_rcti_init(&render_region, 0, render_size_x, 0, render_size_y);
-
-          ED_region_render_region_draw(region.winx / 2 + snode.xof,
-                                       region.winy / 2 + snode.yof,
-                                       &render_region,
-                                       snode.zoom,
-                                       snode.zoom,
-                                       snode.overlay.passepartout_alpha);
-        }
         GPU_matrix_pop_projection();
-      }
-
-      {
-        float original_proj[4][4];
-        GPU_matrix_projection_get(original_proj);
-
-        GPU_matrix_push();
-        GPU_matrix_identity_set();
-
-        wmOrtho2_pixelspace(region.winx, region.winy);
-
-        WM_gizmomap_draw(region.runtime->gizmo_map, &C, WM_GIZMOMAP_DRAWSTEP_2D);
-
-        GPU_matrix_pop();
-        GPU_matrix_projection_set(original_proj);
       }
 
       draw_nodetree(C, region, *ntree);
