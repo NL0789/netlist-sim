@@ -11,20 +11,13 @@ if "bpy" in locals():
     del reload
 
 _modules = [
-    "anim",
     "generic_ui_list",
     "node_add_menu",
     "node_add_menu_netlist",
     "properties_data_grease_pencil",
-    "properties_data_light",
-    "properties_grease_pencil_common",
-    "properties_material",
-    "properties_paint_common",
-    "properties_world",
     "space_filebrowser",
     "space_node",
     "space_outliner",
-    "space_properties",
     "space_text",
     "space_toolsystem_common",
     "space_topbar",
@@ -47,70 +40,13 @@ def register():
         for cls in mod.classes:
             register_class(cls)
 
-    space_filebrowser.register_props()
-    properties_paint_common.register()
 
-    from bpy.props import (
-        EnumProperty,
-        StringProperty,
-    )
-    from bpy.types import (
-        WindowManager,
-    )
-
-    # space_userprefs.py
-    def addon_filter_items(_self, _context):
-        import addon_utils
-
-        items = [
-            ('All', "All", "All Add-ons"),
-            ('User', "User", "All Add-ons Installed by User"),
-        ]
-
-        items_unique = set()
-
-        for mod in addon_utils.modules(refresh=False):
-            bl_info = addon_utils.module_bl_info(mod)
-            items_unique.add(bl_info["category"])
-
-        items.extend([(cat, cat, "") for cat in sorted(items_unique)])
-        return items
-
-    WindowManager.addon_search = StringProperty(
-        name="Filter",
-        description="Filter by add-on name, author & category",
-        options={'TEXTEDIT_UPDATE'},
-    )
-    WindowManager.addon_filter = EnumProperty(
-        items=addon_filter_items,
-        name="Category",
-        description="Filter add-ons by category",
-    )
-
-    # These items are static but depend on the version cycle.
-    items = [
-        ('OFFICIAL', "Official", "Officially supported"),
-        ('COMMUNITY', "Community", "Maintained by community developers"),
-    ]
-    if bpy.app.version_cycle == "alpha":
-        items.append(('TESTING', "Testing", "Newly contributed scripts (excluded from release builds)"))
-
-    WindowManager.addon_support = EnumProperty(
-        items=items,
-        name="Support",
-        description="Display support level",
-        default={'OFFICIAL', 'COMMUNITY'},
-        options={'ENUM_FLAG'},
-    )
-    del items
 
     # done...
 
 
 def unregister():
     from bpy.utils import unregister_class
-
-    properties_paint_common.unregister()
 
     for mod in reversed(_modules_loaded):
         for cls in reversed(mod.classes):
