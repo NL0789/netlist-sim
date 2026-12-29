@@ -298,12 +298,6 @@ static bool socket_type_to_static_decl_type(const eNodeSocketDatatype socket_typ
     case SOCK_MENU:
       fn.template operator()<decl::Menu>();
       return true;
-    case SOCK_BUNDLE:
-      fn.template operator()<decl::Bundle>();
-      return true;
-    case SOCK_CLOSURE:
-      fn.template operator()<decl::Closure>();
-      return true;
     case SOCK_INT_VECTOR:
       fn.template operator()<decl::IntVector>();
       return true;

@@ -6,7 +6,6 @@
 
 #include <cfloat>
 
-#include "NOD_bundle_type.hh"
 #include "NOD_menu_value.hh"
 #include "NOD_node_declaration.hh"
 
@@ -20,7 +19,6 @@
 #include "BLI_math_vector_types.hh"
 
 namespace blender::nodes {
-class ClosureSignature;
 }
 
 namespace blender::nodes::decl {
@@ -303,63 +301,6 @@ class MenuBuilder : public SocketDeclarationBuilder<Menu> {
                             const StaticItemFilterFn filter_fn = nullptr);
 };
 
-class BundleBuilder;
-
-class Bundle : public SocketDeclaration {
- public:
-  static constexpr eNodeSocketDatatype static_socket_type = SOCK_BUNDLE;
-  /**
-   * Index of a corresponding input socket. If set, the output is assumed to have the same bundle
-   * structure as the input.
-   */
-  std::optional<int> pass_through_input_index;
-
-  std::optional<BundleType> bundle_type;
-
-  friend BundleBuilder;
-
-  using Builder = BundleBuilder;
-
-  bNodeSocket &build(bNodeTree &ntree, bNode &node) const override;
-  bool matches(const bNodeSocket &socket) const override;
-  bNodeSocket &update_or_build(bNodeTree &ntree, bNode &node, bNodeSocket &socket) const override;
-  bool can_connect(const bNodeSocket &socket) const override;
-};
-
-class BundleBuilder : public SocketDeclarationBuilder<Bundle> {
- public:
-  BundleBuilder &bundle_type(BundleType bundle_type);
-
-  /** On output sockets, indicate that the bundle structure is passed through from an input. */
-  BundleBuilder &pass_through_input_index(std::optional<int> index);
-};
-
-class ClosureBuilder;
-
-class Closure : public SocketDeclaration {
- public:
-  std::unique_ptr<std::function<ClosureSignature(const bNode &)>> create_signature;
-
-  Closure();
-  ~Closure() override;
-
-  static constexpr eNodeSocketDatatype static_socket_type = SOCK_CLOSURE;
-
-  friend ClosureBuilder;
-
-  using Builder = ClosureBuilder;
-
-  bNodeSocket &build(bNodeTree &ntree, bNode &node) const override;
-  bool matches(const bNodeSocket &socket) const override;
-  bNodeSocket &update_or_build(bNodeTree &ntree, bNode &node, bNodeSocket &socket) const override;
-  bool can_connect(const bNodeSocket &socket) const override;
-};
-
-class ClosureBuilder : public SocketDeclarationBuilder<Closure> {
- public:
-  void create_signature(std::function<ClosureSignature(const bNode &)> create_signature);
-};
-
 class IDSocketDeclaration : public SocketDeclaration {
  public:
   const char *idname;
@@ -476,23 +417,6 @@ class Sound : public IDSocketDeclaration {
 
   Sound();
 };
-
-class ShaderBuilder;
-
-class Shader : public SocketDeclaration {
- public:
-  static constexpr eNodeSocketDatatype static_socket_type = SOCK_SHADER;
-
-  friend ShaderBuilder;
-
-  using Builder = ShaderBuilder;
-
-  bNodeSocket &build(bNodeTree &ntree, bNode &node) const override;
-  bool matches(const bNodeSocket &socket) const override;
-  bool can_connect(const bNodeSocket &socket) const override;
-};
-
-class ShaderBuilder : public SocketDeclarationBuilder<Shader> {};
 
 class ExtendBuilder;
 

@@ -74,20 +74,16 @@ set(SRC
   intern/node_rna_define.cc
   intern/node_socket.cc
   intern/node_socket_declarations.cc
-  intern/node_tree_defaults.cc
   intern/node_util.cc
   intern/partial_eval.cc
   intern/socket_search_link.cc
   intern/socket_usage_inference.cc
   intern/socket_value_inference.cc
   intern/string_pattern.cc
-  intern/sync_sockets.cc
-  intern/trace_values.cc
   intern/value_elem.cc
 
   NOD_caller_ui.hh
   NOD_common.hh
-  NOD_defaults.hh
   NOD_dependencies.hh
   NOD_netlist.hh
   NOD_inverse_eval_params.hh
@@ -115,7 +111,6 @@ set(SRC
   NOD_socket_usage_inference_fwd.hh
   NOD_socket_value_inference.hh
   NOD_string_pattern.hh
-  NOD_sync_sockets.hh
   NOD_value_elem.hh
   NOD_value_elem_eval.hh
   intern/list_function_eval.hh
