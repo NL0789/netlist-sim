@@ -16,9 +16,7 @@ struct Main;
 struct Scene;
 struct SpaceNode;
 struct wmWindow;
-struct Tex;
 struct View2D;
-struct ViewLayer;
 struct bContext;
 struct bNode;
 struct bNodeTree;
@@ -74,13 +72,11 @@ bool ED_node_is_shader(SpaceNode *snode);
 bool ED_node_is_texture(SpaceNode *snode);
 bool ED_node_is_geometry(const SpaceNode *snode);
 bool ED_node_is_netlist(const SpaceNode *snode);
-bool ED_node_supports_preview(SpaceNode *snode);
 
 /**
  * Assumes nothing being done in ntree yet, sets the default in/out node.
  * Called from shading buttons or header.
  */
-void ED_node_texture_default(const bContext *C, Tex *tex);
 void ED_node_post_apply_transform(bContext *C, bNodeTree *ntree);
 void ED_node_set_active(
     Main *bmain, SpaceNode *snode, bNodeTree *ntree, bNode *node, bool *r_active_texture_changed);
@@ -90,7 +86,6 @@ void ED_node_set_active(
 /**
  * Launch a compositor job for the given scene and view layer.
  */
-void ED_node_compositor_job(Main *bmain, Scene *scene, ViewLayer *view_layer);
 
 /* `node_ops.cc` */
 

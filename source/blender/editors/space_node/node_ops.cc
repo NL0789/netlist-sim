@@ -74,7 +74,6 @@ void node_operatortypes()
   WM_operatortype_append(NODE_OT_netlist_generate);
 
   WM_operatortype_append(NODE_OT_new_node_tree);
-  WM_operatortype_append(NODE_OT_new_compositing_node_group);
 
   WM_operatortype_append(NODE_OT_parent_set);
   WM_operatortype_append(NODE_OT_join);
@@ -114,16 +113,6 @@ void ED_operatormacros_node()
 {
   wmOperatorType *ot;
   wmOperatorTypeMacro *mot;
-
-  ot = WM_operatortype_append_macro("NODE_OT_select_link_viewer",
-                                    "Link Viewer",
-                                    "Select node and link it to a viewer node",
-                                    OPTYPE_UNDO);
-  mot = WM_operatortype_macro_define(ot, "NODE_OT_select");
-  RNA_boolean_set(mot->ptr, "extend", false);
-  RNA_boolean_set(mot->ptr, "socket_select", true);
-  RNA_boolean_set(mot->ptr, "clear_viewer", true);
-  WM_operatortype_macro_define(ot, "NODE_OT_link_viewer");
 
   ot = WM_operatortype_append_macro(
       "NODE_OT_join_named",

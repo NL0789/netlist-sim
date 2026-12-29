@@ -1254,54 +1254,6 @@ void NODE_OT_delete_reconnect(wmOperatorType *ot)
 
 /** \} */
 
-/* -------------------------------------------------------------------- */
-/** \name Node Copy Node Color Operator
- * \{ */
-
-static wmOperatorStatus node_copy_color_exec(bContext *C, wmOperator * /*op*/)
-{
-  SpaceNode &snode = *CTX_wm_space_node(C);
-  bNodeTree &ntree = *snode.edittree;
-
-  bNode *active_node = bke::node_get_active(ntree);
-  if (!active_node) {
-    return OPERATOR_CANCELLED;
-  }
-
-  for (bNode *node : ntree.all_nodes()) {
-    if (node->flag & NODE_SELECT && node != active_node) {
-      if (active_node->flag & NODE_CUSTOM_COLOR) {
-        node->flag |= NODE_CUSTOM_COLOR;
-        copy_v3_v3(node->color, active_node->color);
-      }
-      else {
-        node->flag &= ~NODE_CUSTOM_COLOR;
-      }
-    }
-  }
-
-  WM_event_add_notifier(C, NC_NODE | ND_DISPLAY, nullptr);
-
-  return OPERATOR_FINISHED;
-}
-
-void NODE_OT_node_copy_color(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Copy Color";
-  ot->description = "Copy color to all selected nodes";
-  ot->idname = "NODE_OT_node_copy_color";
-
-  /* API callbacks. */
-  ot->exec = node_copy_color_exec;
-  ot->poll = ED_operator_node_editable;
-
-  /* flags */
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-}
-
-/** \} */
-
 }  // namespace ed::space_node
 
 }  // namespace blender

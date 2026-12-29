@@ -488,7 +488,6 @@ bNode *add_static_node(const bContext &C, int type, const float2 &location);
 void NODE_OT_add_reroute(wmOperatorType *ot);
 void NODE_OT_add_group(wmOperatorType *ot);
 void NODE_OT_new_node_tree(wmOperatorType *ot);
-void NODE_OT_new_compositing_node_group(wmOperatorType *ot);
 void NODE_OT_add_group_input_node(wmOperatorType *ot);
 
 /* `node_group.cc` */
