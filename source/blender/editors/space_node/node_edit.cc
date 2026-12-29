@@ -97,6 +97,21 @@ void ED_node_set_tree_type(SpaceNode *snode, bke::bNodeTreeType *typeinfo)
   snode->selected_node_group = nullptr;
 }
 
+bool ED_node_is_compositor(const SpaceNode * /*snode*/)
+{
+  return false;
+}
+
+bool ED_node_is_shader(SpaceNode * /*snode*/)
+{
+  return false;
+}
+
+bool ED_node_is_texture(SpaceNode * /*snode*/)
+{
+  return false;
+}
+
 bool ED_node_is_geometry(const SpaceNode *snode)
 {
   return snode->tree_idname == ntreeType_Geometry->idname;
@@ -1287,10 +1302,6 @@ void NODE_OT_node_copy_color(wmOperatorType *ot)
 
 /** \} */
 
-/* -------------------------------------------------------------------- */
-/** \name Node Shader Script Update
- * \{ */
-
-/** \name }  // namespace ed::space_node
+}  // namespace ed::space_node
 
 }  // namespace blender

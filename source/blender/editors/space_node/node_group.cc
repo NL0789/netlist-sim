@@ -79,7 +79,7 @@ static bool node_group_operator_editable(bContext *C)
   if (ED_operator_node_editable(C)) {
     SpaceNode *snode = CTX_wm_space_node(C);
 
-    return ED_node_is_geometry(snode) || ED_node_is_netlist(snode);
+    return ED_node_is_netlist(snode);
   }
   return false;
 }
@@ -94,9 +94,6 @@ UString node_group_idname(const bContext *C)
 {
   SpaceNode *snode = CTX_wm_space_node(C);
 
-  if (ED_node_is_geometry(snode)) {
-    return ntreeType_Geometry->group_idname;
-  }
   if (ED_node_is_netlist(snode)) {
     return ntreeType_Netlist->group_idname;
   }
