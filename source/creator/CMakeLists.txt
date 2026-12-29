@@ -502,10 +502,33 @@ if(WITH_PYTHON)
       DESTINATION ${TARGETDIR_VER}/scripts
       PATTERN "__pycache__" EXCLUDE
     )
+    # Shared Python helpers required by the retained editors, file I/O,
+    # Window Manager operators, and Node Wrangler.
     install(
-      DIRECTORY ${CMAKE_SOURCE_DIR}/scripts/modules
+      DIRECTORY
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_bl_console_utils
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_bl_previews_utils
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_bl_rna_utils
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_bl_text_utils
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_bl_ui_utils
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_bpy_internal
+        ${CMAKE_SOURCE_DIR}/scripts/modules/bl_keymap_utils
+        ${CMAKE_SOURCE_DIR}/scripts/modules/bpy
+        ${CMAKE_SOURCE_DIR}/scripts/modules/bpy_extras
       DESTINATION ${TARGETDIR_VER}/scripts
       PATTERN "__pycache__" EXCLUDE
+    )
+    install(
+      FILES
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_blendfile_header.py
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_bpy_restrict_state.py
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_bpy_types.py
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_rna_info.py
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_rna_manual_reference.py
+        ${CMAKE_SOURCE_DIR}/scripts/modules/_rna_xml.py
+        ${CMAKE_SOURCE_DIR}/scripts/modules/addon_utils.py
+        ${CMAKE_SOURCE_DIR}/scripts/modules/rna_prop_ui.py
+      DESTINATION ${TARGETDIR_VER}/scripts
     )
     install(
       DIRECTORY ${CMAKE_SOURCE_DIR}/scripts/addons_core/node_wrangler
