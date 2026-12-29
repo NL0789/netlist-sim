@@ -462,7 +462,6 @@ if(WITH_PYTHON)
     install(
       FILES
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators/file.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators/geometry_nodes.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators/node.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_operators/wm.py
       DESTINATION ${TARGETDIR_VER}/scripts/startup/bl_operators
@@ -475,20 +474,13 @@ if(WITH_PYTHON)
     )
     install(
       FILES
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/anim.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/generic_ui_list.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/node_add_menu.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/node_add_menu_netlist.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_data_grease_pencil.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_data_light.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_grease_pencil_common.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_material.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_paint_common.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/properties_world.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_filebrowser.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_node.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_outliner.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_properties.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_text.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_toolsystem_common.py
         ${CMAKE_SOURCE_DIR}/scripts/startup/bl_ui/space_topbar.py
@@ -503,8 +495,6 @@ if(WITH_PYTHON)
     )
     install(
       FILES
-        ${CMAKE_SOURCE_DIR}/scripts/startup/keyingsets_builtins.py
-        ${CMAKE_SOURCE_DIR}/scripts/startup/nodeitems_builtins.py
       DESTINATION ${TARGETDIR_VER}/scripts/startup
     )
     # Text Editor templates remain useful for writing/running Python scripts.

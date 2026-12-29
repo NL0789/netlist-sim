@@ -12,7 +12,6 @@ if "bpy" in locals():
 
 _modules = [
     "file",
-    "geometry_nodes",
     "node",
     "wm",
 ]
