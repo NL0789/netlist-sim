@@ -113,12 +113,6 @@ class OUTLINER_MT_context_menu(Menu):
 
     @staticmethod
     def draw_common_operators(space, layout):
-        # Mark/clear asset options does not belongs in certain outliner views.
-        if space.display_mode not in {'SEQUENCE', 'LIBRARY_OVERRIDES'}:
-            layout.menu_contents("OUTLINER_MT_asset")
-
-            layout.separator()
-
         if space.display_mode in {'LIBRARY_OVERRIDES'}:
             layout.operator(
                 "outliner.liboverride_property_remove",
@@ -362,19 +356,6 @@ class OUTLINER_MT_object(Menu):
         OUTLINER_MT_context_menu.draw_common_operators(space, layout)
 
 
-class OUTLINER_MT_asset(Menu):
-    bl_label = "Assets"
-
-    @classmethod
-    def poll(cls, context):
-        return has_selected_ids_in_context(context)
-
-    def draw(self, _context):
-        layout = self.layout
-
-        layout.operator("asset.mark", icon='ASSET_MANAGER')
-        layout.operator("asset.clear", text="Clear Asset").set_fake_user = False
-        layout.operator("asset.clear", text="Clear Asset (Set Fake User)").set_fake_user = True
 
 
 class OUTLINER_MT_liboverride(Menu):
@@ -587,7 +568,6 @@ classes = (
     OUTLINER_MT_collection_view_layer,
     OUTLINER_MT_id_data,
     OUTLINER_MT_object,
-    OUTLINER_MT_asset,
     OUTLINER_MT_liboverride,
     OUTLINER_MT_context_menu,
     OUTLINER_MT_context_menu_view,

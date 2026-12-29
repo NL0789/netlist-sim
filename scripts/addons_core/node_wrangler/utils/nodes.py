@@ -22,16 +22,6 @@ def prefs_line_width():
     return prefs.pixel_size
 
 
-def node_mid_pt(node, axis):
-    if axis == 'x':
-        d = node.location.x + (node.dimensions.x / 2)
-    elif axis == 'y':
-        d = node.location.y - (node.dimensions.y / 2)
-    else:
-        d = 0
-    return d
-
-
 def autolink(node1, node2, links):
     available_inputs = [inp for inp in node2.inputs if inp.enabled and not inp.hide]
     available_outputs = [outp for outp in node1.outputs if outp.enabled and not outp.hide]
@@ -144,53 +134,6 @@ def get_nodes_links(context):
     return tree.nodes, tree.links
 
 
-def get_internal_socket(socket):
-    # get the internal socket from a socket inside or outside the group
-    node = socket.node
-    if node.type == 'GROUP_OUTPUT':
-        iterator = node.id_data.interface.items_tree
-    elif node.type == 'GROUP_INPUT':
-        iterator = node.id_data.interface.items_tree
-    elif hasattr(node, "node_tree"):
-        iterator = node.node_tree.interface.items_tree
-    else:
-        return None
-
-    for s in iterator:
-        if s.identifier == socket.identifier:
-            return s
-    return iterator[0]
-
-
-def get_group_output_node(tree, output_node_type='GROUP_OUTPUT'):
-    for node in tree.nodes:
-        if node.type == output_node_type and node.is_active_output:
-            return node
-
-
-def get_output_location(tree):
-    # get right-most location
-    sorted_by_xloc = (sorted(tree.nodes, key=lambda x: x.location.x))
-    max_xloc_node = sorted_by_xloc[-1]
-
-    # get average y location
-    sum_yloc = 0
-    for node in tree.nodes:
-        sum_yloc += node.location.y
-
-    loc_x = max_xloc_node.location.x + max_xloc_node.dimensions.x + 80
-    loc_y = sum_yloc / len(tree.nodes)
-    return loc_x, loc_y
-
-
-def get_viewer_image():
-    for img in bpy.data.images:
-        if (img.source == 'VIEWER'
-                and len(img.render_slots) == 0
-                and sum(img.size) > 0):
-            return img
-
-
 def nw_check(cls, context):
     space = context.space_data
     if space.type != 'NODE_EDITOR':
@@ -236,16 +179,6 @@ def nw_check_selected(cls, context, min=1, max=inf):
     return True
 
 
-def nw_check_space_type(cls, context, types):
-    if context.space_data.tree_type not in types:
-        tree_types_str = ", ".join(t.split('NodeTree')[0].lower() for t in sorted(types))
-        poll_message = tip_("Current node tree type not supported.\n"
-                            "Should be one of {:s}.").format(tree_types_str)
-        cls.poll_message_set(poll_message)
-        return False
-    return True
-
-
 def nw_check_node_type(cls, context, type, invert=False):
     if invert and context.active_node.type == type:
         poll_message = tip_("Active node should not be of type {:s}.").format(type)
@@ -256,32 +189,6 @@ def nw_check_node_type(cls, context, type, invert=False):
         cls.poll_message_set(poll_message)
         return False
     return True
-
-
-def nw_check_visible_outputs(cls, context):
-    if not any(is_visible_socket(out) for out in context.active_node.outputs):
-        cls.poll_message_set("Current node has no visible outputs.")
-        return False
-    return True
-
-
-def nw_check_viewer_node(cls):
-    if get_viewer_image() is None:
-        cls.poll_message_set("Viewer image not found.")
-        return False
-    return True
-
-
-def get_first_enabled_output(node):
-    for output_socket in node.outputs:
-        if output_socket.enabled:
-            return output_socket
-    else:
-        return node.outputs[0]
-
-
-def is_visible_socket(socket):
-    return not socket.hide and socket.enabled and socket.type != 'CUSTOM'
 
 
 def transfer_links(tree, old_node, new_node):

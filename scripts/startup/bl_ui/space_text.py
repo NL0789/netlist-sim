@@ -34,13 +34,9 @@ class TEXT_HT_header(Header):
         row.template_ID(st, "text", new="text.new", unlink="text.unlink", open="text.open")
 
         if text:
-            is_osl = text.name.endswith((".osl", ".oso"))
-            if is_osl:
-                row.operator("text.update_shader", text="", icon='FILE_REFRESH')
-            else:
-                row = layout.row()
-                row.active = is_syntax_highlight_supported
-                row.operator("text.run_script", text="", icon='PLAY')
+            row = layout.row()
+            row.active = is_syntax_highlight_supported
+            row.operator("text.run_script", text="", icon='PLAY')
 
         layout.separator_spacer()
 
@@ -294,34 +290,12 @@ class TEXT_MT_templates_py(Menu):
         )
 
 
-class TEXT_MT_templates_osl(Menu):
-    bl_label = "Open Shading Language"
-
-    def draw(self, _context):
-        self.path_menu(
-            bpy.utils.script_paths(subdir="templates_osl"),
-            "text.open",
-            props_default={"internal": True},
-            filter_ext=lambda ext: (ext.lower() == ".osl"),
-        )
-
-
 class TEXT_MT_templates(Menu):
     bl_label = "Templates"
 
     def draw(self, _context):
         layout = self.layout
         layout.menu("TEXT_MT_templates_py")
-        layout.menu("TEXT_MT_templates_osl")
-        # We only have one Blender Manifest template for now,
-        # better to show it on the top level.
-        layout.separator()
-        self.path_menu(
-            bpy.utils.script_paths(subdir="templates_toml"),
-            "text.open",
-            props_default={"internal": True},
-            filter_ext=lambda ext: (ext.lower() == ".toml"),
-        )
 
 
 class TEXT_MT_select(Menu):
@@ -373,16 +347,6 @@ class TEXT_MT_format(Menu):
         layout.operator_menu_enum("text.convert_whitespace", "type")
 
 
-class TEXT_MT_edit_to3d(Menu):
-    bl_label = "Text to 3D Object"
-
-    def draw(self, _context):
-        layout = self.layout
-
-        layout.operator("text.to_3d_object", text="One Object").split_lines = False
-        layout.operator("text.to_3d_object", text="One Object Per Line").split_lines = True
-
-
 class TEXT_MT_edit(Menu):
     bl_label = "Edit"
 
@@ -420,7 +384,6 @@ class TEXT_MT_edit(Menu):
 
         layout.separator()
 
-        layout.menu("TEXT_MT_edit_to3d")
 
 
 class TEXT_MT_context_menu(Menu):
@@ -467,10 +430,8 @@ classes = (
     TEXT_MT_text,
     TEXT_MT_templates,
     TEXT_MT_templates_py,
-    TEXT_MT_templates_osl,
     TEXT_MT_select,
     TEXT_MT_format,
-    TEXT_MT_edit_to3d,
     TEXT_MT_context_menu,
 )
 

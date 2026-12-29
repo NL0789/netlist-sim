@@ -11,7 +11,6 @@ from ..utils.nodes import (
     NWBase,
     nw_check,
     nw_check_not_empty,
-    nw_check_space_type,
     get_nodes_links,
 )
 
@@ -48,11 +47,8 @@ class NODE_OT_delete_unused(Operator, NWBase):
 
     @classmethod
     def poll(cls, context):
-        """Disabled for custom nodes as we do not know which nodes are supported."""
-        return (nw_check(cls, context)
-                and nw_check_not_empty(cls, context)
-                and nw_check_space_type(cls, context, {'ShaderNodeTree', 'CompositorNodeTree',
-                                        'TextureNodeTree', 'GeometryNodeTree'}))
+        """Require a local node tree with at least one node."""
+        return nw_check(cls, context) and nw_check_not_empty(cls, context)
 
     def execute(self, context):
         nodes, links = get_nodes_links(context)
