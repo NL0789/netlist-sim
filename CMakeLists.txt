@@ -187,7 +187,10 @@ set(CMAKE_OPTIMIZE_DEPENDENCIES ON CACHE INTERNAL "")
 option(WITH_BLENDER "Build Blender (disable to build only Cycles stand-alone)." ON)
 mark_as_advanced(WITH_BLENDER)
 
-option(WITH_NETLIST_MINIMAL "Build only the Netlist-focused Blender editor set." OFF)
+option(WITH_NETLIST_MINIMAL "Build only the Netlist-focused Blender editor set." ON)
+if(NOT WITH_NETLIST_MINIMAL)
+  message(FATAL_ERROR "NL0789/netlist-sim is a source-pruned Netlist fork; configure with WITH_NETLIST_MINIMAL=ON.")
+endif()
 
 if(WIN32)
   option(WITH_BLENDER_THUMBNAILER "\
