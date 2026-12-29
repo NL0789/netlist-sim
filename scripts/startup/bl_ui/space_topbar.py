@@ -198,7 +198,6 @@ class TOPBAR_MT_window(Menu):
     bl_label = "Window"
 
     def draw(self, context):
-        import sys
         from _bl_ui_utils.layout import operator_context
 
         layout = self.layout
@@ -311,88 +310,23 @@ class TOPBAR_MT_workspace_menu(Menu):
 
 
 # Grease Pencil Object - Primitive curve
-class TOPBAR_PT_gpencil_primitive(Panel):
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'HEADER'
-    bl_label = "Primitives"
-
-    def draw(self, context):
-        settings = context.tool_settings.gpencil_sculpt
-
-        layout = self.layout
-        # Curve
-        layout.template_curve_mapping(settings, "thickness_primitive_curve", brush=True)
-
-
-# Only a popover
 class TOPBAR_PT_name(Panel):
-    bl_space_type = 'TOPBAR'  # dummy
+    bl_space_type = 'TOPBAR'
     bl_region_type = 'HEADER'
-    bl_label = "Rename Active Item"
+    bl_label = "Rename Node"
     bl_ui_units_x = 14
 
     def draw(self, context):
         layout = self.layout
+        node = context.active_node
+        if context.space_data.type != 'NODE_EDITOR' or node is None:
+            layout.label(text="No active node", icon='ERROR')
+            return
 
-        # Edit first editable button in popup
-        def row_with_icon(layout, icon):
-            row = layout.row()
-            row.activate_init = True
-            row.label(icon=icon)
-            return row
-
-        mode = context.mode
-        space = context.space_data
-        space_type = None if (space is None) else space.type
-        found = False
-        if space_type == 'SEQUENCE_EDITOR':
-            layout.label(text="Sequence Strip Name")
-            item = context.active_strip
-            if item:
-                row = row_with_icon(layout, 'SEQUENCE')
-                row.prop(item, "name", text="")
-                found = True
-        elif space_type == 'NODE_EDITOR':
-            layout.label(text="Node Label")
-            item = context.active_node
-            if item:
-                row = row_with_icon(layout, 'NODE')
-                row.prop(item, "label", text="")
-                found = True
-        elif space_type == 'NLA_EDITOR':
-            layout.label(text="NLA Strip Name")
-            item = next(
-                (strip for strip in context.selected_nla_strips if strip.active), None)
-            if item:
-                row = row_with_icon(layout, 'NLA')
-                row.prop(item, "name", text="")
-                found = True
-        else:
-            if mode == 'POSE' or (mode == 'WEIGHT_PAINT' and context.pose_object):
-                layout.label(text="Bone Name")
-                item = context.active_pose_bone
-                if item:
-                    row = row_with_icon(layout, 'BONE_DATA')
-                    row.prop(item, "name", text="")
-                    found = True
-            elif mode == 'EDIT_ARMATURE':
-                layout.label(text="Bone Name")
-                item = context.active_bone
-                if item:
-                    row = row_with_icon(layout, 'BONE_DATA')
-                    row.prop(item, "name", text="")
-                    found = True
-            else:
-                layout.label(text="Object Name")
-                item = context.object
-                if item:
-                    row = row_with_icon(layout, 'OBJECT_DATA')
-                    row.prop(item, "name", text="")
-                    found = True
-
-        if not found:
-            row = row_with_icon(layout, 'ERROR')
-            row.label(text="No active item")
+        row = layout.row()
+        row.activate_init = True
+        row.label(icon='NODE')
+        row.prop(node, "label", text="")
 
 
 classes = (
