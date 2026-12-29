@@ -105,12 +105,7 @@ void ED_node_tree_start(ARegion *region, SpaceNode *snode, bNodeTree *ntree, ID 
 
     BLI_addtail(&snode->treepath, path);
 
-    if (ntree->type != NTREE_GEOMETRY) {
-      /* This can probably be removed for all node tree types. It mainly exists because it was not
-       * possible to store id references in custom properties. Also see #36024. I don't want to
-       * remove it for all tree types in bcon3 though. */
-      id_us_ensure_real(&ntree->id);
-    }
+    id_us_ensure_real(&ntree->id);
   }
 
   /* update current tree */
@@ -118,7 +113,6 @@ void ED_node_tree_start(ARegion *region, SpaceNode *snode, bNodeTree *ntree, ID 
   snode->id = id;
   snode->from = from;
 
-  ED_node_set_active_viewer_key(snode);
   snode->runtime->node_can_sync_states.clear();
 
   WM_main_add_notifier(NC_SCENE | ND_NODES, nullptr);
@@ -248,22 +242,6 @@ void ED_node_tree_path_get(SpaceNode *snode, char *value)
   BLI_assert(ptrdiff_t(ED_node_tree_path_length(snode)) == ptrdiff_t(value - value_orig));
 }
 
-void ED_node_set_active_viewer_key(SpaceNode *snode)
-{
-  bNodeTreePath *path = static_cast<bNodeTreePath *>(snode->treepath.last);
-  if (snode->nodetree && path) {
-    /* A change in active viewer may result in the change of the output node used by the
-     * compositor, so we need to get notified about such changes. */
-    if (snode->nodetree->active_viewer_key.value != path->parent_key.value &&
-        snode->nodetree->type == NTREE_COMPOSIT)
-    {
-      DEG_id_tag_update(&snode->nodetree->id, ID_RECALC_NTREE_OUTPUT);
-      WM_main_add_notifier(NC_NODE, nullptr);
-    }
-
-    snode->nodetree->active_viewer_key = path->parent_key;
-  }
-}
 
 void ED_node_cursor_location_get(const SpaceNode *snode, float value[2])
 {
@@ -313,15 +291,6 @@ static SpaceLink *node_create(const ScrArea * /*area*/, const Scene * /*scene*/)
   BLI_addtail(&snode->regionbase, region);
   region->regiontype = RGN_TYPE_UI;
   region->alignment = RGN_ALIGN_RIGHT;
-
-  /* toolbar */
-  region = BKE_area_region_new();
-
-  BLI_addtail(&snode->regionbase, region);
-  region->regiontype = RGN_TYPE_TOOLS;
-  region->alignment = RGN_ALIGN_LEFT;
-
-  region->flag = RGN_FLAG_HIDDEN;
 
   /* main region */
   region = BKE_area_region_new();
@@ -684,78 +653,14 @@ static void node_region_listener(const wmRegionListenerParams *params)
 {
   ARegion *region = params->region;
   const wmNotifier *wmn = params->notifier;
-  wmGizmoMap *gzmap = region->runtime->gizmo_map;
 
-  /* context changes */
   switch (wmn->category) {
     case NC_SPACE:
-      switch (wmn->data) {
-        case ND_SPACE_NODE:
-          ED_region_tag_redraw(region);
-          break;
-        case ND_SPACE_NODE_VIEW:
-          WM_gizmomap_tag_refresh(gzmap);
-          break;
-      }
-      break;
-    case NC_ANIMATION:
-      if (wmn->data == ND_NLA_ACTCHANGE) {
-        ED_region_tag_redraw(region);
-      }
-      break;
-    case NC_SCREEN:
-      if (wmn->data == ND_LAYOUTSET || wmn->action == NA_EDITED) {
-        WM_gizmomap_tag_refresh(gzmap);
-      }
-      switch (wmn->data) {
-        case ND_ANIMPLAY:
-        case ND_LAYER:
-          ED_region_tag_redraw(region);
-          break;
-      }
-      break;
-    case NC_WM:
-      if (wmn->data == ND_JOB) {
-        ED_region_tag_redraw(region);
-      }
-      break;
-    case NC_SCENE:
-      ED_region_tag_redraw(region);
-      if (wmn->data == ND_RENDER_RESULT) {
-        WM_gizmomap_tag_refresh(gzmap);
-      }
-      break;
     case NC_NODE:
-      ED_region_tag_redraw(region);
-      if (ELEM(wmn->action, NA_EDITED, NA_SELECTED)) {
-        WM_gizmomap_tag_refresh(gzmap);
-      }
-      break;
-    case NC_MATERIAL:
-    case NC_TEXTURE:
-    case NC_WORLD:
-    case NC_LINESTYLE:
-      ED_region_tag_redraw(region);
-      break;
-    case NC_OBJECT:
-      if (wmn->data == ND_OB_SHADING || wmn->data == ND_TRANSFORM) {
-        ED_region_tag_redraw(region);
-      }
-      break;
+    case NC_SCENE:
+    case NC_WM:
+    case NC_SCREEN:
     case NC_ID:
-      if (ELEM(wmn->action, NA_RENAME, NA_EDITED)) {
-        ED_region_tag_redraw(region);
-      }
-      break;
-    case NC_GPENCIL:
-      if (wmn->action == NA_EDITED) {
-        ED_region_tag_redraw(region);
-      }
-      else if (wmn->data & ND_GPENCIL_EDITMODE) {
-        ED_region_tag_redraw(region);
-      }
-      break;
-    case NC_VIEWER_PATH:
       ED_region_tag_redraw(region);
       break;
   }
@@ -766,7 +671,7 @@ static void node_region_listener(const wmRegionListenerParams *params)
 /* Outside of blender namespace to avoid Python documentation build error with `ctypes`. */
 extern "C" {
 const char *node_context_dir[] = {
-    "selected_nodes", "active_node", "light", "material", "world", nullptr};
+    "selected_nodes", "active_node", nullptr};
 };
 
 namespace ed::space_node {
@@ -802,35 +707,6 @@ static int /*eContextResult*/ node_context(const bContext *C,
 
     CTX_data_type_set(result, ContextDataType::Pointer);
     return CTX_RESULT_OK;
-  }
-  if (CTX_data_equals(member, "material")) {
-    if (snode->id && GS(snode->id->name) == ID_MA) {
-      CTX_data_id_pointer_set(result, snode->id);
-    }
-    return CTX_RESULT_OK;
-  }
-  if (CTX_data_equals(member, "light")) {
-    if (snode->id && GS(snode->id->name) == ID_LA) {
-      CTX_data_id_pointer_set(result, snode->id);
-    }
-    return CTX_RESULT_OK;
-  }
-  if (CTX_data_equals(member, "world")) {
-    if (snode->id && GS(snode->id->name) == ID_WO) {
-      CTX_data_id_pointer_set(result, snode->id);
-    }
-    return CTX_RESULT_OK;
-  }
-  if (CTX_data_equals(member, "edit_image")) {
-    if (snode->edittree != nullptr) {
-      if (bNode *node = bke::node_get_active(*snode->edittree)) {
-        if (ELEM(node->type_legacy, SH_NODE_TEX_IMAGE, SH_NODE_TEX_ENVIRONMENT)) {
-          Image *image = id_cast<Image *>(node->id);
-          CTX_data_id_pointer_set(result, &image->id);
-          return CTX_RESULT_OK;
-        }
-      }
-    }
   }
   return CTX_RESULT_MEMBER_NOT_FOUND;
 }

@@ -52,7 +52,6 @@ void ED_node_tree_pop(ARegion *region, SpaceNode *snode);
 int ED_node_tree_depth(SpaceNode *snode);
 bNodeTree *ED_node_tree_get(SpaceNode *snode, int level);
 
-void ED_node_set_active_viewer_key(SpaceNode *snode);
 
 /* `drawnode.cc` */
 
