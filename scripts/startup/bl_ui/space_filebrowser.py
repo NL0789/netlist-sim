@@ -234,7 +234,6 @@ class FILEBROWSER_PT_bookmarks_favorites(FileBrowserPanel, Panel):
     def poll(cls, context):
         return (
             panel_poll_is_upper_region(context.region) and
-            not panel_poll_is_asset_browsing(context)
         )
 
     def draw(self, context):
