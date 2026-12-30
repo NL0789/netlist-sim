@@ -17,11 +17,9 @@ set(SRC
 
 # This fork registers only the Netlist, File Browser, Text, and Top Bar spaces.
 set(LIB
-  PRIVATE bf::asset_system
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
   PRIVATE bf::dna
-  bf_editor_asset
   bf_editor_id_management
   bf_editor_interface
   bf_editor_screen
