@@ -72,16 +72,6 @@ void filelist_set_asset_include_online(FileList *filelist, bool show_online_asse
  * \param catalog_id: The catalog that should be filtered by if \a catalog_visibility is
  * #FILE_SHOW_ASSETS_FROM_CATALOG. May be NULL otherwise.
  */
-void filelist_set_asset_catalog_filter_options(
-    FileList *filelist,
-    eFileSel_Params_AssetCatalogVisibility catalog_visibility,
-    const bUUID *catalog_id);
-bool filelist_needs_filtering(FileList *filelist);
-void filelist_tag_needs_filtering(FileList *filelist);
-void filelist_filter(FileList *filelist);
-/**
- * \param asset_library_ref: May be NULL to unset the library.
- */
 void filelist_setlibrary(FileList *filelist, const AssetLibraryReference *asset_library_ref);
 
 void filelist_init_icons();
