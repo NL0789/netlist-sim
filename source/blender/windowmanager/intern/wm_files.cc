@@ -116,7 +116,6 @@
 #include "ED_undo.hh"
 #include "ED_util.hh"
 
-#include "NOD_composite.hh"
 
 #include "GHOST_ISystemPaths.hh"
 #include "GHOST_IWindow.hh"
@@ -836,6 +835,7 @@ static void wm_file_read_post(bContext *C,
 
     ED_editors_init(C);
 
+#ifndef WITH_NETLIST_MINIMAL
     /* Add-ons are disabled when loading the startup file, so the Render Layer node in compositor
      * node trees might be wrong due to missing render engines that are available as add-ons, like
      * Cycles. So we need to update compositor node trees after reading the file when add-ons are
@@ -846,6 +846,7 @@ static void wm_file_read_post(bContext *C,
       }
       BKE_ntree_update(*bmain);
     }
+#endif
 
 #if 1
     WM_event_add_notifier(C, NC_WM | ND_FILEREAD, nullptr);
