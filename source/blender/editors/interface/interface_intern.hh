@@ -1751,8 +1751,6 @@ void UI_OT_eyedropper_grease_pencil_color(wmOperatorType *ot);
 
 MenuType *UI_MT_color_space_select();
 
-/* `templates/interface_template_asset_shelf_popover.cc` */
-std::optional<StringRefNull> asset_shelf_idname_from_button_context(const Button *but);
 
 /**
  * For use with #rna_collection_search_update_fn.
