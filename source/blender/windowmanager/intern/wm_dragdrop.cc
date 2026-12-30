@@ -11,9 +11,7 @@
 #include <cstring>
 #include <functional>
 
-#include "AS_asset_representation.hh"
 
-#include "DNA_asset_types.h"
 #include "DNA_screen_types.h"
 #include "DNA_space_types.h"
 #include "DNA_windowmanager_types.h"
@@ -43,7 +41,6 @@
 
 #include "BLO_readfile.hh"
 
-#include "ED_asset.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 
@@ -76,7 +73,6 @@ namespace blender {
 struct wmDropBoxMap;
 static ListBaseT<wmDropBoxMap> dropboxes = {nullptr, nullptr};
 
-static void wm_drag_free_asset_data(wmDragAsset **asset_data);
 static void wm_drag_free_path_data(wmDragPath **path_data);
 
 static void wm_drop_item_free_data(wmDropBox *drop);
@@ -319,23 +315,9 @@ wmDrag *WM_drag_data_create(bContext *C, int icon, eWM_DragDataType type, void *
       }
       break;
     case WM_DRAG_GREASE_PENCIL_LAYER:
-    case WM_DRAG_ASSET:
-    case WM_DRAG_ASSET_CATALOG:
-      /* Move ownership of poin to wmDrag. */
       drag->poin = poin;
       drag->flags |= WM_DRAG_FREE_DATA;
       break;
-      /* The asset-list case is special: We get multiple assets from context and attach them to the
-       * drag item. */
-    case WM_DRAG_ASSET_LIST: {
-      Vector<PointerRNA> asset_links = CTX_data_collection_get(C, "selected_assets");
-      for (const PointerRNA &ptr : asset_links) {
-        const asset_system::AssetRepresentation *asset =
-            static_cast<const asset_system::AssetRepresentation *>(ptr.data);
-        WM_drag_add_asset_list_item(drag, asset);
-      }
-      break;
-    }
     default:
       drag->poin = poin;
       break;
@@ -446,11 +428,6 @@ void WM_drag_data_free(eWM_DragDataType dragtype, void *poin)
 
   /* Not too nice, could become a callback. */
   switch (dragtype) {
-    case WM_DRAG_ASSET: {
-      wmDragAsset *asset_data = static_cast<wmDragAsset *>(poin);
-      wm_drag_free_asset_data(&asset_data);
-      break;
-    }
     case WM_DRAG_PATH: {
       wmDragPath *path_data = static_cast<wmDragPath *>(poin);
       wm_drag_free_path_data(&path_data);
@@ -483,12 +460,6 @@ void WM_drag_free(wmDrag *drag)
   }
   drag->drop_state.ui_context.reset();
   drag->ids.free_no_destruct();
-  for (wmDragAssetListItem &asset_item : drag->asset_items.items_mutable()) {
-    if (asset_item.is_external) {
-      wm_drag_free_asset_data(&asset_item.asset_data.external_info);
-    }
-    BLI_freelinkN(&drag->asset_items, &asset_item);
-  }
   MEM_delete(drag);
 }
 
@@ -557,43 +528,13 @@ static wmDropBox *dropbox_active(bContext *C,
   return nullptr;
 }
 
-static bool has_single_asset_drag(const wmWindowManager &wm)
-{
-  for (const wmDrag &drag : wm.runtime->drags) {
-    if (drag.type == WM_DRAG_ASSET) {
-      return true;
-    }
-  }
-  return false;
-}
-
-static bool drag_global_poll(const bContext *C,
-                             const wmDrag *drag,
+static bool drag_global_poll(const bContext * /*C*/,
+                             const wmDrag * /*drag*/,
                              std::string * /*r_status_info*/,
-                             std::string *r_disabled_info)
+                             std::string * /*r_disabled_info*/)
 {
-  if (wmDragAsset *asset_data = WM_drag_get_asset_data(drag, 0)) {
-    if (asset_data->asset->is_online_only()) {
-      *r_disabled_info = RPT_("Asset needs downloading first");
-      return false;
-    }
-  }
-
-  if (!wm_drag_asset_path_exists(drag).value_or(true)) {
-    if ((drag->type == WM_DRAG_ASSET_LIST) && has_single_asset_drag(*CTX_wm_manager(C))) {
-      /* Return false without displaying a message. The "Asset not found" message below tends to
-       * show up twice when both #WM_DRAG_ASSET and #WM_DRAG_ASSET_LIST are present. Skip the check
-       * for the former if the latter exists. */
-      return false;
-    }
-
-    *r_disabled_info = RPT_("Asset not found");
-    return false;
-  }
-
   return true;
 }
-
 /* Return active operator tooltip/name when mouse is in box. */
 static wmDropBox *wm_dropbox_active(bContext *C, wmDrag *drag, const wmEvent *event)
 {
@@ -687,7 +628,7 @@ void wm_drop_prepare(bContext *C, wmDrag *drag, wmDropBox *drop)
 
   /* Optionally copy drag information to operator properties. Don't call it if the
    * operator fails anyway, it might do more than just set properties (e.g.
-   * typically import an asset). */
+   * typically use a local ID). */
   if (drop->copy && WM_operator_poll_context(C, drop->ot, opcontext)) {
     drop->copy(C, drag, drop);
   }
@@ -805,216 +746,7 @@ ID *WM_drag_get_local_ID_from_event(const wmEvent *event, short idcode)
 
 bool WM_drag_is_ID_type(const wmDrag *drag, int idcode)
 {
-  return WM_drag_get_local_ID(drag, idcode) || WM_drag_get_asset_data(drag, idcode);
-}
-
-wmDragAsset *WM_drag_create_asset_data(const asset_system::AssetRepresentation *asset,
-                                       const AssetImportSettings &import_settings)
-{
-  wmDragAsset *asset_drag = MEM_new<wmDragAsset>(__func__);
-
-  asset_drag->asset = asset;
-  asset_drag->import_settings = import_settings;
-
-  return asset_drag;
-}
-
-static void wm_drag_free_asset_data(wmDragAsset **asset_data)
-{
-  if (*asset_data) {
-    MEM_delete(*asset_data);
-    *asset_data = nullptr;
-  }
-}
-
-wmDragAsset *WM_drag_get_asset_data(const wmDrag *drag, int idcode)
-{
-  if (drag->type != WM_DRAG_ASSET) {
-    return nullptr;
-  }
-
-  wmDragAsset *asset_drag = static_cast<wmDragAsset *>(drag->poin);
-  ID_Type asset_idcode = asset_drag->asset->get_id_type();
-  return ELEM(idcode, 0, asset_idcode) ? asset_drag : nullptr;
-}
-
-AssetMetaData *WM_drag_get_asset_meta_data(const wmDrag *drag, int idcode)
-{
-  wmDragAsset *drag_asset = WM_drag_get_asset_data(drag, idcode);
-  if (drag_asset) {
-    return &drag_asset->asset->get_metadata();
-  }
-
-  ID *local_id = WM_drag_get_local_ID(drag, idcode);
-  if (local_id) {
-    return local_id->asset_data;
-  }
-
-  return nullptr;
-}
-
-ID *WM_drag_asset_id_import(const bContext *C, wmDragAsset *asset_drag, const int flag_extra)
-{
-  /* Only support passing in limited flags. */
-  BLI_assert(flag_extra == (flag_extra & FILE_AUTOSELECT));
-  /* #eFileSel_Params_Flag + #eBLOLibLinkFlags */
-  int flag = flag_extra | FILE_ACTIVE_COLLECTION;
-
-  if (asset_drag->import_settings.use_instance_collections) {
-    flag |= BLO_LIBLINK_COLLECTION_INSTANCE;
-  }
-
-  ed::asset::ImportInstantiateContext instantiate_context;
-  instantiate_context.scene = CTX_data_scene(C);
-  instantiate_context.view_layer = CTX_data_view_layer(C);
-  instantiate_context.view3d = CTX_wm_view3d(C);
-
-  /* FIXME: Link/Append should happens in the operator called at the end of drop process, not from
-   * here. */
-  return ed::asset::asset_local_id_ensure_imported(*CTX_data_main(C),
-                                                   *asset_drag->asset,
-                                                   flag,
-                                                   asset_drag->import_settings.method,
-                                                   instantiate_context,
-                                                   CTX_wm_reports(C));
-}
-
-bool WM_drag_asset_will_import_linked(const wmDrag *drag)
-{
-  if (drag->type != WM_DRAG_ASSET) {
-    return false;
-  }
-
-  const wmDragAsset *asset_drag = WM_drag_get_asset_data(drag, 0);
-  return asset_drag->import_settings.method == ASSET_IMPORT_LINK;
-}
-
-bool WM_drag_asset_will_import_packed(const wmDrag *drag)
-{
-  if (drag->type != WM_DRAG_ASSET) {
-    return false;
-  }
-
-  const wmDragAsset *asset_drag = WM_drag_get_asset_data(drag, 0);
-  return asset_drag->import_settings.method == ASSET_IMPORT_PACK;
-}
-
-ID *WM_drag_get_local_ID_or_import_from_asset(const bContext *C, const wmDrag *drag, int idcode)
-{
-  if (!ELEM(drag->type, WM_DRAG_ASSET, WM_DRAG_ID)) {
-    return nullptr;
-  }
-
-  if (drag->type == WM_DRAG_ID) {
-    return WM_drag_get_local_ID(drag, idcode);
-  }
-
-  wmDragAsset *asset_drag = WM_drag_get_asset_data(drag, idcode);
-  if (!asset_drag) {
-    return nullptr;
-  }
-
-  /* Link/append the asset. */
-  return WM_drag_asset_id_import(C, asset_drag, 0);
-}
-
-void WM_drag_free_imported_drag_ID(Main *bmain, wmDrag *drag, wmDropBox *drop)
-{
-  if (drag->type != WM_DRAG_ASSET) {
-    return;
-  }
-
-  wmDragAsset *asset_drag = WM_drag_get_asset_data(drag, 0);
-  if (!asset_drag) {
-    return;
-  }
-
-  ID_Type asset_id_type = asset_drag->asset->get_id_type();
-  /* Try to find the imported ID. For this to work either a "session_uid" or "name" property must
-   * have been defined (see #WM_operator_properties_id_lookup()). */
-  ID *id = WM_operator_properties_id_lookup_from_name_or_session_uid(
-      bmain, drop->ptr, asset_id_type);
-  if (id != nullptr) {
-    /* Do not delete the dragged ID if it has any user, otherwise if it is a 're-used' ID it will
-     * cause #95636. Note that we need first to add the user that we want to remove in
-     * #BKE_id_free_us. */
-    id_us_plus(id);
-    BKE_id_free_us(bmain, id);
-  }
-}
-
-wmDragAssetCatalog *WM_drag_get_asset_catalog_data(const wmDrag *drag)
-{
-  if (drag->type != WM_DRAG_ASSET_CATALOG) {
-    return nullptr;
-  }
-
-  return static_cast<wmDragAssetCatalog *>(drag->poin);
-}
-
-void WM_drag_add_asset_list_item(wmDrag *drag, const asset_system::AssetRepresentation *asset)
-{
-  BLI_assert(drag->type == WM_DRAG_ASSET_LIST);
-
-  /* No guarantee that the same asset isn't added twice. */
-
-  /* Add to list. */
-  wmDragAssetListItem *drag_asset = MEM_new_zeroed<wmDragAssetListItem>(__func__);
-  ID *local_id = asset->local_id();
-  if (local_id) {
-    drag_asset->is_external = false;
-    drag_asset->asset_data.local_id = local_id;
-  }
-  else {
-    drag_asset->is_external = true;
-
-    AssetImportSettings import_settings{};
-    import_settings.method = ASSET_IMPORT_APPEND;
-    import_settings.use_instance_collections = false;
-
-    drag_asset->asset_data.external_info = WM_drag_create_asset_data(asset, import_settings);
-  }
-  BLI_addtail(&drag->asset_items, drag_asset);
-}
-
-const ListBaseT<wmDragAssetListItem> *WM_drag_asset_list_get(const wmDrag *drag)
-{
-  if (drag->type != WM_DRAG_ASSET_LIST) {
-    return nullptr;
-  }
-
-  return &drag->asset_items;
-}
-
-std::optional<bool> wm_drag_asset_path_exists(const wmDrag *drag)
-{
-  if (!ELEM(drag->type, WM_DRAG_ASSET, WM_DRAG_ASSET_LIST)) {
-    return {};
-  }
-
-  if (const wmDragAsset *asset_drag = WM_drag_get_asset_data(drag, 0)) {
-    return BLI_is_file(asset_drag->asset->full_library_path().c_str());
-  }
-
-  if (const ListBaseT<wmDragAssetListItem> *asset_drags = WM_drag_asset_list_get(drag)) {
-
-    if (asset_drags->is_empty()) {
-      /* #button_drag_start() will start a drag of type WM_DRAG_ASSET_LIST for dragging a
-       * WM_DRAG_ID button (so we do not early out above in this case). Its #asset_items list will
-       * always be empty though, so avoid returning false at the end of this function, treat this
-       * special case more like not being a "real" WM_DRAG_ASSET_LIST. */
-      return {};
-    }
-
-    for (wmDragAssetListItem &asset_item : *asset_drags) {
-      if (!asset_item.is_external ||
-          BLI_is_file(asset_item.asset_data.external_info->asset->full_library_path().c_str()))
-      {
-        return true;
-      }
-    }
-  }
-  return false;
+  return WM_drag_get_local_ID(drag, idcode) != nullptr;
 }
 
 wmDragPath *WM_drag_create_path_data(Span<const char *> paths)
@@ -1173,10 +905,6 @@ const std::string WM_drag_get_item_name(wmDrag *drag)
         return std::to_string(dragged_ids) + " " + BKE_idtype_idcode_to_name_plural(GS(id->name));
       }
       break;
-    }
-    case WM_DRAG_ASSET: {
-      const wmDragAsset *asset_drag = WM_drag_get_asset_data(drag, 0);
-      return asset_drag->asset->get_name();
     }
     case WM_DRAG_PATH: {
       const wmDragPath *path_drag_data = static_cast<const wmDragPath *>(drag->poin);
