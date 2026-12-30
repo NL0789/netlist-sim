@@ -87,7 +87,9 @@
 #include "ED_numinput.hh"
 #include "ED_screen.hh"
 #include "ED_undo.hh"
-#include "ED_view3d.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_view3d.hh"
+#endif
 
 #include "DEG_depsgraph_query.hh"
 
@@ -1067,6 +1069,12 @@ wmOperatorStatus WM_generic_select_invoke(bContext *C, wmOperator *op, const wmE
   return retval;
 }
 
+#ifdef WITH_NETLIST_MINIMAL
+void WM_operator_view3d_unit_defaults(bContext *C, wmOperator *op)
+{
+  UNUSED_VARS(C, op);
+}
+#else
 void WM_operator_view3d_unit_defaults(bContext *C, wmOperator *op)
 {
   if (op->flag & OP_IS_INVOKE) {
@@ -1095,6 +1103,7 @@ void WM_operator_view3d_unit_defaults(bContext *C, wmOperator *op)
     RNA_STRUCT_END;
   }
 }
+#endif
 
 int WM_operator_smooth_viewtx_get(const wmOperator *op)
 {
