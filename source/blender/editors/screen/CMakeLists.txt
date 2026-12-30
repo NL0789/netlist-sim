@@ -49,7 +49,6 @@ set(LIB
   PRIVATE bf::gpu
   PRIVATE bf::imbuf
   PRIVATE bf::intern::guardedalloc
-  PRIVATE bf::sequencer
   PRIVATE bf::windowmanager
 )
 
@@ -58,7 +57,7 @@ if(WITH_HEADLESS)
 endif()
 
 if(NOT WITH_NETLIST_MINIMAL)
-  list(APPEND LIB bf_editor_space_sequencer)
+  list(APPEND LIB bf_editor_space_sequencer PRIVATE bf::sequencer)
 endif()
 
 blender_add_lib(bf_editor_screen "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")
