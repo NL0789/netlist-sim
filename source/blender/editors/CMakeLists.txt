@@ -4,8 +4,8 @@
 
 if(WITH_BLENDER)
   if(WITH_NETLIST_MINIMAL)
-    # This profile keeps only the editor areas needed for Netlist authoring,
-    # Python scripting, file loading/saving, and the Outliner.
+    # Keep only the Node and Text editors, plus shared UI, file-browser,
+    # transform, and undo infrastructure needed by the Netlist workflow.
     add_definitions(-DWITH_NETLIST_MINIMAL)
 
     add_subdirectory(asset)
