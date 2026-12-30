@@ -105,10 +105,7 @@ set(LIB
   PRIVATE bf::imbuf::movie
   PRIVATE bf::intern::clog
   PRIVATE bf::intern::guardedalloc
-  PRIVATE bf::intern::profile
   bf_intern_ghost
-  PRIVATE bf::dependencies::optional::ffmpeg
-  PRIVATE bf::dependencies::optional::audaspace
 )
 
 if(WITH_HEADLESS)
