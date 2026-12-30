@@ -27,7 +27,9 @@
 #include "WM_types.hh"
 
 #include "ED_screen.hh"
-#include "ED_view3d.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_view3d.hh"
+#endif
 
 #ifdef WITH_PYTHON
 #  include "BPY_extern.hh"
@@ -448,6 +450,16 @@ void WM_gizmo_modal_set_while_modal(wmGizmoMap *gzmap,
   }
 }
 
+#ifdef WITH_NETLIST_MINIMAL
+void wm_gizmo_calculate_scale(wmGizmo *gz, const bContext * /*C*/)
+{
+  float scale = UI_SCALE_FAC;
+  if ((gz->parent_gzgroup->type->flag & WM_GIZMOGROUPTYPE_SCALE) == 0) {
+    scale *= U.gizmo_size;
+  }
+  gz->scale_final = gz->scale_basis * scale;
+}
+#else
 void wm_gizmo_calculate_scale(wmGizmo *gz, const bContext *C)
 {
   const RegionView3D *rv3d = CTX_wm_region_view3d(C);
@@ -474,6 +486,8 @@ void wm_gizmo_calculate_scale(wmGizmo *gz, const bContext *C)
 
   gz->scale_final = gz->scale_basis * scale;
 }
+
+#endif
 
 static void gizmo_update_prop_data(wmGizmo *gz)
 {
