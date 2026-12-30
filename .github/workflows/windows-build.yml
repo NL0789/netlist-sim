@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - feature/netlist-minimal-core
   workflow_dispatch:
 
 concurrency:
