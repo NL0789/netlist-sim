@@ -2306,40 +2306,6 @@ static void WM_OT_call_panel(wmOperatorType *ot)
   RNA_def_property_flag(prop, PROP_SKIP_SAVE);
 }
 
-static wmOperatorStatus asset_shelf_popover_invoke(bContext *C,
-                                                   wmOperator *op,
-                                                   const wmEvent * /*event*/)
-{
-  std::string asset_shelf_id = RNA_string_get(op->ptr, "name");
-
-  if (!ui::asset_shelf_popover_invoke(*C, asset_shelf_id, *op->reports)) {
-    return OPERATOR_CANCELLED | OPERATOR_PASS_THROUGH;
-  }
-
-  return OPERATOR_INTERFACE;
-}
-
-/* Needs to be defined at WM level to be globally accessible. */
-static void WM_OT_call_asset_shelf_popover(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Call Asset Shelf Popover";
-  ot->idname = "WM_OT_call_asset_shelf_popover";
-  ot->description = "Open a predefined asset shelf in a popup";
-
-  /* API callbacks. */
-  ot->invoke = asset_shelf_popover_invoke;
-
-  ot->flag = OPTYPE_INTERNAL;
-
-  RNA_def_string(ot->srna,
-                 "name",
-                 nullptr,
-                 0,
-                 "Asset Shelf Name",
-                 "Identifier of the asset shelf to display");
-}
-
 /** \} */
 
 /* -------------------------------------------------------------------- */
@@ -4278,7 +4244,6 @@ void wm_operatortypes_register()
   WM_operatortype_append(WM_OT_call_menu);
   WM_operatortype_append(WM_OT_call_menu_pie);
   WM_operatortype_append(WM_OT_call_panel);
-  WM_operatortype_append(WM_OT_call_asset_shelf_popover);
   WM_operatortype_append(WM_OT_radial_control);
   WM_operatortype_append(WM_OT_stereo3d_set);
 #if defined(WIN32)
@@ -4544,17 +4509,6 @@ static bool rna_id_enum_filter_single(const ID *id, void *user_data)
   return (id != user_data);
 }
 
-static bool rna_id_enum_filter_single_and_assets(const ID *id, void *user_data)
-{
-  if (!rna_id_enum_filter_single(id, user_data)) {
-    return false;
-  }
-  if (id->asset_data != nullptr) {
-    return false;
-  }
-  return true;
-}
-
 /* Generic itemf's for operators that take library args. */
 static const EnumPropertyItem *rna_id_itemf(bool *r_free,
                                             ID *id,
@@ -4700,7 +4654,7 @@ const EnumPropertyItem *RNA_scene_without_sequencer_scene_itemf(bContext *C,
   return rna_id_itemf(r_free,
                       C ? static_cast<ID *>(CTX_data_main(C)->scenes.first) : nullptr,
                       false,
-                      rna_id_enum_filter_single_and_assets,
+                      rna_id_enum_filter_single,
                       sequencer_scene);
 }
 const EnumPropertyItem *RNA_movieclip_itemf(bContext *C,
