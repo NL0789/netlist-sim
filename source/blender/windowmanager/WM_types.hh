@@ -135,10 +135,6 @@ struct wmOperator;
 struct wmOperatorTypeMacro;
 struct wmWindowManager;
 
-namespace asset_system {
-class AssetRepresentation;
-}
-
 using wmGenericUserDataFreeFn = void (*)(void *data);
 
 struct wmGenericUserData {
@@ -409,8 +405,6 @@ struct wmNotifier {
 #define NC_LINESTYLE (24 << 24)
 #define NC_CAMERA (25 << 24)
 #define NC_LIGHTPROBE (26 << 24)
-/* Changes to asset data in the current .blend. */
-#define NC_ASSET (27 << 24)
 /* Changes to the active viewer path. */
 #define NC_VIEWER_PATH (28 << 24)
 
@@ -545,8 +539,6 @@ struct wmNotifier {
 
 /* NC_NODE Nodes. */
 
-/* Influences which menus node assets are included in. */
-#define ND_NODE_ASSET_DATA (1 << 16)
 #define ND_NODE_GIZMO (2 << 16)
 
 /* NC_SPACE. */
@@ -574,20 +566,6 @@ struct wmNotifier {
 #define ND_SPACE_FILE_PREVIEW (21 << 16)
 #define ND_SPACE_SPREADSHEET (22 << 16)
 /* Not a space itself, but a part of another space. */
-#define ND_REGIONS_ASSET_SHELF (23 << 16)
-
-/* NC_ASSET. */
-/* Denotes that the AssetList is done reading some previews. NOT that the preview generation of
- * assets is done. */
-#define ND_ASSET_LIST (1 << 16)
-#define ND_ASSET_LIST_PREVIEW (2 << 16)
-#define ND_ASSET_LIST_READING (3 << 16)
-/**
- * Catalog data changed, requiring a redraw of catalog UIs. Note that this doesn't denote a
- * reloading of asset libraries & their catalogs should happen.
- * That only happens on explicit user action.
- */
-#define ND_ASSET_CATALOGS (4 << 16)
 
 /* Changes in theme preferences that affects UI text drawing. */
 #define ND_UI_FONT (1 << 16)
