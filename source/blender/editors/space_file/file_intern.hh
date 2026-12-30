@@ -243,7 +243,6 @@ ListBaseT<FileFolderHistory> folder_history_list_duplicate(ListBaseT<FileFolderH
 
 void file_tool_props_region_panels_register(ARegionType *art);
 void file_execute_region_panels_register(ARegionType *art);
-void file_tools_region_panels_register(ARegionType *art);
 
 /* `file_utils.cc` */
 
