@@ -27,7 +27,6 @@
 
 #include "DNA_space_enums.h"
 
-#include "ED_file_indexer.hh"
 #include "ED_fileselect.hh"
 
 #include "filelist_intern.hh"
@@ -358,18 +357,6 @@ struct TodoDir {
   char *dir;
 };
 
-/**
- * Structure to keep the file indexer and its user data together.
- */
-struct FileIndexer {
-  const FileIndexerType *callbacks;
-
-  /**
-   * User data. Contains the result of `callbacks.init_user_data`.
-   */
-  void *user_data;
-};
-
 enum ListLibOptions {
   LIST_LIB_OPTION_NONE = 0,
 
@@ -445,42 +432,6 @@ static FileListInternEntry *filelist_readjob_list_lib_navigate_to_parent_entry_c
   return entry;
 }
 
-static void filelist_readjob_list_lib_add_from_indexer_entries(
-    FileListReadJob *job_params,
-    ListBaseT<FileListInternEntry> *entries,
-    const FileIndexerEntries *indexer_entries,
-    const bool prefix_relpath_with_group_name)
-{
-  for (const LinkNode *ln = indexer_entries->entries; ln; ln = ln->next) {
-    FileIndexerEntry *indexer_entry = static_cast<FileIndexerEntry *>(ln->link);
-    const char *group_name = BKE_idtype_idcode_to_name(indexer_entry->idcode);
-    filelist_readjob_list_lib_add_datablock(job_params,
-                                            entries,
-                                            &indexer_entry->datablock_info,
-                                            prefix_relpath_with_group_name,
-                                            indexer_entry->idcode,
-                                            group_name);
-  }
-}
-
-static int filelist_readjob_list_lib_populate_from_index(FileListReadJob *job_params,
-                                                         ListBaseT<FileListInternEntry> *entries,
-                                                         const ListLibOptions options,
-                                                         const int read_from_index,
-                                                         const FileIndexerEntries *indexer_entries)
-{
-  int navigate_to_parent_len = 0;
-  if (options & LIST_LIB_ADD_PARENT) {
-    FileListInternEntry *entry = filelist_readjob_list_lib_navigate_to_parent_entry_create(
-        job_params);
-    BLI_addtail(entries, entry);
-    navigate_to_parent_len = 1;
-  }
-
-  filelist_readjob_list_lib_add_from_indexer_entries(job_params, entries, indexer_entries, true);
-  return read_from_index + navigate_to_parent_len;
-}
-
 /**
  * \return The number of entries found if the \a root path points to a valid library file.
  *         Otherwise returns no value (#std::nullopt).
@@ -488,11 +439,8 @@ static int filelist_readjob_list_lib_populate_from_index(FileListReadJob *job_pa
 static std::optional<int> filelist_readjob_list_lib(FileListReadJob *job_params,
                                                     const char *root,
                                                     ListBaseT<FileListInternEntry> *entries,
-                                                    const ListLibOptions options,
-                                                    FileIndexer *indexer_runtime)
+                                                    const ListLibOptions options)
 {
-  BLI_assert(indexer_runtime);
-
   char dir[FILE_MAX_LIBEXTRA], *group;
 
   BlendHandle *libfiledata = nullptr;
@@ -509,28 +457,6 @@ static std::optional<int> filelist_readjob_list_lib(FileListReadJob *job_params,
 
   /* The root path contains an ID group (e.g. "Materials" or "Objects"). */
   const bool has_group = group != nullptr;
-
-  /* Try read from indexer_runtime. */
-  /* Indexing returns all entries in a blend file. We should ignore the index when listing a group
-   * inside a blend file, so the `entries` isn't filled with undesired entries.
-   * This happens when linking or appending data-blocks, where you can navigate into a group (ie
-   * Materials/Objects) where you only want to work with partial indexes.
-   *
-   * Adding support for partial reading/updating indexes would increase the complexity.
-   */
-  const bool use_indexer = !has_group;
-  FileIndexerEntries indexer_entries = {nullptr};
-  if (use_indexer) {
-    int read_from_index = 0;
-    eFileIndexerResult indexer_result = indexer_runtime->callbacks->read_index(
-        dir, &indexer_entries, &read_from_index, indexer_runtime->user_data);
-    if (indexer_result == FILE_INDEXER_ENTRIES_LOADED) {
-      int entries_read = filelist_readjob_list_lib_populate_from_index(
-          job_params, entries, options, read_from_index, &indexer_entries);
-      ED_file_indexer_entries_clear(&indexer_entries);
-      return entries_read;
-    }
-  }
 
   /* Open the library file. */
   BlendFileReadReport bf_reports{};
@@ -580,10 +506,6 @@ static std::optional<int> filelist_readjob_list_lib(FileListReadJob *job_params,
             libfiledata, idcode, false, &group_datablock_len);
         filelist_readjob_list_lib_add_datablocks(
             job_params, entries, group_datablock_infos, true, idcode, group_name);
-        if (use_indexer) {
-          ED_file_indexer_entries_extend_from_datablock_infos(
-              &indexer_entries, group_datablock_infos, idcode);
-        }
         BLO_datablock_info_linklist_free(group_datablock_infos);
         datablock_len += group_datablock_len;
       }
@@ -593,12 +515,6 @@ static std::optional<int> filelist_readjob_list_lib(FileListReadJob *job_params,
   }
 
   BLO_blendhandle_close(libfiledata);
-
-  /* Update the index. */
-  if (use_indexer) {
-    indexer_runtime->callbacks->update_index(dir, &indexer_entries, indexer_runtime->user_data);
-    ED_file_indexer_entries_clear(&indexer_entries);
-  }
 
   /* Return the number of items added to entries. */
   int added_entries_len = group_len + datablock_len + navigate_to_parent_len;
@@ -673,13 +589,6 @@ void filelist_readjob_recursive_dir_add_items(const bool do_lib,
   BLI_path_normalize_dir(dir, sizeof(dir));
   td_dir->dir = BLI_strdup(dir);
 
-  /* Init the file indexer. */
-  FileIndexer indexer_runtime{};
-  indexer_runtime.callbacks = filelist->indexer;
-  if (indexer_runtime.callbacks->init_user_data) {
-    indexer_runtime.user_data = indexer_runtime.callbacks->init_user_data(dir, sizeof(dir));
-  }
-
   while (!BLI_stack_is_empty(todo_dirs) && !(*stop)) {
     int entries_num = 0;
 
@@ -721,7 +630,7 @@ void filelist_readjob_recursive_dir_add_items(const bool do_lib,
         list_lib_options |= LIST_LIB_RECURSIVE;
       }
       std::optional<int> lib_entries_num = filelist_readjob_list_lib(
-          job_params, subdir, &entries, list_lib_options, &indexer_runtime);
+          job_params, subdir, &entries, list_lib_options);
       if (lib_entries_num) {
         is_lib = true;
         entries_num += *lib_entries_num;
@@ -767,15 +676,6 @@ void filelist_readjob_recursive_dir_add_items(const bool do_lib,
     dirs_done_count++;
     *progress = float(dirs_done_count) / float(dirs_todo_count);
     MEM_delete(subdir);
-  }
-
-  /* Finalize and free indexer. */
-  if (indexer_runtime.callbacks->filelist_finished && BLI_stack_is_empty(todo_dirs)) {
-    indexer_runtime.callbacks->filelist_finished(indexer_runtime.user_data);
-  }
-  if (indexer_runtime.callbacks->free_user_data && indexer_runtime.user_data) {
-    indexer_runtime.callbacks->free_user_data(indexer_runtime.user_data);
-    indexer_runtime.user_data = nullptr;
   }
 
   /* If we were interrupted by stop, stack may not be empty and we need to free
