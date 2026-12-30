@@ -84,6 +84,9 @@ blender_project_hack_post()
 
 # This fork intentionally supports only the Netlist editor profile.
 set(WITH_NETLIST_MINIMAL ON CACHE BOOL "Build only the Netlist editor profile" FORCE)
+set(WITH_BLENDER ON CACHE BOOL "Build the Blender application" FORCE)
+set(WITH_PYTHON ON CACHE BOOL "Enable Python for the Text Editor and Node Wrangler" FORCE)
+set(WITH_PYTHON_SECURITY ON CACHE BOOL "Enable Python script security" FORCE)
 
 enable_testing()
 
