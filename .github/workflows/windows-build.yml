@@ -143,9 +143,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: build_windows_ci
-          key: blender-ninja-win2022-vs2022-x64-lite-${{ github.run_id }}-${{ github.run_attempt }}
+          key: blender-ninja-win2022-vs2022-x64-netlist-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            blender-ninja-win2022-vs2022-x64-lite-
+            blender-ninja-win2022-vs2022-x64-netlist-
 
       # ------------------------------------------------------------
       # Build
@@ -153,7 +153,7 @@ jobs:
 
       - name: Build Blender
         shell: cmd
-        run: make.bat x64 2022 lite ninja sccache builddir %GITHUB_WORKSPACE%\build_windows_ci
+        run: make.bat x64 2022 netlist ninja sccache builddir %GITHUB_WORKSPACE%\build_windows_ci
 
       # Save even if compilation fails, so the next run can reuse
       # any intermediate files produced before the failure.
@@ -162,7 +162,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: build_windows_ci
-          key: blender-ninja-win2022-vs2022-x64-lite-${{ github.run_id }}-${{ github.run_attempt }}
+          key: blender-ninja-win2022-vs2022-x64-netlist-${{ github.run_id }}-${{ github.run_attempt }}
 
       # ------------------------------------------------------------
       # Results
