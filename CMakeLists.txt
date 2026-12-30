@@ -82,6 +82,9 @@ project(Blender)
 
 blender_project_hack_post()
 
+# This fork intentionally supports only the Netlist editor profile.
+set(WITH_NETLIST_MINIMAL ON CACHE BOOL "Build only the Netlist editor profile" FORCE)
+
 enable_testing()
 
 # There are some circumstances where the git checkout doesn't grab
