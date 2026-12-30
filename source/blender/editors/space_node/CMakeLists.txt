@@ -38,7 +38,6 @@ set(SRC
 )
 
 set(LIB
-  PRIVATE bf::animrig
   PRIVATE bf::blenfont
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
