@@ -68,12 +68,14 @@
 
 #include "MOV_util.hh"
 
-#include "RE_engine.h"
-#include "RE_texture.h"
 
 #include "ED_datafiles.h"
 
-#include "SEQ_modifier.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "RE_engine.h"
+#  include "RE_texture.h"
+#  include "SEQ_modifier.hh"
+#endif
 
 #include "WM_api.hh"
 
@@ -501,7 +503,9 @@ int main(int argc,
   fn::multi_function::register_common_functions();
   BKE_idtype_init();
   BKE_modifier_init();
+#ifndef WITH_NETLIST_MINIMAL
   seq::modifiers_init();
+#endif
   BKE_shaderfx_init();
   BKE_volumes_init();
   DEG_register_node_types();
@@ -570,8 +574,10 @@ int main(int argc,
   /* After #ARG_PASS_SETTINGS arguments, this is so #WM_main_playanim skips #RNA_init. */
   RNA_init();
 
+#ifndef WITH_NETLIST_MINIMAL
   RE_texture_rng_init();
   RE_engines_init();
+#endif
   bke::node_system_init();
 
   BKE_brush_system_init();
