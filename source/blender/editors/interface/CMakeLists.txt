@@ -4,7 +4,6 @@
 
 set(INC
   .
-  ../asset
   ../include
   ../../animrig
   ../../makesrna
@@ -57,7 +56,6 @@ set(SRC
   regions/interface_regions.cc
   interface_string_search.cc
   interface_style.cc
-  templates/interface_template_asset_shelf_popover.cc
   templates/interface_template_attribute_search.cc
   templates/interface_template_bone_collection_tree.cc
   templates/interface_template_cache_file.cc
@@ -117,7 +115,6 @@ set(SRC
 )
 
 set(LIB
-  PRIVATE bf::asset_system
   PRIVATE bf::blenfont
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
