@@ -24,7 +24,6 @@
 
 #include "ED_asset.hh"
 #include "ED_fileselect.hh"
-#include "ED_gizmo_library.hh"
 #include "ED_node.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -56,18 +55,6 @@ void ED_spacetypes_init()
   ui::operatortypes_ui();
   ED_screen_user_menu_register();
   ui::uilisttypes_ui();
-
-  /* Generic gizmos used by the retained editors. */
-  ED_gizmotypes_button_2d();
-  ED_gizmotypes_dial_3d();
-  ED_gizmotypes_move_3d();
-  ED_gizmotypes_arrow_3d();
-  ED_gizmotypes_preselect_3d();
-  ED_gizmotypes_primitive_3d();
-  ED_gizmotypes_blank_3d();
-  ED_gizmotypes_cage_2d();
-  ED_gizmotypes_cage_3d();
-  ED_gizmotypes_snap_3d();
 
   /* Register types for operators and gizmos. */
   for (const std::unique_ptr<SpaceType> &type : BKE_spacetypes_list()) {
