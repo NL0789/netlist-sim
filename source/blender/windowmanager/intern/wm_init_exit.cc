@@ -60,8 +60,6 @@
 #include "BKE_subdiv.hh"
 #include "BKE_tracking.hh" /* Free tracking clipboard. */
 
-#include "RE_engine.h"
-#include "RE_pipeline.h" /* `RE_` free stuff. */
 
 #ifdef WITH_PYTHON
 #  include "BPY_extern_python.hh"
@@ -93,7 +91,11 @@
 #include "ED_keyframes_edit.hh"
 #include "ED_keyframing.hh"
 #include "ED_node.hh"
-#include "ED_render.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_render.hh"
+#  include "RE_engine.h"
+#  include "RE_pipeline.h"
+#endif
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
 #include "ED_undo.hh"
@@ -225,7 +227,9 @@ void WM_init(bContext *C, int argc, const char **argv)
   BKE_region_callback_refresh_tag_gizmomap_set(WM_gizmomap_tag_refresh);
   BKE_library_callback_remap_editor_id_reference_set(WM_main_remap_editor_id_reference);
   BKE_spacedata_callback_id_remap_set(ED_spacedata_id_remap_single);
+#ifndef WITH_NETLIST_MINIMAL
   DEG_editors_set_update_cb(ED_render_id_flush_update, ED_render_scene_update);
+#endif
 
   ED_spacetypes_init();
 
@@ -344,7 +348,9 @@ void WM_init(bContext *C, int argc, const char **argv)
     }
   }
 
+#ifndef WITH_NETLIST_MINIMAL
   ED_render_clear_mtex_copybuf();
+#endif
 
   wm_history_file_read();
 
@@ -595,9 +601,11 @@ void WM_exit_ex(bContext *C, const bool do_python_exit, const bool do_user_exit_
    * before the GPU backend is destroyed. */
   memory_cache::clear();
 
+#ifndef WITH_NETLIST_MINIMAL
   /* Render code might still access databases. */
   RE_FreeAllRender();
   RE_engines_exit();
+#endif
 
   ED_preview_free_dbase(); /* Frees a Main dbase, before #BKE_blender_free! */
   ed::asset::list::storage_exit();
