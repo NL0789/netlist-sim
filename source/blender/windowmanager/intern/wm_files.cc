@@ -1037,6 +1037,7 @@ static void file_read_reports_finalize(BlendFileReadReport *bf_reports)
                 bf_reports->count.proxies_to_lib_overrides_failures);
   }
 
+#ifndef WITH_NETLIST_MINIMAL
   if (bf_reports->count.sequence_strips_skipped != 0) {
     BKE_reportf(bf_reports->reports,
                 RPT_ERROR,
@@ -1044,6 +1045,7 @@ static void file_read_reports_finalize(BlendFileReadReport *bf_reports)
                 bf_reports->count.sequence_strips_skipped,
                 seq::MAX_CHANNELS);
   }
+#endif
 
   BLI_linklist_free(bf_reports->resynced_lib_overrides_libraries, nullptr);
   bf_reports->resynced_lib_overrides_libraries = nullptr;
