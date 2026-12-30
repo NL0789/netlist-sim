@@ -126,7 +126,6 @@ static void file_free(SpaceLink *sl)
   folder_history_list_free(sfile);
 
   MEM_SAFE_DELETE(sfile->params);
-  MEM_SAFE_DELETE(sfile->asset_params);
   if (sfile->runtime != nullptr) {
     BKE_reports_free(&sfile->runtime->is_blendfile_readable_reports);
   }
@@ -188,10 +187,6 @@ static SpaceLink *file_duplicate(SpaceLink *sl)
   if (sfileo->params) {
     sfilen->params = MEM_dupalloc(sfileo->params);
   }
-  if (sfileo->asset_params) {
-    sfilen->asset_params = static_cast<FileAssetSelectParams *>(
-        MEM_dupalloc(sfileo->asset_params));
-  }
 
   sfilen->folder_histories = folder_history_list_duplicate(&sfileo->folder_histories);
 
@@ -234,12 +229,6 @@ static void file_refresh(const bContext *C, ScrArea *area)
   filelist_setrecursion(sfile->files, params->recursion_level);
   filelist_setsorting(sfile->files, params->sort, params->flag & FILE_SORT_INVERT);
 
-  const bool show_assets_online = asset_params && ELEM(asset_params->asset_access,
-                                                       AssetAccess::OnlineAndOffline,
-                                                       AssetAccess::OnlyOnline);
-  const bool show_assets_offline = asset_params && ELEM(asset_params->asset_access,
-                                                        AssetAccess::OnlineAndOffline,
-                                                        AssetAccess::OnlyOffline);
   filelist_setfilter_options(
       sfile->files,
       (params->flag & FILE_FILTER) != 0,
@@ -247,9 +236,6 @@ static void file_refresh(const bContext *C, ScrArea *area)
       true, /* Just always hide parent, prefer to not add an extra user option for this. */
       params->filter,
       params->filter_id,
-      false, /* filter_assets_only */
-      false, /* filter_assets_hide_online */
-      false, /* filter_assets_hide_offline */
       params->filter_glob,
       params->filter_search);
   /* Update the active indices of bookmarks & co. */
@@ -369,11 +355,6 @@ static void file_listener(const wmSpaceTypeListenerParams *listener_params)
             ED_area_tag_refresh(area);
           }
           break;
-        case ND_SPACE_ASSET_PARAMS:
-          if (sfile->browse_mode == FILE_BROWSE_MODE_ASSETS) {
-            ED_area_tag_refresh(area);
-          }
-          break;
         case ND_SPACE_CHANGED:
           /* If the space was just turned into a file/asset browser, the file-list may need to be
            * updated to reflect latest changes in main data. */
@@ -389,36 +370,10 @@ static void file_listener(const wmSpaceTypeListenerParams *listener_params)
     case NC_ID: {
       switch (wmn->action) {
         case NA_RENAME: {
-          const ID *active_file_id = ED_fileselect_active_asset_get(sfile);
-          /* If a renamed ID is active in the file browser, update scrolling to keep it in view. */
-          if (active_file_id && (wmn->reference == active_file_id)) {
-            FileSelectParams *params = ED_fileselect_get_active_params(sfile);
-            params->rename_id = active_file_id;
-            file_params_invoke_rename_postscroll(
-                static_cast<wmWindowManager *>(G_MAIN->wm.first), listener_params->window, sfile);
-          }
-
           /* Force list to update sorting (with a full reset for now). */
           file_reset_filelist_showing_main_data(area, sfile);
           break;
         }
-      }
-      break;
-    }
-    case NC_ASSET: {
-      switch (wmn->action) {
-        case NA_SELECTED:
-        case NA_ACTIVATED:
-          ED_area_tag_refresh(area);
-          break;
-        case NA_ADDED:
-        case NA_REMOVED:
-        case NA_EDITED:
-          file_reset_filelist_showing_main_data(area, sfile);
-          break;
-        case NA_DOWNLOAD_FINISHED:
-          ED_area_tag_redraw(area);
-          break;
       }
       break;
     }
@@ -648,8 +603,6 @@ static void file_keymap(wmKeyConfig *keyconf)
 
 static bool file_region_poll(const RegionPollParams *params)
 {
-  const SpaceFile *sfile = static_cast<SpaceFile *>(params->area->spacedata.first);
-  /* Always visible except when browsing assets. */
   UNUSED_VARS(params);
   return true;
 }
@@ -893,25 +846,8 @@ static void file_space_blend_read_data(BlendDataReader *reader, SpaceLink *sl)
   sfile->runtime = nullptr;
   sfile->browse_mode = FILE_BROWSE_MODE_FILES;
   BLO_read_struct(reader, FileSelectParams, &sfile->params);
-  BLO_read_struct(reader, FileAssetSelectParams, &sfile->asset_params);
   if (sfile->params) {
     sfile->params->rename_id = nullptr;
-  }
-  if (sfile->asset_params) {
-    sfile->asset_params->base_params.rename_id = nullptr;
-    /* Code (file-browser etc.) asserts that this setting is one of the currently known values.
-     * So fall back to #FILE_ASSET_IMPORT_FOLLOW_PREFS if it is not
-     * (e.g. because of forward-compatibility while reading a blend-file from the future). */
-    switch (eFileAssetImportMethod(sfile->asset_params->import_method)) {
-      case FILE_ASSET_IMPORT_LINK:
-      case FILE_ASSET_IMPORT_APPEND:
-      case FILE_ASSET_IMPORT_APPEND_REUSE:
-      case FILE_ASSET_IMPORT_FOLLOW_PREFS:
-      case FILE_ASSET_IMPORT_PACK:
-        break;
-      default:
-        sfile->asset_params->import_method = FILE_ASSET_IMPORT_FOLLOW_PREFS;
-    }
   }
 }
 
@@ -931,9 +867,6 @@ static void file_space_blend_write(BlendWriter *writer, SpaceLink *sl)
   writer->write_struct_cast<SpaceFile>(sl);
   if (sfile->params) {
     writer->write_struct(sfile->params);
-  }
-  if (sfile->asset_params) {
-    writer->write_struct(sfile->asset_params);
   }
 }
 
