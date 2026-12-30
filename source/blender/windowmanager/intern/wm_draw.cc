@@ -43,7 +43,6 @@
 
 #include "ED_node.hh"
 #include "ED_screen.hh"
-#include "ED_view3d.hh"
 
 #include "GPU_batch_presets.hh"
 #include "GPU_capabilities.hh"
@@ -58,7 +57,10 @@
 
 #include "PRF_profile.hh"
 
-#include "RE_engine.h"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_view3d.hh"
+#  include "RE_engine.h"
+#endif
 
 #include "WM_api.hh"
 #include "WM_toolsystem.hh"
@@ -445,6 +447,7 @@ static bool wm_draw_region_stereo_set(Main *bmain,
       }
       break;
     }
+#ifndef WITH_NETLIST_MINIMAL
     case SPACE_VIEW3D: {
       if (region->regiontype == RGN_TYPE_WINDOW) {
         View3D *v3d = static_cast<View3D *>(area->spacedata.first);
@@ -467,6 +470,7 @@ static bool wm_draw_region_stereo_set(Main *bmain,
       }
       break;
     }
+#endif
     case SPACE_NODE: {
       if (region->regiontype == RGN_TYPE_WINDOW) {
         SpaceNode *snode = static_cast<SpaceNode *>(area->spacedata.first);
@@ -534,6 +538,7 @@ static void wm_region_test_render_do_draw(const Scene *scene,
                                           ScrArea *area,
                                           ARegion *region)
 {
+#ifndef WITH_NETLIST_MINIMAL
   /* Tag region for redraw from render engine preview running inside of it. */
   if (area->spacetype == SPACE_VIEW3D && region->regiontype == RGN_TYPE_WINDOW) {
     RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
@@ -558,9 +563,12 @@ static void wm_region_test_render_do_draw(const Scene *scene,
       ED_region_tag_redraw_no_rebuild(region);
     }
   }
+#else
+  UNUSED_VARS(scene, depsgraph, area, region);
+#endif
 }
 
-#ifdef WITH_XR_OPENXR
+#if defined(WITH_XR_OPENXR) && !defined(WITH_NETLIST_MINIMAL)
 static void wm_region_test_xr_do_draw(const wmWindowManager *wm,
                                       const ScrArea *area,
                                       ARegion *region)
