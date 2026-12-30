@@ -32,7 +32,9 @@
 
 #include "BLT_translation.hh"
 
-#include "ED_image.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_image.hh"
+#endif
 
 
 
@@ -72,12 +74,14 @@ static bool wm_set_working_space_check_safe(bContext *C, wmOperator *op)
     return false;
   }
 
+#ifndef WITH_NETLIST_MINIMAL
   if (ED_image_should_save_modified(bmain)) {
     BKE_report(op->reports,
                RPT_WARNING,
                RPT_("Can't change working space with modified images, save them first"));
     return false;
   }
+#endif
 
   return true;
 }
