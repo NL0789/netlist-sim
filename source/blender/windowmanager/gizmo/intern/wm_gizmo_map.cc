@@ -23,7 +23,9 @@
 
 #include "ED_screen.hh"
 #include "ED_select_utils.hh"
-#include "ED_view3d.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_view3d.hh"
+#endif
 
 #include "GPU_framebuffer.hh"
 #include "GPU_matrix.hh"
@@ -524,6 +526,7 @@ void WM_gizmomap_draw(wmGizmoMap *gzmap,
   BLI_assert(draw_gizmos.is_empty());
 }
 
+#ifndef WITH_NETLIST_MINIMAL
 static void gizmo_draw_select_3d_loop(const bContext *C,
                                       wmGizmo **visible_gizmos,
                                       const int visible_gizmos_len,
@@ -772,6 +775,19 @@ static wmGizmo *gizmo_find_intersected_3d(bContext *C,
 
   return result;
 }
+
+#else
+/* The Netlist-only editor set has no 3D View or 3D gizmo types. */
+static wmGizmo *gizmo_find_intersected_3d(bContext * /*C*/,
+                                          const int /*co*/[2],
+                                          wmGizmo ** /*visible_gizmos*/,
+                                          const int /*visible_gizmos_len*/,
+                                          int *r_part)
+{
+  *r_part = 0;
+  return nullptr;
+}
+#endif
 
 bool wm_gizmomap_highlight_pending(const wmGizmoMap *gzmap)
 {
