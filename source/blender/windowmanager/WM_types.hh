@@ -1259,11 +1259,6 @@ using wmPaintCursorDraw = void (*)(bContext *C,
 
 enum eWM_DragDataType : int8_t {
   WM_DRAG_ID,
-  WM_DRAG_ASSET,
-  /** The user is dragging multiple assets. This is only supported in few specific cases, proper
-   * multi-item support for dragging isn't supported well yet. Therefore this is kept separate from
-   * #WM_DRAG_ASSET. */
-  WM_DRAG_ASSET_LIST,
   WM_DRAG_RNA,
   WM_DRAG_PATH,
   WM_DRAG_NAME,
@@ -1277,7 +1272,6 @@ enum eWM_DragDataType : int8_t {
   WM_DRAG_STRING,
   WM_DRAG_COLOR,
   WM_DRAG_DATASTACK,
-  WM_DRAG_ASSET_CATALOG,
   WM_DRAG_GREASE_PENCIL_LAYER,
   WM_DRAG_GREASE_PENCIL_GROUP,
   WM_DRAG_NODE_TREE_INTERFACE,
@@ -1297,34 +1291,6 @@ struct wmDragID {
   wmDragID *next, *prev;
   ID *id;
   ID *from_parent;
-};
-
-struct wmDragAsset {
-  const asset_system::AssetRepresentation *asset;
-  AssetImportSettings import_settings;
-};
-
-struct wmDragAssetCatalog {
-  bUUID drag_catalog_id;
-};
-
-/**
- * For some specific cases we support dragging multiple assets (#WM_DRAG_ASSET_LIST). There is no
- * proper support for dragging multiple items in the `wmDrag`/`wmDrop` API yet, so this is really
- * just to enable specific features for assets.
- *
- * This struct basically contains a tagged union to either store a local ID pointer, or information
- * about an externally stored asset.
- */
-struct wmDragAssetListItem {
-  wmDragAssetListItem *next, *prev;
-
-  union {
-    ID *local_id;
-    wmDragAsset *external_info;
-  } asset_data;
-
-  bool is_external;
 };
 
 struct wmDragPath {
@@ -1402,8 +1368,6 @@ struct wmDrag {
 
   /** List of wmDragIDs, all are guaranteed to have the same ID type. */
   ListBaseT<wmDragID> ids;
-  /** List of `wmDragAssetListItem`s. */
-  ListBaseT<wmDragAssetListItem> asset_items;
 };
 
 /**
