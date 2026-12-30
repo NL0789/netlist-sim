@@ -15,7 +15,6 @@
 struct BlendHandle;
 namespace blender {
 
-struct AssetLibraryReference;
 struct bContext;
 struct FileIndexerType;
 struct FileList;
@@ -24,10 +23,6 @@ struct ID;
 struct ImBuf;
 struct bUUID;
 struct wmWindowManager;
-namespace asset_system {
-class AssetLibrary;
-class AssetRepresentation;
-}  // namespace asset_system
 
 struct FileDirEntry;
 
@@ -56,27 +51,12 @@ void filelist_setfilter_options(FileList *filelist,
                                 uint64_t filter_id,
                                 const char *filter_glob,
                                 const char *filter_search);
-/**
- * Set the indexer to be used by the filelist.
- *
- * The given indexer allocation should be handled by the caller or defined statically.
- */
-void filelist_remote_asset_library_refresh_online_assets_status(
-    const FileList *filelist, StringRef remote_url, StringRef absolute_downloaded_file);
-void filelist_set_asset_include_online(FileList *filelist, bool show_online_assets);
-/**
- * \param catalog_id: The catalog that should be filtered by if \a catalog_visibility is
- * #FILE_SHOW_ASSETS_FROM_CATALOG. May be NULL otherwise.
- */
-void filelist_setlibrary(FileList *filelist, const AssetLibraryReference *asset_library_ref);
-
 void filelist_init_icons();
 void filelist_free_icons();
 void filelist_file_get_full_path(const FileList *filelist,
                                  const FileDirEntry *file,
                                  char r_filepath[/*FILE_MAX_LIBEXTRA*/ 1282]);
 bool filelist_file_is_preview_pending(const FileList *filelist, const FileDirEntry *file);
-void filelist_online_asset_preview_request(const bContext *C, FileDirEntry *entry);
 ImBuf *filelist_file_get_preview_image(const FileDirEntry *file);
 ImBuf *filelist_geticon_special_file_image_ex(const FileDirEntry *file);
 /**
@@ -86,18 +66,10 @@ ImBuf *filelist_geticon_special_file_image_ex(const FileDirEntry *file);
 ImBuf *filelist_geticon_special_file_image(FileList *filelist, int index);
 int filelist_geticon_file_type(FileList *filelist, int index, bool is_main);
 
-/**
- * \param is_from_global_asset_list: Set to indicate that the file list is owned by the
- *    #ED_asset_list.hh API (global storage to load and store assets globally), not by an
- *    Asset/File Browser.
- */
-FileList *filelist_new(short type, bool is_from_global_asset_list = false);
+FileList *filelist_new(short type);
 void filelist_settype(FileList *filelist, short type);
 void filelist_clear(FileList *filelist);
-void filelist_clear_ex(FileList *filelist,
-                       bool do_asset_library,
-                       bool do_cache,
-                       bool do_selection);
+void filelist_clear_ex(FileList *filelist, bool do_cache, bool do_selection);
 /**
  * A "smarter" version of #filelist_clear() that calls partial clearing based on the filelist
  * force-reset flags.
@@ -155,8 +127,6 @@ ID *filelist_file_get_id(const FileDirEntry *file);
  * Same as #filelist_file_get_id(), but gets the file by index (doesn't require the file to be
  * cached, uses #FileListInternEntry only). */
 ID *filelist_entry_get_id(const FileList *filelist, int index);
-asset_system::AssetRepresentation *filelist_entry_get_asset_representation(
-    const FileList *filelist, const int index);
 /**
  * Get the #FileDirEntry.relpath value without requiring the #FileDirEntry to be available (doesn't
  * require the file to be cached, uses #FileListInternEntry only).
@@ -173,7 +143,6 @@ bool filelist_file_cache_block(FileList *filelist, int index);
 bool filelist_needs_force_reset(const FileList *filelist);
 void filelist_tag_force_reset(FileList *filelist);
 void filelist_tag_force_reset_mainfiles(FileList *filelist);
-void filelist_tag_reload_asset_library(FileList *filelist);
 bool filelist_pending(const FileList *filelist);
 bool filelist_needs_reset_on_main_changes(const FileList *filelist);
 bool filelist_is_ready(const FileList *filelist);
@@ -209,8 +178,6 @@ void filelist_entry_parent_select_set(FileList *filelist,
                                       FileCheckType check);
 
 void filelist_setrecursion(FileList *filelist, int recursion_level);
-
-asset_system::AssetLibrary *filelist_asset_library(FileList *filelist);
 
 BlendHandle *filelist_lib(FileList *filelist);
 /**
