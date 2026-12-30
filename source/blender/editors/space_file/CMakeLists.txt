@@ -79,7 +79,6 @@ set(LIB
   PRIVATE bf::intern::clog
   PRIVATE bf::intern::guardedalloc
   PRIVATE bf::intern::atomic
-  PRIVATE bf::render
   PRIVATE bf::windowmanager
 )
 
