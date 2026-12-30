@@ -110,7 +110,6 @@ set(LIB
   PRIVATE bf::animrig
   PRIVATE bf::nodes
   bf_intern_ghost
-  bf_compositor
   PRIVATE bf::dependencies::optional::ffmpeg
   PRIVATE bf::dependencies::optional::audaspace
 )
