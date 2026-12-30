@@ -107,7 +107,6 @@ set(LIB
   PRIVATE bf::intern::clog
   PRIVATE bf::intern::guardedalloc
   PRIVATE bf::intern::profile
-  PRIVATE bf::animrig
   PRIVATE bf::nodes
   bf_intern_ghost
   PRIVATE bf::dependencies::optional::ffmpeg
