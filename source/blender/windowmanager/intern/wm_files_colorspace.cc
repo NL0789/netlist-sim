@@ -33,12 +33,8 @@
 #include "BLT_translation.hh"
 
 #include "ED_image.hh"
-#include "ED_render.hh"
 
-#include "RE_pipeline.h"
 
-#include "SEQ_prefetch.hh"
-#include "SEQ_relations.hh"
 
 #include "WM_api.hh"
 #include "WM_types.hh"
@@ -102,9 +98,11 @@ static wmOperatorStatus wm_set_working_color_space_exec(bContext *C, wmOperator 
     return OPERATOR_CANCELLED;
   }
 
+#ifndef WITH_NETLIST_MINIMAL
   /* Stop all viewport renders. */
   ED_render_engine_changed(bmain, true);
   RE_FreeAllPersistentData();
+#endif
 
   /* Change working space. */
   IMB_colormanagement_working_space_set_from_name(working_space);
@@ -120,6 +118,7 @@ static wmOperatorStatus wm_set_working_color_space_exec(bContext *C, wmOperator 
   STRNCPY(bmain->colorspace.scene_linear_name, working_space);
   bmain->colorspace.scene_linear_to_xyz = colorspace::scene_linear_to_xyz;
 
+#ifndef WITH_NETLIST_MINIMAL
   /* Free all render, compositor and sequencer caches. */
   RE_FreeAllRenderResults();
   RE_FreeInteractiveCompositorRenders();
@@ -127,6 +126,7 @@ static wmOperatorStatus wm_set_working_color_space_exec(bContext *C, wmOperator 
   for (Scene &scene : bmain->scenes) {
     seq::cache_cleanup(&scene, seq::CacheCleanup::All);
   }
+#endif
 
   /* Free all images, they may have scene linear float buffers. */
   for (Image &image : bmain->images) {
