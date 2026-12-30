@@ -1092,7 +1092,6 @@ void ED_spacetype_file()
   art->init = file_tools_region_init;
   art->draw = file_tools_region_draw;
   BLI_addhead(&st->regiontypes, art);
-  file_tools_region_panels_register(art);
 
   /* regions: tool properties */
   art = MEM_new_zeroed<ARegionType>("spacetype file operator region");
