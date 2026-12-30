@@ -182,7 +182,6 @@ struct FileListFilter {
   char filter_search[66]; /* + 2 for heading/trailing implicit '*' wildcards. */
   short flags;
 
-  ed::asset_browser::AssetCatalogFilterSettings *asset_catalog_filter;
 };
 
 /** #FileListFilter.flags */
@@ -311,7 +310,6 @@ const char *fileentry_uiname(const char *root, FileListInternEntry *entry, char 
 
 bool filelist_intern_entry_is_main_file(const FileListInternEntry *intern_entry);
 
-void prepare_filter_asset_library(const FileList *filelist, FileListFilter *filter);
 
 /** \return true when the file should be in the result set, false if it should be filtered out. */
 bool is_filtered_file(FileListInternEntry *file, const char * /*root*/, FileListFilter *filter);
