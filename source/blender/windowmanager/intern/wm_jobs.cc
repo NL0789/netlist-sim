@@ -89,9 +89,7 @@ struct wmJob {
   void (*update)(void *);
   /**
    * Optional, called for each timer step while the job is running. Can be used to send messages to
-   * the running job. For example, online asset library loading uses this to get status updates
-   * from the downloader to the loading job, like that it's done downloading some files that are
-   * now ready to be processed.
+   * the running job, such as reporting progress or completion to the main thread.
    *
    * Should be used for messaging to the job only, must _not_ be used to modify the running job,
    * like changing the timer, replacing the custom data pointer, etc.
