@@ -92,7 +92,9 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
-#include "RE_pipeline.h"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "RE_pipeline.h"
+#endif
 
 namespace blender {
 
@@ -837,7 +839,9 @@ void wm_event_do_notifiers(bContext *C)
 
   wm_event_do_refresh_wm_and_depsgraph(C);
 
+#ifndef WITH_NETLIST_MINIMAL
   RE_FreeUnusedGPUResources();
+#endif
 
   /* Status bar. */
   if (wm->runtime->winactive) {
