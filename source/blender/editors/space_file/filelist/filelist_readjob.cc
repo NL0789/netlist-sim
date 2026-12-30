@@ -70,8 +70,6 @@ static void filelist_readjob_startjob(void *flrjv, wmJobWorkerStatus *worker_sta
     flrj->tmp_filelist->libfiledata = nullptr;
     flrj->tmp_filelist->filelist_cache = nullptr;
     flrj->tmp_filelist->selection_state = nullptr;
-    flrj->tmp_filelist->asset_library_ref = nullptr;
-    flrj->tmp_filelist->filter_data.asset_catalog_filter = nullptr;
   }
 
   flrj->tmp_filelist->read_job_fn(
@@ -102,10 +100,6 @@ static void filelist_readjob_update(void *flrjv)
       flrj->tmp_filelist->filelist.entries_num = 0;
     }
 
-    if (flrj->tmp_filelist->asset_library) {
-      flrj->filelist->asset_library = flrj->tmp_filelist->asset_library;
-    }
-
     /* Important for partial reads: Copy increased UID counter back to the real list. */
     fl_intern->curr_uid = std::max(flrj->tmp_filelist->filelist_intern.curr_uid,
                                    fl_intern->curr_uid);
@@ -113,8 +107,8 @@ static void filelist_readjob_update(void *flrjv)
 
   if (new_entries_num) {
     /* Do not clear selection cache, we can assume already 'selected' UIDs are still valid! Keep
-     * the asset library data we just read. */
-    filelist_clear_ex(flrj->filelist, false, true, false);
+ */
+    filelist_clear_ex(flrj->filelist, true, false);
 
     flrj->filelist->flags |= (FL_NEED_SORTING | FL_NEED_FILTERING);
   }
@@ -165,23 +159,9 @@ static void filelist_readjob_free(void *flrjv)
   MEM_delete(flrj);
 }
 
-static eWM_JobType filelist_jobtype_get(const FileList *filelist)
+static eWM_JobType filelist_jobtype_get(const FileList * /*filelist*/)
 {
-  if (filelist->tags & FILELIST_TAGS_FROM_GLOBAL_ASSET_LIST) {
-    BLI_assert(filelist->asset_library_ref != nullptr);
-    return WM_JOB_TYPE_ASSET_LIBRARY_GLOBAL_LISTING_LOAD;
-  }
-  if (filelist->asset_library_ref) {
-    return WM_JOB_TYPE_ASSET_LIBRARY_LOAD;
-  }
   return WM_JOB_TYPE_FILESEL_READDIR;
-}
-
-/* TODO(Julian): This is temporary, because currently the job system identifies jobs to suspend by
- * the startjob callback, rather than the type. See PR #123033. */
-static void assetlibrary_readjob_startjob(void *flrjv, wmJobWorkerStatus *worker_status)
-{
-  filelist_readjob_startjob(flrjv, worker_status);
 }
 
 static void filelist_readjob_start_ex(FileList *filelist,
@@ -208,14 +188,10 @@ static void filelist_readjob_start_ex(FileList *filelist,
   {
     flrj->only_main_data = true;
   }
-  if (filelist->flags & FL_RELOAD_ASSET_LIBRARY) {
-    flrj->reload_asset_library = true;
-  }
   BKE_reports_init(&flrj->reports, RPT_STORE | RPT_PRINT);
   BKE_report_print_level_set(&flrj->reports, RPT_WARNING);
 
-  filelist->flags &= ~(FL_FORCE_RESET | FL_FORCE_RESET_MAIN_FILES | FL_RELOAD_ASSET_LIBRARY |
-                       FL_IS_READY);
+  filelist->flags &= ~(FL_FORCE_RESET | FL_FORCE_RESET_MAIN_FILES | FL_IS_READY);
   filelist->flags |= FL_IS_PENDING;
 
   /* The file list type may not support threading so execute immediately. Same when only rereading
@@ -239,16 +215,14 @@ static void filelist_readjob_start_ex(FileList *filelist,
   wm_job = WM_jobs_get(CTX_wm_manager(C),
                        CTX_wm_window(C),
                        filelist,
-                       filelist->asset_library_ref ? "Loading Asset Library..." :
-                                                     "Listing directories...",
+                       "Listing directories...",
                        WM_JOB_PROGRESS,
                        filelist_jobtype_get(filelist));
   WM_jobs_customdata_set(wm_job, flrj, filelist_readjob_free);
   WM_jobs_timer(
       wm_job, 0.01, space_notifier, space_notifier | NA_JOB_FINISHED, filelist_readjob_timer_step);
   WM_jobs_callbacks(wm_job,
-                    filelist->asset_library_ref ? assetlibrary_readjob_startjob :
-                                                  filelist_readjob_startjob,
+                    filelist_readjob_startjob,
                     filelist_readjob_initjob,
                     filelist_readjob_update,
                     filelist_readjob_endjob);
