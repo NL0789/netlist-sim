@@ -476,9 +476,6 @@ set(LIB
   PUBLIC bf::dependencies::fmt
 )
 
-if(NOT WITH_NETLIST_MINIMAL)
-  list(APPEND LIB PRIVATE bf::nodes::shader)
-endif()
 
 blender_add_lib(bf_rna "${SRC}" "${INC}" "${INC_SYS}" "${LIB}")
 
