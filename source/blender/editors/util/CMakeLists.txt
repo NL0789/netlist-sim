@@ -38,7 +38,6 @@ set(SRC
   ../include/ED_curves.hh
   ../include/ED_curves_sculpt.hh
   ../include/ED_datafiles.h
-  ../include/ED_file_indexer.hh
   ../include/ED_fileselect.hh
   ../include/ED_geometry.hh
   ../include/ED_gizmo_library.hh
