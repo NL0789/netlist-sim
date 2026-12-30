@@ -42,7 +42,6 @@
 #include "GPU_state.hh"
 #include "GPU_uniform_buffer.hh"
 
-#include "DRW_engine.hh"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
