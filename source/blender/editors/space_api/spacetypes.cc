@@ -22,7 +22,6 @@
 #include "UI_interface.hh"
 #include "UI_view2d.hh"
 
-#include "ED_asset.hh"
 #include "ED_fileselect.hh"
 #include "ED_node.hh"
 #include "ED_screen.hh"
@@ -48,7 +47,6 @@ void ED_spacetypes_init()
   /* Register only the shared operators required by the retained editors. */
   ED_operatortypes_workspace();
   ED_operatortypes_screen();
-  asset::operatortypes_asset();
   ED_operatortypes_edutils();
 
   ui::ED_operatortypes_view2d();
