@@ -37,7 +37,9 @@
 #include "WM_api.hh"
 #include "WM_types.hh"
 
-#include "ED_clip.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_clip.hh"
+#endif
 #include "ED_node.hh"
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
@@ -2085,7 +2087,9 @@ void ED_update_for_newframe(Main *bmain, Depsgraph *depsgraph)
     DEG_id_tag_update(&scene->id, ID_RECALC_SYNC_TO_EVAL | ID_RECALC_PARAMETERS);
   }
 
+#ifndef WITH_NETLIST_MINIMAL
   ED_clip_update_frame(bmain, scene->r.cfra);
+#endif
 
   /* this function applies the changes too */
   BKE_scene_graph_update_for_newframe(depsgraph);
