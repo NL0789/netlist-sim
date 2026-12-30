@@ -16,7 +16,6 @@
 #include "DNA_object_types.h"
 #include "DNA_scene_types.h"
 #include "DNA_screen_types.h"
-#include "DNA_sequence_types.h"
 #include "DNA_space_types.h"
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
@@ -43,10 +42,6 @@
 #include "ED_clip.hh"
 #include "ED_gpencil_legacy.hh"
 
-#include "SEQ_channels.hh"
-#include "SEQ_select.hh"
-#include "SEQ_sequencer.hh"
-#include "SEQ_transform.hh"
 
 #include "UI_interface.hh"
 #include "WM_api.hh"
@@ -110,11 +105,6 @@ const char *screen_context_dir[] = {
     "ui_list",
     "property",
     "asset_library_reference",
-    "active_strip",
-    "strips",
-    "selected_strips",
-    "selected_editable_strips",
-    "sequencer_scene",
     nullptr,
 };
 
@@ -1111,84 +1101,6 @@ static eContextResult screen_ctx_ui_list(const bContext *C, bContextDataResult *
   return CTX_RESULT_NO_DATA;
 }
 
-static eContextResult screen_ctx_active_strip(const bContext *C, bContextDataResult *result)
-{
-  Scene *scene = CTX_data_sequencer_scene(C);
-  if (!scene) {
-    return CTX_RESULT_NO_DATA;
-  }
-  Strip *strip = seq::select_active_get(scene);
-  if (strip) {
-    CTX_data_pointer_set(result, &scene->id, RNA_Strip, strip);
-    return CTX_RESULT_OK;
-  }
-  return CTX_RESULT_NO_DATA;
-}
-static eContextResult screen_ctx_strips(const bContext *C, bContextDataResult *result)
-{
-  Scene *scene = CTX_data_sequencer_scene(C);
-  if (!scene) {
-    return CTX_RESULT_NO_DATA;
-  }
-  Editing *ed = seq::editing_get(scene);
-  if (ed) {
-    for (Strip &strip : *ed->current_strips()) {
-      CTX_data_list_add(result, &scene->id, RNA_Strip, &strip);
-    }
-    CTX_data_type_set(result, ContextDataType::Collection);
-    return CTX_RESULT_OK;
-  }
-  return CTX_RESULT_NO_DATA;
-}
-static eContextResult screen_ctx_selected_strips(const bContext *C, bContextDataResult *result)
-{
-  Scene *scene = CTX_data_sequencer_scene(C);
-  if (!scene) {
-    return CTX_RESULT_NO_DATA;
-  }
-  Editing *ed = seq::editing_get(scene);
-  if (ed) {
-    for (Strip &strip : *ed->current_strips()) {
-      if (strip.flag & SEQ_SELECT) {
-        CTX_data_list_add(result, &scene->id, RNA_Strip, &strip);
-      }
-    }
-    CTX_data_type_set(result, ContextDataType::Collection);
-    return CTX_RESULT_OK;
-  }
-  return CTX_RESULT_NO_DATA;
-}
-static eContextResult screen_ctx_selected_editable_strips(const bContext *C,
-                                                          bContextDataResult *result)
-{
-  Scene *scene = CTX_data_sequencer_scene(C);
-  if (!scene) {
-    return CTX_RESULT_NO_DATA;
-  }
-  Editing *ed = seq::editing_get(scene);
-  if (ed == nullptr) {
-    return CTX_RESULT_NO_DATA;
-  }
-
-  const ListBaseT<SeqTimelineChannel> *channels = seq::channels_displayed_get(ed);
-  for (Strip &strip : *ed->current_strips()) {
-    if (strip.flag & SEQ_SELECT && !seq::transform_is_locked(channels, &strip)) {
-      CTX_data_list_add(result, &scene->id, RNA_Strip, &strip);
-    }
-  }
-  CTX_data_type_set(result, ContextDataType::Collection);
-  return CTX_RESULT_OK;
-}
-static eContextResult screen_ctx_sequencer_scene(const bContext *C, bContextDataResult *result)
-{
-  Scene *scene = CTX_data_sequencer_scene(C);
-  if (scene) {
-    CTX_data_id_pointer_set(result, &scene->id);
-    return CTX_RESULT_OK;
-  }
-  return CTX_RESULT_NO_DATA;
-}
-
 /* Registry of context callback functions. */
 
 using context_callback = eContextResult (*)(const bContext *C, bContextDataResult *result);
@@ -1245,11 +1157,6 @@ static const Map<StringRef, context_callback> &ensure_ed_screen_context_function
     map.add("asset_library_reference", screen_ctx_asset_library);
     map.add("ui_list", screen_ctx_ui_list);
     map.add("property", screen_ctx_property);
-    map.add("active_strip", screen_ctx_active_strip);
-    map.add("strips", screen_ctx_strips);
-    map.add("selected_strips", screen_ctx_selected_strips);
-    map.add("selected_editable_strips", screen_ctx_selected_editable_strips);
-    map.add("sequencer_scene", screen_ctx_sequencer_scene);
     return map;
   }();
   return screen_context_functions;
