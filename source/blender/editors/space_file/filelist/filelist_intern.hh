@@ -9,7 +9,6 @@
 #pragma once
 
 #include <cstdint>
-#include <memory>
 
 #include "BLI_fileops.h"
 #include "BLI_map.hh"
@@ -27,7 +26,6 @@ namespace blender {
 
 using FileUID = uint32_t;
 
-struct AssetLibraryReference;
 struct FileDirEntry;
 struct FileIndexerType;
 struct ID;
@@ -35,13 +33,6 @@ struct PreviewImage;
 struct ThreadQueue;
 struct TaskPool;
 
-namespace asset_system {
-class AssetLibrary;
-class AssetRepresentation;
-}  // namespace asset_system
-namespace ed::asset_browser {
-class AssetCatalogFilterSettings;
-}
 
 /* ------------------FILELIST------------------------ */
 
@@ -75,15 +66,6 @@ struct FileListInternEntry {
     PreviewImage *preview_image = nullptr;
   } local_data;
 
-  /**
-   * References an asset in the asset library storage.
-   * The file list inserts this asset representation into the library, and removes it again when
-   * the file list is destructed. In that sense it manages the asset but doesn't own it.
-   *
-   * Weak pointer so access is protected in case the asset library gets destructed externally.
-   */
-  std::weak_ptr<asset_system::AssetRepresentation> asset;
-
   /* See #FILE_ENTRY_BLENDERLIB_NO_PREVIEW. */
   bool blenderlib_has_no_preview = false;
 
@@ -91,22 +73,6 @@ struct FileListInternEntry {
   eFileAttributes attributes = eFileAttributes(0);
   BLI_stat_t st = {0};
 
-  /**
-   * Be careful not to use the returned asset pointer in a context where it might be dangling, e.g.
-   * because the file list or the asset library were destroyed.
-   */
-  asset_system::AssetRepresentation *get_asset() const
-  {
-    if (std::shared_ptr<asset_system::AssetRepresentation> asset_ptr = asset.lock()) {
-      /* Returning a raw pointer from a shared pointer and destructing the shared pointer
-       * immediately afterwards isn't entirely clean. But it's just a way to get the raw pointer
-       * from the weak pointer. Nothing should free the asset in the asset library meanwhile, so
-       * this should be fine really. */
-      BLI_assert(asset_ptr.use_count() > 1);
-      return asset_ptr.get();
-    }
-    return nullptr;
-  }
 };
 
 struct FileListIntern {
@@ -198,8 +164,6 @@ struct FileList {
 
   eFileSelectType type;
   /* The library this list was created for. Stored here so we know when to re-read. */
-  AssetLibraryReference *asset_library_ref;
-  asset_system::AssetLibrary *asset_library; /* Non-owning. */
 
   short flags;
 
@@ -270,10 +234,6 @@ enum {
   FL_NEED_SORTING = 1 << 4,
   FL_NEED_FILTERING = 1 << 5,
   FL_SORT_INVERT = 1 << 6,
-  /** Trigger a call to #AS_asset_library_load() to update asset catalogs (won't reload the actual
-   * assets) */
-  FL_RELOAD_ASSET_LIBRARY = 1 << 7,
-  FL_ASSETS_INCLUDE_ONLINE = 1 << 8,
 };
 
 /** #FileList.tags */
@@ -286,9 +246,6 @@ enum FileListTags {
   FILELIST_TAGS_APPLY_FUZZY_SEARCH = (1 << 1),
   /** The file list type is not thread-safe. */
   FILELIST_TAGS_NO_THREADS = (1 << 2),
-  /** The file list is owned by the #ED_asset_list.hh API (global storage to load and store assets
-   * globally), not the Asset Browser. */
-  FILELIST_TAGS_FROM_GLOBAL_ASSET_LIST = 1 << 3,
 };
 
 enum class SpecialFileImages {
@@ -310,14 +267,7 @@ bool filelist_intern_entry_is_main_file(const FileListInternEntry *intern_entry)
 
 /** \return true when the file should be in the result set, false if it should be filtered out. */
 bool is_filtered_file(FileListInternEntry *file, const char * /*root*/, FileListFilter *filter);
-bool is_filtered_asset(FileListInternEntry *file, FileListFilter *filter);
 bool is_filtered_lib(FileListInternEntry *file, const char *root, FileListFilter *filter);
-bool is_filtered_main_assets(FileListInternEntry *file,
-                             const char * /*dir*/,
-                             FileListFilter *filter);
-bool is_filtered_asset_library(FileListInternEntry *file,
-                               const char *root,
-                               FileListFilter *filter);
 
 bool filelist_checkdir_dir(const FileList * /*filelist*/,
                            char dirpath[FILE_MAX_LIBEXTRA],
