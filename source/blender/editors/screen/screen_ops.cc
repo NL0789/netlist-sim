@@ -6296,7 +6296,9 @@ static wmOperatorStatus screen_animation_step_invoke(bContext *C,
 
   /* Since we follow draw-flags, we can't send notifier but tag regions ourselves. */
   if (depsgraph != nullptr) {
+#ifndef WITH_NETLIST_MINIMAL
     ED_update_for_newframe(bmain, depsgraph);
+#endif
 
     /* Updating the frame, and invoking the frame pre/post hooks, can result in the current timer
      * being removed. For example, calling `screen.animation_cancel` inside `frame_change_post`. */
@@ -6338,7 +6340,9 @@ static wmOperatorStatus screen_animation_step_invoke(bContext *C,
     /* Update frame rate info too.
      * NOTE: this may not be accurate enough, since we might need this after modifiers/etc.
      * have been calculated instead of just before updates have been done? */
+#ifndef WITH_NETLIST_MINIMAL
     ED_scene_fps_average_accumulate(scene, U.playback_fps_samples, wt->time_last);
+#endif
   }
 
   /* Recalculate the time-step for the timer now that we've finished calculating this,
@@ -6489,7 +6493,9 @@ void screen_stop_playback(Main *bmain, wmWindowManager *wm, wmWindow *win, bScre
   }
 
   ED_screen_animation_timer_remove(wm, win);
+#ifndef WITH_NETLIST_MINIMAL
   ED_scene_fps_average_clear(scene);
+#endif
   BKE_callback_exec_id_depsgraph(bmain, &scene->id, depsgraph, BKE_CB_EVT_ANIMATION_PLAYBACK_POST);
 
   /* Send a fake mouse-move event so that the active button (the one the mouse hovers over) is
@@ -6561,7 +6567,9 @@ static wmOperatorStatus start_playback(bContext *C, int sync, int mode)
     BKE_sound_play_scene(scene_eval);
   }
 
+#ifndef WITH_NETLIST_MINIMAL
   ED_scene_fps_average_clear(scene);
+#endif
 
   if (screen->animtimer) {
     wmTimer *wt = screen->animtimer;
