@@ -6,7 +6,8 @@
  * \ingroup spfile
  */
 
-#include "AS_asset_library.hh"
+
+#include <optional>
 
 #include "BLI_linklist.h"
 #include "BLI_listbase.h"
@@ -15,7 +16,6 @@
 #include "BLI_string.h"
 #include "BLI_string_utils.hh"
 
-#include "BKE_asset.hh"
 #include "BKE_blendfile.hh"
 #include "BKE_idtype.hh"
 
@@ -377,11 +377,9 @@ enum ListLibOptions {
    * a library needs to be opened. */
   LIST_LIB_RECURSIVE = (1 << 0),
 
-  /* Will only list assets. */
-  LIST_LIB_ASSETS_ONLY = (1 << 1),
 
   /* Add given root as result. */
-  LIST_LIB_ADD_PARENT = (1 << 2),
+  LIST_LIB_ADD_PARENT = (1 << 1),
 };
 ENUM_OPERATORS(ListLibOptions);
 
@@ -401,8 +399,7 @@ void filelist_readjob_list_lib_add_datablock(
     BLODataBlockInfo *datablock_info,
     const bool prefix_relpath_with_group_name,
     const int idcode,
-    const char *group_name,
-    const std::optional<asset_system::OnlineAssetInfo> online_asset_info)
+    const char *group_name)
 {
   FileListInternEntry *entry = MEM_new<FileListInternEntry>(__func__);
   if (prefix_relpath_with_group_name) {
@@ -420,42 +417,6 @@ void filelist_readjob_list_lib_add_datablock(
       entry->attributes |= FILE_ATTR_HIDDEN;
     }
 
-    if (datablock_info->asset_data) {
-
-      entry->typeflag |= FILE_TYPE_ASSET;
-      if (online_asset_info) {
-        entry->typeflag |= FILE_TYPE_ASSET_ONLINE;
-      }
-
-      if (job_params->load_asset_library) {
-        /* We never want to add assets directly to the "All" library, always add to the actually
-         * containing one. */
-        BLI_assert((job_params->load_asset_library->library_type() != ASSET_LIBRARY_ALL));
-
-        /* Take ownership over the asset data (shallow copies into unique_ptr managed memory) to
-         * pass it on to the asset system. */
-        std::unique_ptr metadata = std::make_unique<AssetMetaData>(
-            std::move(*datablock_info->asset_data));
-        MEM_delete(datablock_info->asset_data);
-        /* Give back a non-owning pointer, because the data-block info is still needed (e.g. to
-         * update the asset index). */
-        datablock_info->asset_data = metadata.get();
-        datablock_info->free_asset_data = false;
-
-        entry->asset = online_asset_info ?
-                           job_params->load_asset_library->add_external_online_asset(
-                               entry->relpath,
-                               datablock_info->name,
-                               idcode,
-                               std::move(metadata),
-                               *online_asset_info) :
-                           job_params->load_asset_library->add_external_on_disk_asset(
-                               entry->relpath, datablock_info->name, idcode, std::move(metadata));
-        if (job_params->on_asset_added) {
-          (*job_params->on_asset_added)(*entry->get_asset());
-        }
-      }
-    }
   }
   entry->blentype = idcode;
   BLI_addtail(entries, entry);
@@ -596,7 +557,7 @@ static std::optional<int> filelist_readjob_list_lib(FileListReadJob *job_params,
   if (has_group) {
     const int idcode = groupname_to_code(group);
     LinkNode *datablock_infos = BLO_blendhandle_get_datablock_info(
-        libfiledata, idcode, options & LIST_LIB_ASSETS_ONLY, &datablock_len);
+        libfiledata, idcode, false, &datablock_len);
     filelist_readjob_list_lib_add_datablocks(
         job_params, entries, datablock_infos, false, idcode, group);
     BLO_datablock_info_linklist_free(datablock_infos);
@@ -616,7 +577,7 @@ static std::optional<int> filelist_readjob_list_lib(FileListReadJob *job_params,
       if (options & LIST_LIB_RECURSIVE) {
         int group_datablock_len;
         LinkNode *group_datablock_infos = BLO_blendhandle_get_datablock_info(
-            libfiledata, idcode, options & LIST_LIB_ASSETS_ONLY, &group_datablock_len);
+            libfiledata, idcode, false, &group_datablock_len);
         filelist_readjob_list_lib_add_datablocks(
             job_params, entries, group_datablock_infos, true, idcode, group_name);
         if (use_indexer) {
@@ -759,11 +720,6 @@ void filelist_readjob_recursive_dir_add_items(const bool do_lib,
       if (max_recursion > 0) {
         list_lib_options |= LIST_LIB_RECURSIVE;
       }
-      /* Only load assets when browsing an asset library. For normal file browsing we return all
-       * entries. `FLF_ASSETS_ONLY` filter can be enabled/disabled by the user. */
-      if (job_params->load_asset_library) {
-        list_lib_options |= LIST_LIB_ASSETS_ONLY;
-      }
       std::optional<int> lib_entries_num = filelist_readjob_list_lib(
           job_params, subdir, &entries, list_lib_options, &indexer_runtime);
       if (lib_entries_num) {
@@ -853,33 +809,6 @@ void filelist_readjob_directories_and_libraries(const bool do_lib,
 /** \} */
 
 /* -------------------------------------------------------------------- */
-/** \name Asset library reading
- * \{ */
-
-/**
- * Load asset library data, which currently means loading the asset catalogs for the library.
- */
-void filelist_readjob_load_asset_library_data(FileListReadJob *job_params, bool *do_update)
-{
-  BLI_assert(job_params->filelist->asset_library_ref);
-
-  FileList *filelist = job_params->tmp_filelist; /* Use the thread-safe filelist queue. */
-  *do_update = false;
-
-  /* See if loading is necessary (and then load). */
-  const bool is_force_reload = job_params->reload_asset_library;
-  if (!filelist->asset_library || is_force_reload) {
-    filelist->asset_library = AS_asset_library_load(job_params->current_main,
-                                                    *job_params->filelist->asset_library_ref);
-    job_params->reload_asset_library = false;
-    *do_update = true;
-  }
-
-  /* Not really necessary for this function to do, but otherwise it's up to the caller, and can be
-   * forgotten. */
-  job_params->load_asset_library = filelist->asset_library;
-}
-
 /** \} */
 
 }  // namespace blender
