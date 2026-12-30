@@ -109,7 +109,9 @@
 #include "ED_asset.hh"
 #include "ED_datafiles.h"
 #include "ED_fileselect.hh"
-#include "ED_image.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_image.hh"
+#endif
 #include "ED_screen.hh"
 #include "ED_undo.hh"
 #include "ED_util.hh"
@@ -192,9 +194,44 @@ void WM_file_tag_modified()
   }
 }
 
+#ifdef WITH_NETLIST_MINIMAL
+static bool wm_image_should_save_modified(const Main * /*bmain*/)
+{
+  return false;
+}
+static int wm_image_save_all_modified_info(const Main * /*bmain*/, ReportList * /*reports*/)
+{
+  return 0;
+}
+static bool wm_image_save_all_modified(const bContext * /*C*/, ReportList * /*reports*/)
+{
+  return true;
+}
+static void wm_image_internal_autosave_flush(const Main * /*bmain*/)
+{
+}
+#else
+static bool wm_image_should_save_modified(const Main *bmain)
+{
+  return ED_image_should_save_modified(bmain);
+}
+static int wm_image_save_all_modified_info(const Main *bmain, ReportList *reports)
+{
+  return ED_image_save_all_modified_info(bmain, reports);
+}
+static bool wm_image_save_all_modified(const bContext *C, ReportList *reports)
+{
+  return ED_image_save_all_modified(C, reports);
+}
+static void wm_image_internal_autosave_flush(const Main *bmain)
+{
+  ED_image_internal_autosave_flush(bmain);
+}
+#endif
+
 bool wm_file_or_session_data_has_unsaved_changes(const Main *bmain, const wmWindowManager *wm)
 {
-  return !wm->file_saved || ED_image_should_save_modified(bmain) ||
+  return !wm->file_saved || wm_image_should_save_modified(bmain) ||
          AS_asset_library_has_any_unsaved_catalogs();
 }
 
@@ -2343,7 +2380,7 @@ bool WM_autosave_is_scheduled(wmWindowManager *wm)
 bool WM_autosave_write(wmWindowManager *wm, Main *bmain, ReportList *reports)
 {
   ED_editors_flush_edits(bmain);
-  ED_image_internal_autosave_flush(bmain);
+  wm_image_internal_autosave_flush(bmain);
 
   char filepath[FILE_MAX];
   wm_autosave_location(filepath);
@@ -3494,7 +3531,7 @@ static wmOperatorStatus wm_revert_mainfile_invoke(bContext *C,
                                                   const wmEvent * /*event*/)
 {
   std::string message = IFACE_("Any unsaved changes will be lost.");
-  if (ED_image_should_save_modified(CTX_data_main(C))) {
+  if (wm_image_should_save_modified(CTX_data_main(C))) {
     message += "\n";
     message += IFACE_("Warning: There are unsaved external image(s).");
   }
@@ -3728,7 +3765,7 @@ static bool wm_show_save_modified_images_dialog(const Main *bmain, wmOperator *o
   }
 
   return !G.background && U.save_modified_images == USER_SAVE_MODIFIED_IMAGES_ASK &&
-         show_save_image_dialog && ED_image_save_all_modified_info(bmain, nullptr) > 0;
+         show_save_image_dialog && wm_image_save_all_modified_info(bmain, nullptr) > 0;
 }
 
 static void wm_block_save_modified_images_cancel(bContext *C, void *arg_block, void * /*arg_data*/)
@@ -3747,10 +3784,10 @@ static void wm_block_save_modified_images_save(bContext *C, void *arg_block, voi
   wmWindow *win = CTX_wm_window(C);
   popup_block_close(C, win, static_cast<ui::Block *>(arg_block));
 
-  if (wm->runtime->save_modified_images_when_file_is_saved && ED_image_should_save_modified(bmain))
+  if (wm->runtime->save_modified_images_when_file_is_saved && wm_image_should_save_modified(bmain))
   {
     ReportList *reports = CTX_wm_reports(C);
-    bool is_successful = ED_image_save_all_modified(C, reports);
+    bool is_successful = wm_image_save_all_modified(C, reports);
     if (!is_successful) {
       WM_report_banner_show(wm, win);
     }
@@ -3786,7 +3823,7 @@ static void wm_block_image_save_errors(ui::Layout &layout, ReportList &reports)
     row.scale_y_set(0.6f);
     row.separator();
 
-    /* Error messages created in ED_image_save_all_modified_info() can be long,
+    /* Error messages created in wm_image_save_all_modified_info() can be long,
      * but are made to separate into two parts at first colon between text and paths.
      */
     char *message = BLI_strdupn(report.message, report.len);
@@ -3829,7 +3866,7 @@ static ui::Block *block_create_save_modified_images_dialog(bContext *C, ARegion 
   /* Image Saving Warnings. */
   ReportList reports;
   BKE_reports_init(&reports, RPT_STORE);
-  uint modified_images_count = ED_image_save_all_modified_info(bmain, &reports);
+  uint modified_images_count = wm_image_save_all_modified_info(bmain, &reports);
   wm_block_image_save_errors(layout, reports);
 
   /* Modified Images Checkbox. */
@@ -4029,10 +4066,10 @@ static wmOperatorStatus wm_save_as_mainfile_exec(bContext *C, wmOperator *op)
   const bool is_incremental = prop ? RNA_property_boolean_get(op->ptr, prop) : false;
 
   if (U.save_modified_images == USER_SAVE_MODIFIED_IMAGES_ALWAYS &&
-      ED_image_save_all_modified_info(bmain, nullptr) > 0)
+      wm_image_save_all_modified_info(bmain, nullptr) > 0)
   {
     ReportList *reports = CTX_wm_reports(C);
-    const bool is_successful = ED_image_save_all_modified(C, reports);
+    const bool is_successful = wm_image_save_all_modified(C, reports);
     if (!is_successful) {
       WM_report_banner_show(static_cast<wmWindowManager *>(bmain->wm.first), CTX_wm_window(C));
     }
@@ -4956,11 +4993,11 @@ static void wm_block_file_close_save(bContext *C, void *arg_block, void *arg_dat
   wmWindow *win = CTX_wm_window(C);
   popup_block_close(C, win, static_cast<ui::Block *>(arg_block));
 
-  int modified_images_count = ED_image_save_all_modified_info(CTX_data_main(C), nullptr);
+  int modified_images_count = wm_image_save_all_modified_info(CTX_data_main(C), nullptr);
   if (modified_images_count > 0 && save_images_when_file_is_closed) {
-    if (ED_image_should_save_modified(bmain)) {
+    if (wm_image_should_save_modified(bmain)) {
       ReportList *reports = CTX_wm_reports(C);
-      ED_image_save_all_modified(C, reports);
+      wm_image_save_all_modified(C, reports);
       WM_report_banner_show(wm, win);
     }
     else {
@@ -5095,7 +5132,7 @@ static ui::Block *block_create__close_file_dialog(bContext *C, ARegion *region, 
   /* Image Saving Warnings. */
   ReportList reports;
   BKE_reports_init(&reports, RPT_STORE);
-  uint modified_images_count = ED_image_save_all_modified_info(bmain, &reports);
+  uint modified_images_count = wm_image_save_all_modified_info(bmain, &reports);
   wm_block_image_save_errors(layout, reports);
 
   /* Used to determine if extra separators are needed. */
