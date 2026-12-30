@@ -7,7 +7,6 @@ if(WITH_BLENDER)
   add_definitions(-DWITH_NETLIST_MINIMAL)
 
   add_subdirectory(asset)
-  add_subdirectory(gizmo_library)
   add_subdirectory(id_management)
   add_subdirectory(interface)
   add_subdirectory(mask) # Required by the generic transform editor library.
