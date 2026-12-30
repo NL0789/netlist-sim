@@ -56,20 +56,6 @@ struct LinkDragSearchStorage {
   }
 };
 
-static void link_drag_search_listen_fn(const wmRegionListenerParams *params, void *arg)
-{
-  LinkDragSearchStorage &storage = *static_cast<LinkDragSearchStorage *>(arg);
-  const wmNotifier *wmn = params->notifier;
-
-  switch (wmn->category) {
-    case NC_ASSET:
-      if (wmn->data == ND_ASSET_LIST_READING) {
-        storage.update_items_tag = true;
-      }
-      break;
-  }
-}
-
 static void add_reroute_node_fn(nodes::LinkSearchOpParams &params)
 {
   bNode &reroute = params.add_node("NodeReroute"_ustr);
@@ -157,11 +143,6 @@ static void add_existing_group_input_fn(nodes::LinkSearchOpParams &params,
   }
 }
 
-/**
- * \note This could use #search_link_ops_for_socket_templates, but we have to store the inputs and
- * outputs as IDProperties for assets because of asset indexing, so that's all we have without
- * loading the file.
- */
 static void gather_socket_link_operations(const bContext &C,
                                           bNodeTree &node_tree,
                                           const bNodeSocket &socket,
@@ -347,7 +328,6 @@ static ui::Block *create_search_popup_block(bContext *C, ARegion *region, void *
                                    UI_UNIT_Y,
                                    "");
   button_func_search_set_sep_string(but, UI_MENU_ARROW_SEP);
-  button_func_search_set_listen(but, link_drag_search_listen_fn);
   button_func_search_set(but,
                          nullptr,
                          link_drag_search_update_fn,
