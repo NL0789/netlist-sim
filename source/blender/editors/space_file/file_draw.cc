@@ -15,12 +15,8 @@
 
 #include "BLI_rect.h"
 #include "DNA_space_enums.h"
-#include "ED_asset_menu_utils.hh"
 #include "MEM_guardedalloc.h"
 
-#include "AS_asset_library.hh"
-#include "AS_asset_representation.hh"
-#include "AS_remote_library.hh"
 
 #include "BLI_fileops.h"
 #include "BLI_fileops_types.h"
@@ -42,7 +38,6 @@
 #include "BKE_context.hh"
 #include "BKE_global.hh"
 #include "BKE_icons.hh"
-#include "BKE_preferences.h"
 #include "BKE_report.hh"
 
 #include "BLO_readfile.hh"
@@ -64,7 +59,6 @@
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"
 
-#include "ED_asset.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 
@@ -89,8 +83,6 @@
 
 namespace blender {
 
-using RemoteLibraryLoadingStatus = asset_system::RemoteLibraryLoadingStatus;
-
 void ED_file_path_button(bScreen *screen,
                          SpaceFile *sfile,
                          FileSelectParams *params,
@@ -100,7 +92,7 @@ void ED_file_path_button(bScreen *screen,
 
   BLI_assert_msg(params != nullptr,
                  "File select parameters not set. The caller is expected to check this.");
-  BLI_assert(params == sfile->params || params == &sfile->asset_params->base_params);
+  BLI_assert(params == sfile->params);
 
   PointerRNA space_ptr = RNA_pointer_create_discrete(&screen->id, RNA_SpaceFileBrowser, sfile);
   PointerRNA params_rna_ptr = RNA_pointer_create_with_parent(
@@ -164,7 +156,6 @@ static void file_draw_tooltip_custom_func(bContext & /*C*/,
   const FileSelectParams *params = ED_fileselect_get_active_params(sfile);
   const FileDirEntry *file = file_data->file;
 
-  BLI_assert_msg(!file->asset, "Asset tooltip should never be overridden here.");
 
   /* Check the FileDirEntry first to see if the preview is already loaded. */
   ImBuf *thumb = filelist_file_get_preview_image(file);
@@ -387,15 +378,6 @@ static void file_draw_tooltip_custom_func(bContext & /*C*/,
   }
 }
 
-static void file_draw_asset_tooltip_custom_func(bContext & /*C*/,
-                                                ui::TooltipData &tip,
-                                                ui::Button * /*but*/,
-                                                void *argN)
-{
-  const auto *asset = static_cast<asset_system::AssetRepresentation *>(argN);
-  ed::asset::asset_tooltip(*asset, tip);
-}
-
 static void draw_tile_background(const rcti *draw_rect, int colorid, int shade)
 {
   float color[4];
@@ -408,7 +390,6 @@ static void draw_tile_background(const rcti *draw_rect, int colorid, int shade)
 }
 
 static void file_but_enable_drag(ui::Button *but,
-                                 const SpaceFile *sfile,
                                  const FileDirEntry *file,
                                  const char *path,
                                  const ImBuf *preview_image,
@@ -421,23 +402,6 @@ static void file_but_enable_drag(ui::Button *but,
     button_drag_set_id(but, id);
     if (preview_image) {
       button_drag_attach_image(but, preview_image, scale);
-    }
-  }
-  else if (sfile->browse_mode == FILE_BROWSE_MODE_ASSETS &&
-           (file->typeflag & FILE_TYPE_ASSET) != 0)
-  {
-    const int import_method = ED_fileselect_asset_import_method_get(sfile, file);
-    BLI_assert(import_method > -1);
-    if (import_method > -1) {
-      AssetImportSettings import_settings{};
-      import_settings.method = eAssetImportMethod(import_method);
-      import_settings.use_instance_collections =
-          (sfile->asset_params->import_flags &
-           (ELEM(import_method, ASSET_IMPORT_LINK, ASSET_IMPORT_PACK) ?
-                FILE_ASSET_IMPORT_INSTANCE_COLLECTIONS_ON_LINK :
-                FILE_ASSET_IMPORT_INSTANCE_COLLECTIONS_ON_APPEND)) != 0;
-
-      button_drag_set_asset(but, file->asset, import_settings, icon, file->preview_icon_id);
     }
   }
   else if (preview_image) {
@@ -453,15 +417,10 @@ static void file_but_tooltip_func_set(const SpaceFile *sfile,
                                       const FileDirEntry *file,
                                       ui::Button *but)
 {
-  if (file->asset) {
-    button_func_tooltip_custom_set(but, file_draw_asset_tooltip_custom_func, file->asset, nullptr);
-  }
-  else {
-    button_func_tooltip_custom_set(but,
-                                   file_draw_tooltip_custom_func,
-                                   file_tooltip_data_create(sfile, file),
-                                   MEM_delete_void);
-  }
+  button_func_tooltip_custom_set(but,
+                                 file_draw_tooltip_custom_func,
+                                 file_tooltip_data_create(sfile, file),
+                                 MEM_delete_void);
 }
 
 static ui::Button *file_add_icon_but(const SpaceFile *sfile,
@@ -725,43 +684,15 @@ static void file_add_preview_drag_but(const SpaceFile *sfile,
                              std::nullopt);
 
   const ImBuf *preview_image = filelist_file_get_preview_image(file);
-  const ImBuf *drag_image = (preview_image || file->asset) ?
+  const ImBuf *drag_image = preview_image ?
                                 preview_image :
                                 /* Larger directory or document icon. */
                                 filelist_geticon_special_file_image_ex(file);
   const float scale = drag_image ? (PREVIEW_DRAG_DRAW_SIZE * UI_SCALE_FAC) /
                                        std::max(drag_image->x, drag_image->y) :
                                    1.0f;
-  file_but_enable_drag(but, sfile, file, path, drag_image, file_type_icon, scale);
+  file_but_enable_drag(but, file, path, drag_image, file_type_icon, scale);
   file_but_tooltip_func_set(sfile, file, but);
-}
-
-static void file_add_asset_download_but(ui::Block *block,
-                                        const FileLayout *layout,
-                                        const FileDirEntry *file,
-                                        const rcti *tile_draw_rect)
-{
-  const int preview_center_x = BLI_rcti_cent_x(tile_draw_rect);
-  const int preview_center_y = tile_draw_rect->ymax - layout->tile_border_y - layout->prv_h * 0.5f;
-  const int icon_width = ICON_DEFAULT_WIDTH_SCALE * 2.0f;
-  const int icon_height = ICON_DEFAULT_HEIGHT_SCALE * 2.0f;
-  const int icon_x = preview_center_x - icon_width * 0.5f;
-  const int icon_y = preview_center_y - icon_height * 0.5f;
-
-  ui::Button *but = uiDefIconButO(block,
-                                  ui::ButtonType::But,
-                                  "ASSET_OT_asset_download",
-                                  wm::OpCallContext::ExecDefault,
-                                  ICON_DOWNLOAD,
-                                  icon_x,
-                                  icon_y,
-                                  icon_width,
-                                  icon_height,
-                                  std::nullopt);
-  PointerRNA *opptr = ui::button_operator_ptr_ensure(but);
-  ed::asset::operator_asset_reference_props_set(*file->asset, *opptr);
-  ui::button_icon_scale_set(but, 1.5f);
-  ui::button_pushbutton_draw_as_overlay_set(but, true);
 }
 
 static void file_draw_preview(const FileDirEntry *file,
@@ -1019,31 +950,6 @@ static void file_draw_indicator_icons(const FileList *files,
       ui::icon_draw_ex(icon_x,
                        icon_y,
                        ICON_CURRENT_FILE,
-                       1.0f / UI_SCALE_FAC,
-                       0.6f,
-                       0.0f,
-                       light,
-                       true,
-                       UI_NO_ICON_OVERLAY_TEXT);
-    }
-    else if ((file->typeflag & FILE_TYPE_ASSET_ONLINE) != 0) {
-      ui::icon_draw_ex(icon_x,
-                       icon_y,
-                       ICON_INTERNET,
-                       1.0f / UI_SCALE_FAC,
-                       0.6f,
-                       0.0f,
-                       light,
-                       true,
-                       UI_NO_ICON_OVERLAY_TEXT);
-    }
-    else if (file->asset &&
-             file->asset->remote_file_status() == asset_system::RemoteAssetFileStatus::NO_MATCH)
-    {
-      /* This on-disk asset no longer matches the asset listing it was downloaded from. */
-      ui::icon_draw_ex(icon_x,
-                       icon_y,
-                       ICON_ERROR,
                        1.0f / UI_SCALE_FAC,
                        0.6f,
                        0.0f,
@@ -1448,7 +1354,6 @@ void file_draw_list(const bContext *C, ARegion *region)
     /* Handle preview timer here,
      * since it's filelist_file_cache_block() and filelist_cache_previews_update()
      * which controls previews task.
-     * Note that online assets don't use this system.
      */
     {
       const bool previews_running = filelist_cache_previews_running(files) &&
@@ -1504,17 +1409,6 @@ void file_draw_list(const bContext *C, ARegion *region)
     const bool is_hidden = (file->attributes & FILE_ATTR_HIDDEN);
 
     if (FILE_IMGDISPLAY == params->display) {
-      if ((file->typeflag & FILE_TYPE_ASSET_ONLINE) && !filelist_loading) {
-        filelist_online_asset_preview_request(C, file);
-        /* Trigger the preview loader to wait until the download is done and load the preview from
-         * disk. Has to be done explicitly here because the preview isn't attached to a button. */
-        if (!file->asset->is_local_id()) {
-          if (PreviewImage *preview = file->asset->get_preview()) {
-            ui::icon_render_id_ex(C, nullptr, nullptr, ICON_SIZE_PREVIEW, true, preview);
-          }
-        }
-      }
-
       const int file_type_icon = filelist_geticon_file_type(files, i, false);
       std::optional<IconBufferRef> preview_buf = file->preview_icon_id ?
                                                      BKE_icon_get_buffer(file->preview_icon_id,
@@ -1551,23 +1445,9 @@ void file_draw_list(const bContext *C, ARegion *region)
             sfile, block, layout, file, path, &tile_draw_rect, file_type_icon);
       }
 
-      const bool is_highlighted = file_selflag & (FILE_SEL_HIGHLIGHTED | FILE_SEL_HIGHLIGHTED);
-      if (is_highlighted && file->asset && file->asset->needs_download()) {
-        file_add_asset_download_but(block, layout, file, &tile_draw_rect);
-      }
     }
     else {
-      const BIFIconID icon = [&]() {
-        if (file->asset) {
-          file->asset->ensure_previewable(*C);
-
-          if (filelist_loading) {
-            return BIFIconID(ICON_PREVIEW_LOADING);
-          }
-          return ed::asset::asset_preview_or_icon(*file->asset);
-        }
-        return filelist_geticon_file_type(files, i, true);
-      }();
+      const BIFIconID icon = filelist_geticon_file_type(files, i, true);
 
       icon_ofs += layout->prv_w + 2 * padx;
 
@@ -1593,7 +1473,7 @@ void file_draw_list(const bContext *C, ARegion *region)
                                           0,
                                           std::nullopt);
           button_dragflag_enable(drag_but, ui::BUT_DRAG_FULL_BUT);
-          file_but_enable_drag(drag_but, sfile, file, path, nullptr, icon, UI_SCALE_FAC);
+          file_but_enable_drag(drag_but, file, path, nullptr, icon, UI_SCALE_FAC);
           file_but_tooltip_func_set(sfile, file, drag_but);
         }
       }
@@ -1612,7 +1492,7 @@ void file_draw_list(const bContext *C, ARegion *region)
       if (do_drag) {
         /* For some reason the dragging is unreliable for the icon button if we don't explicitly
          * enable dragging, even though the dummy drag button above covers the same area. */
-        file_but_enable_drag(icon_but, sfile, file, path, nullptr, icon, UI_SCALE_FAC);
+        file_but_enable_drag(icon_but, file, path, nullptr, icon, UI_SCALE_FAC);
       }
 
       if (layout->prv_w >= round_fl_to_int(ICON_DEFAULT_WIDTH_SCALE * 2) &&
@@ -1708,13 +1588,6 @@ void file_draw_list(const bContext *C, ARegion *region)
       if (is_filtered) {
         return IFACE_("No results match the search filter");
       }
-      FileAssetSelectParams *asset_params = ED_fileselect_get_asset_params(sfile);
-      if (asset_params && (asset_params->asset_access == AssetAccess::OnlyOnline)) {
-        return IFACE_("No items. Note: The \"Only Online\" filter option is enabled.");
-      }
-      if (asset_params && (asset_params->asset_access == AssetAccess::OnlyOffline)) {
-        return IFACE_("No items. Note: The \"Only Offline\" filter option is enabled.");
-      }
       return IFACE_("No items");
     }();
 
@@ -1770,259 +1643,6 @@ void file_draw_banner(const bContext *C, const SpaceFile *sfile, ARegion *region
   });
 }
 
-static void file_draw_invalid_asset_library_hint(const bContext *C,
-                                                 const SpaceFile *sfile,
-                                                 ARegion *region,
-                                                 FileAssetSelectParams *asset_params)
-{
-  char library_ui_path[FILE_MAX_LIBEXTRA];
-  file_path_to_ui_path(asset_params->base_params.dir, library_ui_path, sizeof(library_ui_path));
-
-  uchar text_col[4];
-  ui::theme::get_color_4ubv(TH_TEXT, text_col);
-
-  const View2D *v2d = &region->v2d;
-  const int pad = sfile->layout->tile_border_x;
-  const int width = BLI_rctf_size_x(&v2d->tot) - (2 * pad);
-  const int line_height = sfile->layout->text_line_height;
-  int sx = v2d->tot.xmin + pad;
-  /* For some reason no padding needed. */
-  int sy = v2d->tot.ymax;
-
-  {
-    const char *message = RPT_("Path to asset library does not exist:");
-    file_draw_string_multiline(sx, sy, message, width, line_height, text_col, nullptr, &sy);
-
-    sy -= line_height;
-    file_draw_string(
-        sx, sy, library_ui_path, width, line_height, ui::UI_STYLE_TEXT_LEFT, text_col);
-  }
-
-  /* Separate a bit further. */
-  sy -= line_height * 2.2f;
-
-  {
-    ui::icon_draw(sx, sy - UI_UNIT_Y, ICON_INFO);
-
-    const char *suggestion = RPT_(
-        "Asset Libraries are local directories that can contain .blend files with assets inside.\n"
-        "Manage Asset Libraries from the Asset Libraries section in the Preferences");
-    file_draw_string_multiline(
-        sx + UI_UNIT_X, sy, suggestion, width - UI_UNIT_X, line_height, text_col, nullptr, &sy);
-
-    ui::Block *block = block_begin(C, region, __func__, ui::EmbossType::Emboss);
-    wmOperatorType *ot = WM_operatortype_find("SCREEN_OT_userpref_show", false);
-    ui::Button *but = uiDefIconTextButO_ptr(block,
-                                            ui::ButtonType::But,
-                                            ot,
-                                            wm::OpCallContext::InvokeDefault,
-                                            ICON_PREFERENCES,
-                                            WM_operatortype_name(ot, nullptr),
-                                            sx + UI_UNIT_X,
-                                            sy - line_height - UI_UNIT_Y * 1.2f,
-                                            UI_UNIT_X * 8,
-                                            UI_UNIT_Y,
-                                            std::nullopt);
-    PointerRNA *but_opptr = button_operator_ptr_ensure(but);
-    RNA_enum_set(but_opptr, "section", USER_SECTION_ASSETS);
-
-    block_end(C, block);
-    block_draw(C, block);
-  }
-}
-
-static void file_draw_asset_library_internet_access_required_hint(const bContext *C,
-                                                                  const SpaceFile *sfile,
-                                                                  ARegion *region)
-{
-  using namespace blender;
-
-  uchar text_col[4];
-  ui::theme::get_color_4ubv(TH_TEXT, text_col);
-
-  const View2D *v2d = &region->v2d;
-  const int pad_x = sfile->layout->tile_border_x * 2;
-  const int pad_y = sfile->layout->tile_border_y * 2;
-  const int available_width = BLI_rctf_size_x(&v2d->tot) - (2 * pad_x);
-  const int line_height = sfile->layout->text_line_height;
-  const char *message = RPT_(
-      "Allow Online Access in order to browse and download online assets, or turn off the "
-      "\"Remote Assets\" filter to show only the downloaded assets.\n\nYou can adjust this "
-      "later from the \"System\" preferences.");
-
-  const int box_width = std::min(available_width, UI_UNIT_X * 28);
-  /* The width we have available inside the box. */
-  const int wrap_width = box_width - 2 * pad_x;
-  const rcti message_textbox = file_measure_string_multiline(message, wrap_width);
-  /* The text box doesn't seem to encompass all text, apparently half a line too little. */
-  const int message_height = BLI_rcti_size_y(&message_textbox) + 0.5f * line_height;
-
-  const int heading_height = UI_UNIT_Y;
-  const int box_height = heading_height + message_height +
-                         /* Extra spacing after header and after main message. */
-                         2 * pad_y +
-                         /* Button height. */
-                         UI_UNIT_Y +
-                         /* Top and bottom padding. */
-                         2 * pad_y;
-
-  int sx = round_fl_to_int(BLI_rctf_cent_x(&v2d->tot) - box_width / 2.0f);
-  int sy = round_fl_to_int(BLI_rctf_cent_y(&v2d->tot) + box_height / 2.0f);
-
-  ui::Block *block = ui::block_begin(C, region, __func__, ui::EmbossType::Emboss);
-
-  uiDefBut(block,
-           ui::ButtonType::Roundbox,
-           "",
-           sx,
-           sy - box_height,
-           box_width,
-           box_height,
-           nullptr,
-           0.0,
-           0.0,
-           "");
-
-  /* Top left padding within the box. */
-  sx += pad_x;
-  sy -= pad_y;
-
-  {
-    uiDefIconTextBut(block,
-                     ui::ButtonType::Label,
-                     ICON_INTERNET_OFFLINE,
-                     "Internet Access Required",
-                     sx,
-                     sy - heading_height,
-                     wrap_width,
-                     heading_height,
-                     nullptr,
-                     {});
-
-    const int button_width = (wrap_width - pad_x) * 0.5f;
-    ui::Button *but = uiDefIconTextButO(block,
-                                        ui::ButtonType::But,
-                                        "WM_OT_context_set_boolean",
-                                        wm::OpCallContext::InvokeDefault,
-                                        ICON_X,
-                                        "Continue Offline",
-                                        sx,
-                                        sy + pad_y - box_height + pad_y,
-                                        button_width,
-                                        UI_UNIT_Y,
-                                        {});
-    PointerRNA *but_opptr = ui::button_operator_ptr_ensure(but);
-    RNA_string_set(but_opptr, "data_path", "preferences.extensions.use_online_access_handled");
-    RNA_boolean_set(but_opptr, "value", true);
-
-    uiDefIconTextButO(block,
-                      ui::ButtonType::But,
-                      "extensions.userpref_allow_online",
-                      wm::OpCallContext::InvokeDefault,
-                      ICON_CHECKMARK,
-                      "Allow Online Access",
-                      sx + button_width + pad_x,
-                      sy + pad_y - box_height + pad_y,
-                      button_width,
-                      UI_UNIT_Y,
-                      {});
-  }
-
-  ui::block_end(C, block);
-  ui::block_draw(C, block);
-
-  /* Draw multi-line text on top of widget drawing. */
-  file_draw_string_multiline(sx,
-                             sy - heading_height - pad_y,
-                             message,
-                             wrap_width,
-                             line_height,
-                             text_col,
-                             nullptr,
-                             nullptr);
-}
-
-static void file_draw_asset_library_remote_loading_failed_hint(const bContext *C,
-                                                               const SpaceFile *sfile,
-                                                               ARegion *region,
-                                                               const bUserAssetLibrary *library)
-{
-  using namespace blender;
-
-  uchar text_col[4];
-  ui::theme::get_color_4ubv(TH_TEXT, text_col);
-
-  const View2D *v2d = &region->v2d;
-  const int pad_x = sfile->layout->tile_border_x * 2;
-  const int pad_y = sfile->layout->tile_border_y * 2;
-  const int available_width = BLI_rctf_size_x(&v2d->tot) - (2 * pad_x);
-  const int line_height = sfile->layout->text_line_height;
-  StringRefNull message =
-      RemoteLibraryLoadingStatus::failure_message(library->remote_url).value_or("Unknown reason");
-
-  const int message_width = ui::fontstyle_string_width(&ui::style_get()->widget, message.c_str());
-  const int box_width = std::min({available_width, UI_UNIT_X * 28, message_width + (2 * pad_x)});
-  /* The width we have available inside the box. */
-  const int wrap_width = box_width - 2 * pad_x;
-  const rcti message_textbox = file_measure_string_multiline(message, wrap_width);
-  /* The text box doesn't seem to encompass all text, apparently half a line too little. */
-  const int message_height = BLI_rcti_size_y(&message_textbox) + 0.5f * line_height;
-
-  const int heading_height = UI_UNIT_Y;
-  const int box_height = heading_height + message_height +
-                         /* Extra spacing after header. */
-                         pad_y +
-                         /* Top and bottom padding. */
-                         2 * pad_y;
-
-  int sx = round_fl_to_int(BLI_rctf_cent_x(&v2d->tot) - box_width / 2.0f);
-  int sy = round_fl_to_int(BLI_rctf_cent_y(&v2d->tot) + box_height / 2.0f);
-
-  ui::Block *block = ui::block_begin(C, region, __func__, ui::EmbossType::Emboss);
-
-  uiDefBut(block,
-           ui::ButtonType::Roundbox,
-           "",
-           sx,
-           sy - box_height,
-           box_width,
-           box_height,
-           nullptr,
-           0.0,
-           0.0,
-           "");
-
-  /* Top left padding within the box. */
-  sx += pad_x;
-  sy -= pad_y;
-
-  {
-    uiDefIconTextBut(block,
-                     ui::ButtonType::Label,
-                     ICON_CANCEL,
-                     "Asset Library Download Failed",
-                     sx,
-                     sy - heading_height,
-                     wrap_width,
-                     heading_height,
-                     nullptr,
-                     {});
-  }
-
-  ui::block_end(C, block);
-  ui::block_draw(C, block);
-
-  /* Draw multi-line text on top of widget drawing. */
-  file_draw_string_multiline(sx,
-                             sy - heading_height - pad_y,
-                             message,
-                             wrap_width,
-                             line_height,
-                             text_col,
-                             nullptr,
-                             nullptr);
-}
-
 static void file_draw_invalid_library_hint(const bContext * /*C*/,
                                            const SpaceFile *sfile,
                                            ARegion *region,
@@ -2075,82 +1695,15 @@ static void file_draw_invalid_library_hint(const bContext * /*C*/,
   }
 }
 
-static const bUserAssetLibrary *assetlib_as_remote_library(
-    const AssetLibraryReference &asset_library_ref)
-{
-  if (asset_library_ref.type != ASSET_LIBRARY_CUSTOM) {
-    return nullptr;
-  }
-
-  const bUserAssetLibrary *library = BKE_preferences_asset_library_find_index(
-      &U, asset_library_ref.custom_library_index);
-  if (!library) {
-    return nullptr;
-  }
-
-  const bool is_remote_lib = library->flag & ASSET_LIBRARY_USE_REMOTE_URL;
-  if (!is_remote_lib) {
-    return nullptr;
-  }
-
-  return library;
-}
-
 bool file_draw_hint_if_invalid(const bContext *C, const SpaceFile *sfile, ARegion *region)
 {
   char blendfile_path[FILE_MAX_LIBEXTRA];
-  const bool is_asset_browser = ED_fileselect_is_asset_browser(sfile);
-  const bool is_library_browser = !is_asset_browser &&
-                                  filelist_islibrary(sfile->files, blendfile_path, nullptr);
+  const bool is_library_browser = filelist_islibrary(sfile->files, blendfile_path, nullptr);
   /* Call this before drawing a hint, otherwise drawing will not be visible. */
   const auto setup_view = [region]() {
     ui::view2d_totRect_set(&region->v2d, region->winx, region->winy);
     ui::view2d_view_ortho(&region->v2d);
   };
-
-  if (is_asset_browser) {
-    FileAssetSelectParams *asset_params = ED_fileselect_get_asset_params(sfile);
-
-    const bUserAssetLibrary *remote_library = assetlib_as_remote_library(
-        asset_params->asset_library_ref);
-    const bool is_remote_library = remote_library != nullptr;
-
-    if (is_remote_library) {
-      /* With remote libraries, there may be already-downloaded assets available that should be
-       * displayed. Don't show the "internet access required" hint until done loading, and only if
-       * there are no already-downloaded assets to display. */
-      if (!filelist_is_ready(sfile->files) || !filelist_files_num_entries(sfile->files)) {
-        return false;
-      }
-
-      const bool is_online_allowed = G.f & G_FLAG_INTERNET_ALLOW;
-      const bool was_choice_made = U.extension_flag & USER_EXTENSION_FLAG_ONLINE_ACCESS_HANDLED;
-      if (!is_online_allowed && !was_choice_made) {
-        setup_view();
-        file_draw_asset_library_internet_access_required_hint(C, sfile, region);
-        return true;
-      }
-      if (RemoteLibraryLoadingStatus::status(remote_library->remote_url) ==
-          RemoteLibraryLoadingStatus::Failure)
-      {
-        setup_view();
-        file_draw_asset_library_remote_loading_failed_hint(C, sfile, region, remote_library);
-        return true;
-      }
-    }
-
-    const bool is_on_disk_library = !ELEM(asset_params->asset_library_ref.type,
-                                          ASSET_LIBRARY_LOCAL,
-                                          ASSET_LIBRARY_ALL) &&
-                                    !is_remote_library;
-
-    /* Check if the asset library exists. */
-    if (is_on_disk_library && !filelist_is_dir(sfile->files, asset_params->base_params.dir)) {
-      setup_view();
-      file_draw_invalid_asset_library_hint(C, sfile, region, asset_params);
-      return true;
-    }
-  }
 
   /* Check if the blendfile library is valid (has entries). */
   if (is_library_browser) {
