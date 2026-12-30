@@ -63,9 +63,10 @@
 #  include "ED_image.hh"
 #  include "ED_mesh.hh"
 #endif
-#include "ED_buttons.hh"
 #include "ED_fileselect.hh"
-#include "ED_scene.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_scene.hh"
+#endif
 #include "ED_screen.hh"
 #include "ED_screen_types.hh"
 #if !defined(WITH_NETLIST_MINIMAL)
