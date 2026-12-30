@@ -6,9 +6,6 @@
  * \ingroup spfile
  */
 
-#include "AS_asset_catalog.hh"
-#include "AS_asset_library.hh"
-#include "AS_asset_representation.hh"
 
 #include "BLI_listbase.h"
 #include "BLI_path_utils.hh"
@@ -247,62 +244,6 @@ static int compare_extension(void *user_data, const void *a1, const void *a2)
   return compare_apply_inverted(compare_tiebreaker(entry1, entry2), sort_data);
 }
 
-static int compare_asset_catalog(void *user_data, const void *a1, const void *a2)
-{
-  const FileListInternEntry *entry1 = static_cast<const FileListInternEntry *>(a1);
-  const FileListInternEntry *entry2 = static_cast<const FileListInternEntry *>(a2);
-  const FileSortData *sort_data = static_cast<const FileSortData *>(user_data);
-  const asset_system::AssetRepresentation *asset1 = entry1->get_asset();
-  const asset_system::AssetRepresentation *asset2 = entry2->get_asset();
-
-  /* Order non-assets. */
-  if (asset1 && !asset2) {
-    return 1;
-  }
-  if (!asset1 && asset2) {
-    return -1;
-  }
-  if (!asset1 && !asset2) {
-    if (int order = compare_direntry_generic(entry1, entry2); order) {
-      return compare_apply_inverted(order, sort_data);
-    }
-
-    return compare_apply_inverted(compare_tiebreaker(entry1, entry2), sort_data);
-  }
-
-  const asset_system::AssetLibrary &asset_library1 = asset1->owner_asset_library();
-  const asset_system::AssetLibrary &asset_library2 = asset2->owner_asset_library();
-
-  const asset_system::AssetCatalog *catalog1 = asset_library1.catalog_service().find_catalog(
-      asset1->get_metadata().catalog_id);
-  const asset_system::AssetCatalog *catalog2 = asset_library2.catalog_service().find_catalog(
-      asset2->get_metadata().catalog_id);
-
-  /* Order by catalog. Always keep assets without catalog last. */
-  int order = 0;
-
-  if (catalog1 && !catalog2) {
-    order = 1;
-  }
-  else if (!catalog1 && catalog2) {
-    order = -1;
-  }
-  else if (catalog1 && catalog2) {
-    order = BLI_strcasecmp_natural(catalog1->path.c_str(), catalog2->path.c_str());
-  }
-
-  if (!order) {
-    /* Order by name. */
-    order = compare_tiebreaker(entry1, entry2);
-    if (!order) {
-      /* Order by library name. */
-      order = BLI_strcasecmp_natural(asset_library1.name().c_str(), asset_library2.name().c_str());
-    }
-  }
-
-  return compare_apply_inverted(order, sort_data);
-}
-
 void filelist_sort(FileList *filelist)
 {
   if (filelist->flags & FL_NEED_SORTING) {
@@ -321,12 +262,10 @@ void filelist_sort(FileList *filelist)
       case FILE_SORT_EXTENSION:
         sort_cb = compare_extension;
         break;
-      case FILE_SORT_ASSET_CATALOG:
-        sort_cb = compare_asset_catalog;
-        break;
       case FILE_SORT_DEFAULT:
+      case FILE_SORT_ASSET_CATALOG:
       default:
-        BLI_assert(0);
+        sort_cb = compare_name;
         break;
     }
 
