@@ -85,9 +85,6 @@ namespace bke::id {
 class IDRemapper;
 }
 
-namespace asset_system {
-class AssetRepresentation;
-}
 
 namespace ui {
 enum class AlertIcon : int8_t;
@@ -1744,53 +1741,6 @@ ListBaseT<wmDropBox> *WM_dropboxmap_find(const char *idname, int spaceid, int re
  *
  * \param flag_extra: Additional linking flags (from #eFileSel_Params_Flag).
  */
-ID *WM_drag_asset_id_import(const bContext *C, wmDragAsset *asset_drag, int flag_extra);
-bool WM_drag_asset_will_import_linked(const wmDrag *drag);
-bool WM_drag_asset_will_import_packed(const wmDrag *drag);
-void WM_drag_add_local_ID(wmDrag *drag, ID *id, ID *from_parent);
-ID *WM_drag_get_local_ID(const wmDrag *drag, short idcode);
-ID *WM_drag_get_local_ID_from_event(const wmEvent *event, short idcode);
-/**
- * Check if the drag data is either a local ID or an external ID asset of type \a idcode.
- */
-bool WM_drag_is_ID_type(const wmDrag *drag, int idcode);
-
-/**
- * \note Does not store \a asset in any way, so it's fine to pass a temporary.
- */
-wmDragAsset *WM_drag_create_asset_data(const asset_system::AssetRepresentation *asset,
-                                       const AssetImportSettings &import_settings);
-
-wmDragAsset *WM_drag_get_asset_data(const wmDrag *drag, int idcode);
-AssetMetaData *WM_drag_get_asset_meta_data(const wmDrag *drag, int idcode);
-/**
- * When dragging a local ID, return that. Otherwise, if dragging an asset-handle, link or append
- * that depending on what was chosen by the drag-box (currently append only in fact).
- *
- * Use #WM_drag_free_imported_drag_ID() as cancel callback of the drop-box, so that the asset
- * import is rolled back if the drop operator fails.
- */
-ID *WM_drag_get_local_ID_or_import_from_asset(const bContext *C, const wmDrag *drag, int idcode);
-
-/**
- * \brief Free asset ID imported for canceled drop.
- *
- * If the asset was imported (linked/appended) using #WM_drag_get_local_ID_or_import_from_asset
- * (typically via a #wmDropBox.copy() callback), we want the ID to be removed again if the drop
- * operator cancels.
- * This is for use as #wmDropBox.cancel() callback.
- */
-void WM_drag_free_imported_drag_ID(Main *bmain, wmDrag *drag, wmDropBox *drop);
-
-wmDragAssetCatalog *WM_drag_get_asset_catalog_data(const wmDrag *drag);
-
-/**
- * \note Does not store \a asset in any way, so it's fine to pass a temporary.
- */
-void WM_drag_add_asset_list_item(wmDrag *drag, const asset_system::AssetRepresentation *asset);
-
-const ListBaseT<wmDragAssetListItem> *WM_drag_asset_list_get(const wmDrag *drag);
-
 const std::string WM_drag_get_item_name(wmDrag *drag);
 
 /* Paths drag and drop. */
@@ -1879,12 +1829,6 @@ enum eWM_JobType {
   WM_JOB_TYPE_OBJECT_BAKE_TEXTURE,
   WM_JOB_TYPE_OBJECT_BAKE,
   WM_JOB_TYPE_FILESEL_READDIR,
-  WM_JOB_TYPE_ASSET_LIBRARY_LOAD,
-  /** For the global asset list storage (#ED_asset_list.hh). Use a different job type from
-   * #WM_JOB_TYPE_ASSET_LIBRARY_LOAD (used by the asset browser) so the global storage loading can
-   * happen independently of the asset browser loading. They would block each other if the type was
-   * the same. */
-  WM_JOB_TYPE_ASSET_LIBRARY_GLOBAL_LISTING_LOAD,
   WM_JOB_TYPE_CLIP_BUILD_PROXY,
   WM_JOB_TYPE_CLIP_TRACK_MARKERS,
   WM_JOB_TYPE_CLIP_SOLVE_CAMERA,
