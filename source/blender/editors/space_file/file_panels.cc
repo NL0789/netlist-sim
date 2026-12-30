@@ -48,12 +48,6 @@ static bool file_panel_operator_poll(const bContext *C, PanelType * /*pt*/)
   return (sfile && sfile->op);
 }
 
-static bool file_panel_asset_browsing_poll(const bContext *C, PanelType * /*pt*/)
-{
-  SpaceFile *sfile = CTX_wm_space_file(C);
-  return sfile && sfile->files && ED_fileselect_is_asset_browser(sfile);
-}
-
 static void file_panel_operator_header(const bContext *C, Panel *panel)
 {
   SpaceFile *sfile = CTX_wm_space_file(C);
@@ -229,57 +223,5 @@ void file_execute_region_panels_register(ARegionType *art)
   BLI_addtail(&art->paneltypes, pt);
 }
 
-static void file_panel_asset_catalog_buttons_draw(const bContext *C, Panel *panel)
-{
-  bScreen *screen = CTX_wm_screen(C);
-  SpaceFile *sfile = CTX_wm_space_file(C);
-  /* May be null if the library wasn't loaded yet. */
-  asset_system::AssetLibrary *asset_library = filelist_asset_library(sfile->files);
-  FileAssetSelectParams *params = ED_fileselect_get_asset_params(sfile);
-  BLI_assert(params != nullptr);
-
-  ui::Layout &col = panel->layout->column(false);
-  ui::Layout &row = col.row(true);
-
-  PointerRNA params_ptr = RNA_pointer_create_discrete(
-      &screen->id, RNA_FileAssetSelectParams, params);
-
-  row.prop(&params_ptr, "asset_library_reference", UI_ITEM_NONE, "", ICON_NONE);
-  if (params->asset_library_ref.type == ASSET_LIBRARY_LOCAL) {
-    bContext *mutable_ctx = CTX_copy(C);
-    if (WM_operator_name_poll(mutable_ctx, "asset.bundle_install")) {
-      col.separator();
-      col.op_menu_enum(C,
-                       "asset.bundle_install",
-                       "asset_library_reference",
-                       IFACE_("Copy Bundle to Asset Library..."),
-                       ICON_IMPORT);
-    }
-    CTX_free(mutable_ctx);
-  }
-  else {
-    PointerRNA ptr = row.op("ASSET_OT_library_refresh", "", ICON_FILE_REFRESH);
-    RNA_boolean_set(&ptr, "use_shift_for_remote_listing", true);
-  }
-
-  col.separator();
-
-  ed::asset_browser::file_create_asset_catalog_tree_view_in_layout(
-      C, asset_library, col, sfile, params);
-}
-
-void file_tools_region_panels_register(ARegionType *art)
-{
-  PanelType *pt;
-
-  pt = MEM_new_zeroed<PanelType>("spacetype file asset catalog buttons");
-  STRNCPY_UTF8(pt->idname, "FILE_PT_asset_catalog_buttons");
-  STRNCPY_UTF8(pt->label, N_("Asset Catalogs"));
-  STRNCPY_UTF8(pt->translation_context, BLT_I18NCONTEXT_DEFAULT_BPYRNA);
-  pt->flag = PANEL_TYPE_NO_HEADER;
-  pt->poll = file_panel_asset_browsing_poll;
-  pt->draw = file_panel_asset_catalog_buttons_draw;
-  BLI_addtail(&art->paneltypes, pt);
-}
 
 }  // namespace blender
