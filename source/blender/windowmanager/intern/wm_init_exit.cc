@@ -83,15 +83,14 @@
 #include "wm_surface.hh"
 #include "wm_window.hh"
 
-#include "ED_anim_api.hh"
 #include "ED_asset.hh"
-#include "ED_gpencil_legacy.hh"
-#include "ED_grease_pencil.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_gpencil_legacy.hh"
+#  include "ED_grease_pencil.hh"
+#endif
 #ifndef WITH_NETLIST_MINIMAL
 #  include "ED_image.hh"
 #endif
-#include "ED_keyframes_edit.hh"
-#include "ED_keyframing.hh"
 #include "ED_node.hh"
 #ifndef WITH_NETLIST_MINIMAL
 #  include "ED_render.hh"
@@ -117,7 +116,9 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
-#include "ANIM_keyingsets.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ANIM_keyingsets.hh"
+#endif
 
 #include "DRW_engine.hh"
 
@@ -617,8 +618,10 @@ void WM_exit_ex(bContext *C, const bool do_python_exit, const bool do_user_exit_
   BKE_tracking_clipboard_free();
   BKE_mask_clipboard_free();
   BKE_vfont_clipboard_free();
+#ifndef WITH_NETLIST_MINIMAL
   ed::greasepencil::clipboard_free();
   UV_clipboard_free();
+#endif
   wm_clipboard_free();
 
   bke::subdiv::exit();
@@ -641,11 +644,13 @@ void WM_exit_ex(bContext *C, const bool do_python_exit, const bool do_user_exit_
     draw::DRW_cache_free_old_subdiv();
   }
 
+#ifndef WITH_NETLIST_MINIMAL
   ANIM_fcurves_copybuf_free();
   ANIM_drivers_copybuf_free();
   ANIM_driver_vars_copybuf_free();
   ANIM_fmodifiers_copybuf_free();
   ED_gpencil_anim_copybuf_free();
+#endif
 
   /* Free gizmo-maps after freeing blender,
    * so no deleted data get accessed during cleaning up of areas. */
@@ -659,7 +664,9 @@ void WM_exit_ex(bContext *C, const bool do_python_exit, const bool do_user_exit_
 
   BLT_lang_free();
 
+#ifndef WITH_NETLIST_MINIMAL
   animrig::keyingset_infos_exit();
+#endif
 
   //  free_txt_data();
 
