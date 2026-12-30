@@ -14,7 +14,6 @@
 
 #include "DNA_screen_types.h"
 
-#include "AS_asset_representation.hh"
 
 #include "BLI_fileops.h"
 #include "BLI_path_utils.hh"
@@ -27,8 +26,6 @@
 #include "BKE_idprop.hh"
 #include "BKE_screen.hh"
 
-#include "ED_asset.hh"
-#include "ED_asset_menu_utils.hh"
 #include "ED_buttons.hh"
 #include "ED_keyframing.hh"
 #include "ED_screen.hh"
@@ -159,13 +156,6 @@ static const char *shortcut_get_operator_property(bContext *C, Button *but, IDPr
     IDP_AddToGroup(prop, bke::idprop::create("name", mt->idname).release());
     *r_prop = prop;
     return "WM_OT_call_menu";
-  }
-
-  if (std::optional asset_shelf_idname = button_asset_shelf_type_idname_get(but)) {
-    IDProperty *prop = bke::idprop::create_group(__func__).release();
-    IDP_AddToGroup(prop, bke::idprop::create("name", *asset_shelf_idname).release());
-    *r_prop = prop;
-    return "WM_OT_call_asset_shelf_popover";
   }
 
   if (PanelType *pt = button_paneltype_get(but)) {
@@ -1032,19 +1022,6 @@ bool popup_context_menu_for_button(bContext *C, Button *but, const wmEvent *even
     }
   }
 
-  /* Download online assets. */
-  if (but->optype &&
-      ((but->opptr && ed::asset::operator_asset_reference_props_is_set(*but->opptr)) ||
-       /* Node tools are special and store the asset reference in custom data. Allow them to
-        * display the download button as well. */
-       but->optype->flag & OPTYPE_NODE_TOOL))
-  {
-    const asset_system::AssetRepresentation *asset = CTX_wm_asset(C);
-    if (asset && asset->is_online_only()) {
-      layout.op("ASSET_OT_assets_download", {}, ICON_DOWNLOAD);
-    }
-  }
-
   {
     const ARegion *region = CTX_wm_region_popup(C) ? CTX_wm_region_popup(C) : CTX_wm_region(C);
     ButtonViewItem *view_item_but = (but->type == ButtonType::ViewItem) ?
@@ -1071,25 +1048,6 @@ bool popup_context_menu_for_button(bContext *C, Button *but, const wmEvent *even
    * they would appear in nested context menus, see: #126006. */
   if ((but->optype == nullptr) && (but->menu_create_func == nullptr)) {
     /* If the button represents an id, it can set the "id" context pointer. */
-    if (ed::asset::can_mark_single_from_context(C)) {
-      const ID *id = static_cast<const ID *>(CTX_data_pointer_get_type(C, "id", RNA_ID).data);
-
-      /* Gray out items depending on if data-block is an asset. Preferably this could be done via
-       * operator poll, but that doesn't work since the operator also works with "selected_ids",
-       * which isn't cheap to check. */
-      Layout *sub = &layout.column(true);
-      sub->enabled_set(!id->asset_data);
-      sub->op("ASSET_OT_mark_single",
-              CTX_IFACE_(BLT_I18NCONTEXT_OPERATOR_DEFAULT, "Mark as Asset"),
-              ICON_ASSET_MANAGER);
-      sub = &layout.column(true);
-      sub->enabled_set(id->asset_data);
-      sub->op("ASSET_OT_clear_single",
-              CTX_IFACE_(BLT_I18NCONTEXT_OPERATOR_DEFAULT, "Clear Asset"),
-              ICON_NONE);
-      layout.separator();
-    }
-
     MenuType *mt_idtemplate_liboverride = WM_menutype_find("UI_MT_idtemplate_liboverride", true);
     if (mt_idtemplate_liboverride && mt_idtemplate_liboverride->poll(C, mt_idtemplate_liboverride))
     {
