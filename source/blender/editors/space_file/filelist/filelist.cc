@@ -160,25 +160,6 @@ void filelist_set_asset_include_online(FileList *filelist, const bool show_onlin
   }
 }
 
-void filelist_set_asset_catalog_filter_options(
-    FileList *filelist,
-    eFileSel_Params_AssetCatalogVisibility catalog_visibility,
-    const bUUID *catalog_id)
-{
-  if (!filelist->filter_data.asset_catalog_filter) {
-    /* There's no filter data yet. */
-    filelist->filter_data.asset_catalog_filter =
-        ed::asset_browser::file_create_asset_catalog_filter_settings();
-  }
-
-  const bool needs_update = file_set_asset_catalog_filter_settings(
-      filelist->filter_data.asset_catalog_filter, catalog_visibility, *catalog_id);
-
-  if (needs_update) {
-    filelist_tag_needs_filtering(filelist);
-  }
-}
-
 /**
  * Checks two libraries for equality.
  * \return True if the libraries match.
@@ -927,7 +908,6 @@ static void filelist_clear_asset_library(FileList *filelist)
 {
   /* The AssetLibraryService owns the AssetLibrary pointer, so no need for us to free it. */
   filelist->asset_library = nullptr;
-  file_delete_asset_catalog_filter_settings(&filelist->filter_data.asset_catalog_filter);
 }
 
 void filelist_clear_ex(FileList *filelist,
