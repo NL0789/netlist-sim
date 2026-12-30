@@ -27,7 +27,6 @@ namespace blender {
 using FileUID = uint32_t;
 
 struct FileDirEntry;
-struct FileIndexerType;
 struct ID;
 struct PreviewImage;
 struct ThreadQueue;
@@ -171,10 +170,6 @@ struct FileList {
 
   FileListFilter filter_data;
 
-  /**
-   * File indexer to use. Attribute is always set.
-   */
-  const FileIndexerType *indexer;
 
   FileListIntern filelist_intern;
 
@@ -227,7 +222,7 @@ struct FileList {
 enum {
   FL_FORCE_RESET = 1 << 0,
   /* Don't do a full reset (unless #FL_FORCE_RESET is also set), only reset files representing main
-   * data (assets from the current file/#Main). */
+   * data from the current file/#Main). */
   FL_FORCE_RESET_MAIN_FILES = 1 << 1,
   FL_IS_READY = 1 << 2,
   FL_IS_PENDING = 1 << 3,
