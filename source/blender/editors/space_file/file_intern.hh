@@ -21,18 +21,11 @@ namespace blender {
 struct ARegion;
 struct ARegionType;
 struct bContextDataResult;
-struct FileAssetSelectParams;
 struct FileSelectParams;
 struct FolderList;
 struct Main;
 struct SpaceFile;
 struct View2D;
-namespace asset_system {
-class AssetLibrary;
-}
-namespace ui {
-struct Layout;
-}  // namespace ui
 
 bool file_main_region_needs_refresh_before_draw(SpaceFile *sfile);
 
@@ -253,33 +246,5 @@ void file_tile_boundbox(const ARegion *region, FileLayout *layout, int file, rct
  */
 void file_path_to_ui_path(const char *path, char *r_path, int r_path_maxncpy);
 
-/* asset_catalog_tree_view.cc */
-
-namespace ed::asset_browser {
-
-void file_create_asset_catalog_tree_view_in_layout(const bContext *C,
-                                                   asset_system::AssetLibrary *asset_library,
-                                                   ui::Layout &layout,
-                                                   SpaceFile *space_file,
-                                                   FileAssetSelectParams *params);
-
-class AssetCatalogFilterSettings;
-
-AssetCatalogFilterSettings *file_create_asset_catalog_filter_settings();
-void file_delete_asset_catalog_filter_settings(AssetCatalogFilterSettings **filter_settings);
-/**
- * \return True if the file list should update its filtered results
- * (e.g. because filtering parameters changed).
- */
-bool file_set_asset_catalog_filter_settings(
-    AssetCatalogFilterSettings *filter_settings,
-    eFileSel_Params_AssetCatalogVisibility catalog_visibility,
-    const bUUID &catalog_id);
-void file_ensure_updated_catalog_filter_data(AssetCatalogFilterSettings *filter_settings,
-                                             const asset_system::AssetLibrary *asset_library);
-bool file_is_asset_visible_in_catalog_filter_settings(
-    const AssetCatalogFilterSettings *filter_settings, const AssetMetaData *asset_data);
-
-}  // namespace ed::asset_browser
 
 }  // namespace blender
