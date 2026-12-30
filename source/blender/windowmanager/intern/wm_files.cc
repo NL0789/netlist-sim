@@ -110,13 +110,9 @@
 #include "ED_datafiles.h"
 #include "ED_fileselect.hh"
 #include "ED_image.hh"
-#include "ED_outliner.hh"
-#include "ED_render.hh"
 #include "ED_screen.hh"
 #include "ED_undo.hh"
 #include "ED_util.hh"
-#include "ED_view3d.hh"
-#include "ED_view3d_offscreen.hh"
 
 #include "NOD_composite.hh"
 
@@ -125,15 +121,19 @@
 
 #include "GPU_context.hh"
 
-#include "SEQ_sequencer.hh"
 
 #include "UI_interface.hh"
 #include "UI_interface_layout.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
-/* Only to report a missing engine. */
-#include "RE_engine.h"
+/* Only used by the full render-enabled profile. */
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_outliner.hh"
+#  include "ED_view3d.hh"
+#  include "ED_view3d_offscreen.hh"
+#  include "RE_engine.h"
+#endif
 
 #ifdef WITH_PYTHON
 #  include "BPY_extern_python.hh"
@@ -628,6 +628,7 @@ void wm_file_read_report(Main *bmain, wmWindow *win)
 {
   wmWindowManager *wm = static_cast<wmWindowManager *>(bmain->wm.first);
   ReportList *reports = &wm->runtime->reports;
+#ifndef WITH_NETLIST_MINIMAL
   bool found = false;
   for (Scene &scene : bmain->scenes) {
     if (scene.r.engine[0] &&
@@ -643,11 +644,12 @@ void wm_file_read_report(Main *bmain, wmWindow *win)
     }
   }
 
-  if (found) {
-    if (!G.background) {
-      WM_report_banner_show(wm, win);
-    }
+  if (found && !G.background) {
+    WM_report_banner_show(wm, win);
   }
+#else
+  UNUSED_VARS(bmain, win);
+#endif
 }
 
 /**
@@ -1917,6 +1919,16 @@ static ImBuf *blend_file_thumb_from_screenshot(bContext *C, BlendThumbnail **r_t
  *
  * \param screen: can be nullptr.
  */
+#ifdef WITH_NETLIST_MINIMAL
+static ImBuf *blend_file_thumb_from_camera(const bContext * /*C*/,
+                                           Scene * /*scene*/,
+                                           bScreen * /*screen*/,
+                                           BlendThumbnail **r_thumb)
+{
+  *r_thumb = nullptr;
+  return nullptr;
+}
+#else
 static ImBuf *blend_file_thumb_from_camera(const bContext *C,
                                            Scene *scene,
                                            bScreen *screen,
@@ -2037,6 +2049,7 @@ static ImBuf *blend_file_thumb_from_camera(const bContext *C,
 
   return ibuf;
 }
+#endif /* WITH_NETLIST_MINIMAL */
 
 /** \} */
 
@@ -3009,9 +3022,11 @@ static wmOperatorStatus wm_homefile_read_exec(bContext *C, wmOperator *op)
     BKE_callback_exec_null(CTX_data_main(C), BKE_CB_EVT_EXTENSION_REPOS_UPDATE_POST);
   }
 
+#ifndef WITH_NETLIST_MINIMAL
   if (G.fileflags & G_FILE_NO_UI) {
     ED_outliner_select_sync_from_all_tag(C);
   }
+#endif
 
   return OPERATOR_FINISHED;
 }
@@ -3299,10 +3314,12 @@ static wmOperatorStatus wm_open_mainfile__open(bContext *C, wmOperator *op)
   success = wm_file_read_opwrap(C, filepath, use_scripts_autoexec_check, op->reports);
 
   if (success) {
+#ifndef WITH_NETLIST_MINIMAL
     if (G.fileflags & G_FILE_NO_UI) {
       ED_outliner_select_sync_from_all_tag(C);
     }
     ED_view3d_local_collections_reset(C, (G.fileflags & G_FILE_NO_UI) != 0);
+#endif
 
     ED_file_read_bookmarks();
 
