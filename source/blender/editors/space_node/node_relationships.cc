@@ -2614,7 +2614,7 @@ static bNode *get_selected_node_for_insertion(bNodeTree &node_tree)
 static bool node_can_be_inserted_on_link(bNodeTree &tree, bNode &node, const bNodeLink &link)
 {
   const bNodeSocket *main_input = get_main_socket(tree, node, SOCK_IN);
-  const bNodeSocket *main_output = get_main_socket(tree, node, SOCK_IN);
+  const bNodeSocket *main_output = get_main_socket(tree, node, SOCK_OUT);
   if (ELEM(nullptr, main_input, main_output)) {
     return false;
   }
@@ -2845,7 +2845,11 @@ void node_insert_on_link_flags(Main &bmain, SpaceNode &snode, bool is_new_node)
   }
 
   /* Set up insert offset data, it needs stuff from here. */
-  if (U.uiflag & USER_NODE_AUTO_OFFSET) {
+  /* A self-loop has the same node at both ends. The automatic insertion-offset
+   * algorithm assumes distinct neighboring nodes and traverses the link chain, which
+   * is not safe for a self-loop. The links have already been rewired above; only skip
+   * the optional layout animation in this case. */
+  if ((U.uiflag & USER_NODE_AUTO_OFFSET) && from_node != to_node) {
     BLI_assert(snode.runtime->iofsd == nullptr);
     auto iofsd = std::make_unique<NodeInsertOfsData>();
 
