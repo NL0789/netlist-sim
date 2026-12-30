@@ -37,7 +37,6 @@
 
 #include "BKE_callbacks.hh"
 #include "BKE_context.hh"
-#include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_icons.hh"
 #include "BKE_layer.hh"
@@ -58,11 +57,14 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
-#include "ED_armature.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "BKE_editmesh.hh"
+#  include "ED_armature.hh"
+#  include "ED_image.hh"
+#  include "ED_mesh.hh"
+#endif
 #include "ED_buttons.hh"
 #include "ED_fileselect.hh"
-#include "ED_image.hh"
-#include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_scene.hh"
 #include "ED_screen.hh"
@@ -651,12 +653,28 @@ bool ED_operator_object_active_editable_font(bContext *C)
           (ob->type == OB_FONT) && ID_IS_EDITABLE(ob->data) && !ID_IS_OVERRIDE_LIBRARY(ob->data));
 }
 
+#ifdef WITH_NETLIST_MINIMAL
+bool ED_operator_editable_mesh(bContext * /*C*/)
+{
+  return false;
+}
+
+#else
 bool ED_operator_editable_mesh(bContext *C)
 {
   Mesh *mesh = ED_mesh_context(C);
   return (mesh != nullptr) && ID_IS_EDITABLE(mesh) && !ID_IS_OVERRIDE_LIBRARY(mesh);
 }
 
+#endif
+
+#ifdef WITH_NETLIST_MINIMAL
+bool ED_operator_editmesh(bContext * /*C*/)
+{
+  return false;
+}
+
+#else
 bool ED_operator_editmesh(bContext *C)
 {
   Object *obedit = CTX_data_edit_object(C);
@@ -665,6 +683,8 @@ bool ED_operator_editmesh(bContext *C)
   }
   return false;
 }
+
+#endif
 
 bool ED_operator_editmesh_view3d(bContext *C)
 {
@@ -681,6 +701,13 @@ bool ED_operator_editmesh_region_view3d(bContext *C)
   return false;
 }
 
+#ifdef WITH_NETLIST_MINIMAL
+bool ED_operator_editarmature(bContext * /*C*/)
+{
+  return false;
+}
+
+#else
 bool ED_operator_editarmature(bContext *C)
 {
   Object *obedit = CTX_data_edit_object(C);
@@ -689,6 +716,8 @@ bool ED_operator_editarmature(bContext *C)
   }
   return false;
 }
+
+#endif
 
 /**
  * Check for pose mode (no mixed modes).
@@ -732,6 +761,13 @@ bool ED_operator_object_active_local_editable_posemode_exclusive(bContext *C)
   return true;
 }
 
+#ifdef WITH_NETLIST_MINIMAL
+bool ED_operator_posemode_context(bContext * /*C*/)
+{
+  return false;
+}
+
+#else
 bool ED_operator_posemode_context(bContext *C)
 {
   Object *obpose = ED_pose_object_from_context(C);
@@ -744,6 +780,8 @@ bool ED_operator_posemode_context(bContext *C)
 
   return false;
 }
+
+#endif
 
 bool ED_operator_posemode(bContext *C)
 {
@@ -772,6 +810,13 @@ bool ED_operator_posemode_local(bContext *C)
   return false;
 }
 
+#ifdef WITH_NETLIST_MINIMAL
+bool ED_operator_uvedit(bContext * /*C*/)
+{
+  return false;
+}
+
+#else
 bool ED_operator_uvedit(bContext *C)
 {
   SpaceImage *sima = CTX_wm_space_image(C);
@@ -779,6 +824,15 @@ bool ED_operator_uvedit(bContext *C)
   return ED_space_image_show_uvedit(sima, obedit);
 }
 
+#endif
+
+#ifdef WITH_NETLIST_MINIMAL
+bool ED_operator_uvedit_space_image(bContext * /*C*/)
+{
+  return false;
+}
+
+#else
 bool ED_operator_uvedit_space_image(bContext *C)
 {
   SpaceImage *sima = CTX_wm_space_image(C);
@@ -786,6 +840,15 @@ bool ED_operator_uvedit_space_image(bContext *C)
   return sima && ED_space_image_show_uvedit(sima, obedit);
 }
 
+#endif
+
+#ifdef WITH_NETLIST_MINIMAL
+bool ED_operator_uvmap(bContext * /*C*/)
+{
+  return false;
+}
+
+#else
 bool ED_operator_uvmap(bContext *C)
 {
   Object *obedit = CTX_data_edit_object(C);
@@ -801,6 +864,8 @@ bool ED_operator_uvmap(bContext *C)
 
   return false;
 }
+
+#endif
 
 bool ED_operator_editsurfcurve(bContext *C)
 {
