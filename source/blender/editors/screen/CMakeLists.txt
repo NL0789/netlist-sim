@@ -5,7 +5,6 @@
 set(INC
   ../asset
   ../include
-  ../space_graph
   ../../makesrna
   ../../nodes
   # RNA_prototypes.hh
@@ -35,14 +34,12 @@ set(SRC
 )
 
 set(LIB
-  PRIVATE bf::animrig
   PRIVATE bf::asset_system
   PRIVATE bf::blenfont
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
   PRIVATE bf::blenloader
   PRIVATE bf::blentranslation
-  PRIVATE bf::bmesh
   PRIVATE bf::depsgraph
   PRIVATE bf::dna
   bf_editor_datafiles
