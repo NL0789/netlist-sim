@@ -28,7 +28,6 @@ if(WITH_NETLIST_MINIMAL)
     bf_editor_screen
     bf_editor_space_file
     bf_editor_space_node
-    bf_editor_space_outliner
     bf_editor_space_text
     bf_editor_space_topbar
     bf_editor_transform
