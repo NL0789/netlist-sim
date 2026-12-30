@@ -6,7 +6,6 @@ if(WITH_BLENDER)
   # This fork has only one supported editor set: Netlist and Python Text.
   add_definitions(-DWITH_NETLIST_MINIMAL)
 
-  add_subdirectory(asset)
   add_subdirectory(id_management)
   add_subdirectory(interface)
   add_subdirectory(mask) # Required by the generic transform editor library.
