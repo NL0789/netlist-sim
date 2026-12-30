@@ -1735,12 +1735,7 @@ ListBaseT<wmDropBox> *WM_dropboxmap_find(const char *idname, int spaceid, int re
 
 /* ID drag and drop. */
 
-/**
- * \note This can return null! Importing can fail if the asset was deleted or moved since the asset
- * library was loaded.
- *
- * \param flag_extra: Additional linking flags (from #eFileSel_Params_Flag).
- */
+/** Return the display name for the dragged item. */
 const std::string WM_drag_get_item_name(wmDrag *drag);
 
 /* Paths drag and drop. */
