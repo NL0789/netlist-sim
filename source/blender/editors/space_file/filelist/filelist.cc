@@ -55,7 +55,6 @@
 
 #include "atomic_ops.h"
 
-#include "../file_indexer.hh"
 #include "../file_intern.hh"
 #include "../filelist.hh"
 #include "filelist_intern.hh"
@@ -671,7 +670,6 @@ void filelist_settype(FileList *filelist, short type)
 
   filelist->type = eFileSelectType(type);
   filelist->tags = 0;
-  filelist->indexer = &file_indexer_noop;
   filelist->check_dir_fn = nullptr;
   filelist->start_job_fn = nullptr;
   filelist->timer_step_fn = nullptr;
