@@ -14,8 +14,6 @@
 #include <cstring>
 #include <fmt/format.h>
 
-#include "AS_asset_library.hh"
-#include "AS_asset_representation.hh"
 
 #include "DNA_listBase.h"
 #include "DNA_scene_types.h"
@@ -54,7 +52,6 @@
 
 #include "BLT_translation.hh"
 
-#include "ED_asset.hh"
 #include "ED_fileselect.hh"
 #include "ED_geometry.hh"
 #include "ED_info.hh"
@@ -458,7 +455,6 @@ void WM_main_remap_editor_id_reference(const bke::id::IDRemapper &mappings)
     }
   }
 
-  mappings.iter([](ID *old_id, ID *new_id) { ed::asset::list::storage_id_remap(old_id, new_id); });
 
   if (wmWindowManager *wm = static_cast<wmWindowManager *>(bmain->wm.first)) {
     if (wmMsgBus *mbus = wm->runtime->message_bus) {
@@ -473,7 +469,6 @@ void WM_main_remap_editor_id_reference(const bke::id::IDRemapper &mappings)
     }
   }
 
-  AS_asset_library_remap_ids(mappings);
 }
 
 static void wm_notifier_clear(wmNotifier *note)
@@ -3567,20 +3562,6 @@ static eHandlerActionFlag wm_handlers_do_intern(bContext *C,
             if (event->custom == EVT_DATA_DRAGDROP) {
               ListBaseT<wmDrag> *lb = static_cast<ListBaseT<wmDrag> *>(event->customdata);
               for (wmDrag &drag : lb->items_mutable()) {
-                if (!wm_drag_asset_path_exists(&drag).value_or(true)) {
-                  continue;
-                }
-
-                if (wmDragAsset *asset_data = WM_drag_get_asset_data(&drag, 0)) {
-                  if (asset_data->asset->is_online_only()) {
-                    BKE_reportf(CTX_wm_reports(C),
-                                RPT_ERROR,
-                                "Asset '%s' is still downloading",
-                                asset_data->asset->get_name().c_str());
-                    continue;
-                  }
-                }
-
                 if (drop.poll(C, &drag, event)) {
                   wm_drop_prepare(C, &drag, &drop);
 
