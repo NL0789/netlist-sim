@@ -20,7 +20,6 @@
 
 #include "BKE_idtype.hh"
 
-#include "../file_intern.hh"
 #include "../filelist.hh"
 #include "filelist_intern.hh"
 
@@ -164,30 +163,10 @@ static AssetMetaData *filelist_file_internal_get_asset_data(const FileListIntern
   return nullptr;
 }
 
-void prepare_filter_asset_library(const FileList *filelist, FileListFilter *filter)
-{
-  /* Not used yet for the asset view template. */
-  if (!filter->asset_catalog_filter) {
-    return;
-  }
-  BLI_assert_msg(filelist->asset_library,
-                 "prepare_filter_asset_library() should only be called when the file browser is "
-                 "in asset browser mode");
-
-  file_ensure_updated_catalog_filter_data(filter->asset_catalog_filter, filelist->asset_library);
-}
-
 bool is_filtered_asset(FileListInternEntry *file, FileListFilter *filter)
 {
   asset_system::AssetRepresentation *asset = file->get_asset();
   const AssetMetaData &asset_data = asset->get_metadata();
-
-  /* Not used yet for the asset view template. */
-  if (filter->asset_catalog_filter &&
-      !file_is_asset_visible_in_catalog_filter_settings(filter->asset_catalog_filter, &asset_data))
-  {
-    return false;
-  }
 
   const bool is_online = asset->is_online_only();
   if (((filter->flags & FLF_ASSETS_HIDE_ONLINE) != 0) && is_online) {
