@@ -47,7 +47,6 @@
 #include "DNA_space_types.h"
 #include "DNA_userdef_types.h"
 
-#include "ED_asset_indexer.hh"
 #include "ED_fileselect.hh"
 
 #include "IMB_imbuf.hh"
@@ -126,14 +125,6 @@ void filelist_remote_asset_library_refresh_online_assets_status(
   if (asset_system::contains_assets_from_remote_url(*filelist->asset_library, remote_url)) {
     remote_asset_library_refresh_online_assets_status(filelist, absolute_downloaded_file);
   }
-}
-
-void filelist_setindexer(FileList *filelist, const FileIndexerType *indexer)
-{
-  BLI_assert(filelist);
-  BLI_assert(indexer);
-
-  filelist->indexer = indexer;
 }
 
 void filelist_set_asset_include_online(FileList *filelist, const bool show_online_assets)
