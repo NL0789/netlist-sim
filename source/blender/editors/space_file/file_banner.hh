@@ -28,10 +28,6 @@ void file_banners_update(const SpaceFile &sfile);
 void file_banners_for_first_visible(const SpaceFile &sfile,
                                     FunctionRef<void(const BannerType &)> fn);
 
-extern BannerType remote_libraries_online_access_required_banner;
-
-inline Array<BannerType> banner_types = {
-    remote_libraries_online_access_required_banner,
-};
+inline Array<BannerType> banner_types = {};
 
 }  // namespace blender
