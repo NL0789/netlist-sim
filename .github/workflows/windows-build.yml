@@ -7,6 +7,10 @@ on:
       - feature/netlist-minimal-core
   workflow_dispatch:
 
+concurrency:
+  group: netlist-minimal-windows-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
