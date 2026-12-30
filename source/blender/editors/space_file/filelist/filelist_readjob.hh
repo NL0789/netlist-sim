@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "BLI_listbase.hh"
 #include "BLI_mutex.hh"
 #include "BKE_report.hh"
 
