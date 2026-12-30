@@ -16,7 +16,6 @@ struct BlendHandle;
 namespace blender {
 
 struct bContext;
-struct FileIndexerType;
 struct FileList;
 struct FileSelection;
 struct ID;
