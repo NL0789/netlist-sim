@@ -96,7 +96,6 @@ void grease_pencil_layer_search_add_items(StringRef str,
                                           SearchItems &items,
                                           bool is_first);
 
-bool asset_shelf_popover_invoke(bContext &C, StringRef asset_shelf_idname, ReportList &reports);
 /**
  * Some drop targets simply allow dropping onto/into them, others support dragging in-between them.
  * Classes implementing the drop-target interface can use this type to control the behavior by
