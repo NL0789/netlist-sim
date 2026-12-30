@@ -41,7 +41,6 @@ void ED_spacetypes_init()
   /* UI unit is a variable, may be used in some space type initialization. */
   U.widget_unit = 20;
 
-  ED_spacetype_outliner();
   ED_spacetype_node();
   ED_spacetype_file();
   ED_spacetype_text();
