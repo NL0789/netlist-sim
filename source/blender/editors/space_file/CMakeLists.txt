@@ -15,7 +15,6 @@ set(INC_SYS
 )
 
 set(SRC
-  asset_catalog_tree_view.cc
   file_banner.cc
   file_context.cc
   file_draw.cc
