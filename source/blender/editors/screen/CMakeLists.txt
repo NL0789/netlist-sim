@@ -3,7 +3,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 set(INC
-  ../asset
   ../include
   ../../makesrna
   # RNA_prototypes.hh
@@ -33,7 +32,6 @@ set(SRC
 )
 
 set(LIB
-  PRIVATE bf::asset_system
   PRIVATE bf::blenfont
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
