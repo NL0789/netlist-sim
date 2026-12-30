@@ -38,7 +38,6 @@
 #include "BKE_callbacks.hh"
 #include "BKE_context.hh"
 #include "BKE_editmesh.hh"
-#include "BKE_fcurve.hh"
 #include "BKE_global.hh"
 #include "BKE_icons.hh"
 #include "BKE_layer.hh"
@@ -59,12 +58,10 @@
 #include "DEG_depsgraph.hh"
 #include "DEG_depsgraph_query.hh"
 
-#include "ED_anim_api.hh"
 #include "ED_armature.hh"
 #include "ED_buttons.hh"
 #include "ED_fileselect.hh"
 #include "ED_image.hh"
-#include "ED_keyframes_keylist.hh"
 #include "ED_mesh.hh"
 #include "ED_object.hh"
 #include "ED_scene.hh"
@@ -73,9 +70,7 @@
 #if !defined(WITH_NETLIST_MINIMAL)
 #  include "ED_sequencer.hh"
 #endif
-#include "ED_space_graph.hh"
 #include "ED_undo.hh"
-#include "ED_view3d.hh"
 
 #include "RNA_access.hh"
 #include "RNA_define.hh"
@@ -4063,192 +4058,6 @@ static void SCREEN_OT_time_jump(wmOperatorType *ot)
 /** \} */
 
 /* -------------------------------------------------------------------- */
-/** \name Jump to Key-Frame Operator
- * \{ */
-
-static void keylist_from_dopesheet(bContext &C, AnimKeylist &keylist)
-{
-  bAnimContext ac;
-
-  if (ANIM_animdata_get_context(&C, &ac) == 0) {
-    return;
-  }
-  BLI_assert(ac.area->spacetype == SPACE_ACTION);
-  summary_to_keylist(&ac, &keylist, 0, {-FLT_MAX, FLT_MAX});
-}
-
-static void keylist_from_graph_editor(bContext &C, AnimKeylist &keylist)
-{
-  bAnimContext ac;
-
-  if (ANIM_animdata_get_context(&C, &ac) == 0) {
-    return;
-  }
-
-  ListBaseT<bAnimListElem> anim_data = ed::graph::get_editable_fcurves(ac);
-
-  for (bAnimListElem &ale : anim_data) {
-    FCurve *fcu = static_cast<FCurve *>(ale.key_data);
-    if (!fcu->bezt) {
-      continue;
-    }
-
-    const bool use_nla_mapping = ANIM_nla_mapping_allowed(&ale);
-    fcurve_to_keylist(ale.adt, fcu, &keylist, 0, {-FLT_MAX, FLT_MAX}, use_nla_mapping);
-  }
-
-  ANIM_animdata_freelist(&anim_data);
-}
-
-/* This is used for all editors where a more specific function isn't implemented. */
-static void keylist_fallback_for_keyframe_jump(bContext &C, Scene *scene, AnimKeylist &keylist)
-{
-  bDopeSheet ads = {nullptr};
-
-  /* Speed up dummy dope-sheet context with flags to perform necessary filtering. */
-  if ((scene->flag & SCE_KEYS_NO_SELONLY) == 0) {
-    /* Only selected channels are included. */
-    ads.filterflag |= ADS_FILTER_ONLYSEL;
-  }
-
-  /* populate tree with keyframe nodes */
-  scene_to_keylist(&ads, scene, &keylist, 0, {-FLT_MAX, FLT_MAX});
-
-  /* Return early when invoked from sequencer with sequencer scene. Objects may belong to different
-   * scenes and are irrelevant. */
-  if (CTX_wm_space_seq(&C) != nullptr && scene == CTX_data_sequencer_scene(&C)) {
-    return;
-  }
-
-  Object *ob = CTX_data_active_object(&C);
-  if (ob) {
-    ob_to_keylist(&ads, ob, &keylist, 0, {-FLT_MAX, FLT_MAX});
-
-    if (ob->type == OB_GREASE_PENCIL) {
-      const bool active_layer_only = !(scene->flag & SCE_KEYS_NO_SELONLY);
-      grease_pencil_data_block_to_keylist(
-          nullptr, id_cast<const GreasePencil *>(ob->data), &keylist, 0, active_layer_only);
-    }
-  }
-
-  {
-    Mask *mask = CTX_data_edit_mask(&C);
-    if (mask) {
-      MaskLayer *masklay = BKE_mask_layer_active(mask);
-      mask_to_keylist(&ads, masklay, &keylist);
-    }
-  }
-}
-
-/* function to be called outside UI context, or for redo */
-static wmOperatorStatus keyframe_jump_exec(bContext *C, wmOperator *op)
-{
-  Scene *scene = CTX_wm_space_seq(C) != nullptr ? CTX_data_sequencer_scene(C) : CTX_data_scene(C);
-  const bool next = RNA_boolean_get(op->ptr, "next");
-  bool done = false;
-
-  /* sanity checks */
-  if (scene == nullptr) {
-    return OPERATOR_CANCELLED;
-  }
-
-  AnimKeylist *keylist = ED_keylist_create();
-
-  ScrArea *area = CTX_wm_area(C);
-  switch (area ? eSpace_Type(area->spacetype) : SPACE_EMPTY) {
-    case SPACE_ACTION: {
-      keylist_from_dopesheet(*C, *keylist);
-      break;
-    }
-
-    case SPACE_GRAPH:
-      keylist_from_graph_editor(*C, *keylist);
-      break;
-
-    default:
-      keylist_fallback_for_keyframe_jump(*C, scene, *keylist);
-      break;
-  }
-
-  /* Initialize binary-tree-list for getting keyframes. */
-  ED_keylist_prepare_for_direct_access(keylist);
-
-  const float cfra = BKE_scene_frame_get(scene);
-  /* find matching keyframe in the right direction */
-  const ActKeyColumn *ak;
-
-  if (next) {
-    ak = ED_keylist_find_next(keylist, cfra);
-    while ((ak != nullptr) && (done == false)) {
-      if (cfra < ak->cfra) {
-        BKE_scene_frame_set(scene, ak->cfra);
-        done = true;
-      }
-      else {
-        ak = ak->next;
-      }
-    }
-  }
-
-  else {
-    ak = ED_keylist_find_prev(keylist, cfra);
-    while ((ak != nullptr) && (done == false)) {
-      if (cfra > ak->cfra) {
-        BKE_scene_frame_set(scene, ak->cfra);
-        done = true;
-      }
-      else {
-        ak = ak->prev;
-      }
-    }
-  }
-
-  /* free temp stuff */
-  ED_keylist_free(keylist);
-
-  /* any success? */
-  if (done == false) {
-    BKE_report(op->reports, RPT_INFO, "No more keyframes to jump to in this direction");
-
-    return OPERATOR_CANCELLED;
-  }
-
-  ED_areas_do_frame_follow(C, true);
-#if !defined(WITH_NETLIST_MINIMAL)
-  ed::vse::sync_active_scene_and_time_with_scene_strip(*C);
-#endif
-
-  DEG_id_tag_update(&scene->id, ID_RECALC_FRAME_CHANGE);
-
-  WM_event_add_notifier(C, NC_SCENE | ND_FRAME, scene);
-
-  return OPERATOR_FINISHED;
-}
-
-static bool keyframe_jump_poll(bContext *C)
-{
-  return operator_screenactive_norender(C);
-}
-
-static void SCREEN_OT_keyframe_jump(wmOperatorType *ot)
-{
-  ot->name = "Jump to Keyframe";
-  ot->description = "Jump to previous/next keyframe";
-  ot->idname = "SCREEN_OT_keyframe_jump";
-
-  ot->exec = keyframe_jump_exec;
-
-  ot->poll = keyframe_jump_poll;
-  ot->flag = OPTYPE_UNDO_GROUPED;
-  ot->undo_group = "Frame Change";
-
-  /* properties */
-  RNA_def_boolean(ot->srna, "next", true, "Next Keyframe", "");
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
 /** \name Jump to Marker Operator
  * \{ */
 
@@ -5741,183 +5550,6 @@ static void SCREEN_OT_redo_last(wmOperatorType *ot)
 /** \} */
 
 /* -------------------------------------------------------------------- */
-/** \name Region Quad-View Operator
- * \{ */
-
-static void view3d_localview_update_rv3d(RegionView3D *rv3d)
-{
-  if (rv3d->localvd) {
-    rv3d->localvd->view = rv3d->view;
-    rv3d->localvd->view_axis_roll = rv3d->view_axis_roll;
-    rv3d->localvd->persp = rv3d->persp;
-    copy_qt_qt(rv3d->localvd->viewquat, rv3d->viewquat);
-  }
-}
-
-static void region_quadview_init_rv3d(ScrArea *area,
-                                      ARegion *region,
-                                      const eRegionView3D_ViewLock viewlock,
-                                      const eRegionView3D_View view,
-                                      const eRegionView3D_Persp persp)
-{
-  RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
-  rv3d->rflag &= ~RV3D_WAS_CAMOB;
-
-  if (persp == RV3D_CAMOB) {
-    ED_view3d_lastview_store(rv3d);
-  }
-
-  rv3d->viewlock = viewlock;
-  rv3d->runtime_viewlock = eRegionView3D_ViewLock{};
-  rv3d->view = view;
-  rv3d->view_axis_roll = RV3D_VIEW_AXIS_ROLL_0;
-  rv3d->persp = persp;
-
-  ED_view3d_lock(rv3d);
-  view3d_localview_update_rv3d(rv3d);
-  if ((viewlock & RV3D_BOXCLIP) && (persp == RV3D_ORTHO)) {
-    ED_view3d_quadview_update(area, region, true);
-  }
-}
-
-/* insert a region in the area region list */
-static wmOperatorStatus region_quadview_exec(bContext *C, wmOperator *op)
-{
-  ARegion *region = CTX_wm_region(C);
-
-  /* some rules... */
-  if (region->regiontype != RGN_TYPE_WINDOW) {
-    BKE_report(op->reports, RPT_ERROR, "Only window region can be 4-split");
-  }
-  else if (region->alignment == RGN_ALIGN_QSPLIT) {
-    /* Exit quad-view */
-    bScreen *screen = CTX_wm_screen(C);
-    ScrArea *area = CTX_wm_area(C);
-
-    /* keep current region */
-    region->alignment = eRegion_Alignment{};
-
-    if (area->spacetype == SPACE_VIEW3D) {
-      RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
-
-      /* if this is a locked view, use settings from 'User' view */
-      if (rv3d->viewlock) {
-        View3D *v3d_user;
-        ARegion *region_user;
-
-        if (ED_view3d_context_user_region(C, &v3d_user, &region_user)) {
-          if (region != region_user) {
-            std::swap(region->regiondata, region_user->regiondata);
-            rv3d = static_cast<RegionView3D *>(region->regiondata);
-          }
-        }
-      }
-
-      rv3d->viewlock_quad = RV3D_VIEWLOCK_INIT;
-      rv3d->viewlock = eRegionView3D_ViewLock{};
-
-      /* FIXME: This fixes missing update to workbench TAA. (see #76216)
-       * However, it would be nice if the tagging should be done in a more conventional way. */
-      rv3d->rflag |= RV3D_GPULIGHT_UPDATE;
-
-      /* Accumulate locks, in case they're mixed. */
-      for (ARegion &region_iter : area->regionbase) {
-        if (region_iter.regiontype == RGN_TYPE_WINDOW) {
-          RegionView3D *rv3d_iter = static_cast<RegionView3D *>(region_iter.regiondata);
-          rv3d->viewlock_quad |= eRegionView3D_ViewLockQuad(int(rv3d_iter->viewlock));
-        }
-      }
-    }
-
-    for (ARegion &region_iter : area->regionbase.items_mutable()) {
-      if (region_iter.alignment == RGN_ALIGN_QSPLIT) {
-        ED_region_remove(C, area, &region_iter);
-        if (&region_iter == screen->active_region) {
-          screen->active_region = nullptr;
-        }
-      }
-    }
-    ED_area_tag_redraw(area);
-    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
-  }
-  else if (region->next) {
-    BKE_report(op->reports, RPT_ERROR, "Only last region can be 4-split");
-  }
-  else {
-    /* Enter quad-view */
-    ScrArea *area = CTX_wm_area(C);
-
-    region->alignment = RGN_ALIGN_QSPLIT;
-
-    for (int count = 0; count < 3; count++) {
-      ARegion *new_region = BKE_area_region_copy(area->type, region);
-      BLI_addtail(&area->regionbase, new_region);
-    }
-
-    /* lock views and set them */
-    if (area->spacetype == SPACE_VIEW3D) {
-      View3D *v3d = static_cast<View3D *>(area->spacedata.first);
-      int index_qsplit = 0;
-
-      /* run ED_view3d_lock() so the correct 'rv3d->viewquat' is set,
-       * otherwise when restoring rv3d->localvd the 'viewquat' won't
-       * match the 'view', set on entering localview See: #26315,
-       *
-       * We could avoid manipulating rv3d->localvd here if exiting
-       * localview with a 4-split would assign these view locks */
-      RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
-      const eRegionView3D_ViewLock viewlock = (rv3d->viewlock_quad & RV3D_VIEWLOCK_INIT) ?
-                                                  eRegionView3D_ViewLock(int(
-                                                      rv3d->viewlock_quad & ~RV3D_VIEWLOCK_INIT)) :
-                                                  RV3D_LOCK_ROTATION;
-
-      region_quadview_init_rv3d(
-          area, region, viewlock, ED_view3d_lock_view_from_index(index_qsplit++), RV3D_ORTHO);
-      region_quadview_init_rv3d(area,
-                                (region = region->next),
-                                viewlock,
-                                ED_view3d_lock_view_from_index(index_qsplit++),
-                                RV3D_ORTHO);
-      region_quadview_init_rv3d(area,
-                                (region = region->next),
-                                viewlock,
-                                ED_view3d_lock_view_from_index(index_qsplit++),
-                                RV3D_ORTHO);
-/* forcing camera is distracting */
-#if 0
-      if (v3d->camera) {
-        region_quadview_init_rv3d(area, (region = region->next), 0, RV3D_VIEW_CAMERA, RV3D_CAMOB);
-      }
-      else {
-        region_quadview_init_rv3d(area, (region = region->next), 0, RV3D_VIEW_USER, RV3D_PERSP);
-      }
-#else
-      (void)v3d;
-#endif
-    }
-    ED_area_tag_redraw(area);
-    WM_event_add_notifier(C, NC_SCREEN | NA_EDITED, nullptr);
-  }
-
-  return OPERATOR_FINISHED;
-}
-
-static void SCREEN_OT_region_quadview(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Toggle Quad View";
-  ot->description = "Split selected area into camera, front, right, and top views";
-  ot->idname = "SCREEN_OT_region_quadview";
-
-  /* API callbacks. */
-  ot->exec = region_quadview_exec;
-  ot->poll = ED_operator_region_view3d_active;
-  ot->flag = 0;
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
 /** \name Region Toggle Operator
  * \{ */
 
@@ -6403,19 +6035,6 @@ static void screen_animation_region_tag_redraw(
      * graph_main_region_draw_overlay() is not feasible because it requires animation filtering
      * which has significant overhead which needs to be avoided in the overlay which is redrawn on
      * every UI interaction. */
-    if (area->spacetype == SPACE_GRAPH) {
-      const SpaceGraph *sipo = static_cast<const SpaceGraph *>(area->spacedata.first);
-      if (sipo->mode != SIPO_MODE_DRIVERS) {
-        return;
-      }
-      bAnimContext ac;
-      if (ANIM_animdata_get_context(C, &ac) == false) {
-        return;
-      }
-      if (ac.datatype != ANIMCONT_DRIVERS) {
-        return;
-      }
-    }
 
 #if !defined(WITH_NETLIST_MINIMAL)
     if (area->spacetype == SPACE_SEQ) {
@@ -7228,72 +6847,6 @@ static void SCREEN_OT_userpref_show(wmOperatorType *ot)
 /** \} */
 
 /* -------------------------------------------------------------------- */
-/** \name Show Drivers Editor Operator
- * \{ */
-
-static wmOperatorStatus drivers_editor_show_exec(bContext *C, wmOperator *op)
-{
-  /* Get active property to show driver for
-   * - Need to grab it first, or else this info disappears
-   *   after we've created the window
-   */
-  int index;
-  PointerRNA ptr;
-  PropertyRNA *prop;
-  ui::Button *but = ui::context_active_but_prop_get(C, &ptr, &prop, &index);
-
-  /* changes context! */
-  if (WM_window_open_temp(C, IFACE_("Blender Drivers Editor"), SPACE_GRAPH, false)) {
-    ED_drivers_editor_init(C, CTX_wm_area(C));
-
-    /* activate driver F-Curve for the property under the cursor */
-    if (but) {
-      bool driven, special;
-      FCurve *fcu = BKE_fcurve_find_by_rna_context_ui(
-          C, &ptr, prop, index, nullptr, nullptr, &driven, &special);
-
-      if (fcu) {
-        /* Isolate this F-Curve... */
-        bAnimContext ac;
-        if (ANIM_animdata_get_context(C, &ac)) {
-          int filter = ANIMFILTER_DATA_VISIBLE | ANIMFILTER_NODUPLIS;
-          ANIM_anim_channels_select_set(&ac, ACHANNEL_SETFLAG_CLEAR);
-          ANIM_set_active_channel(&ac,
-                                  ac.data,
-                                  eAnimCont_Types(ac.datatype),
-                                  eAnimFilter_Flags(filter),
-                                  fcu,
-                                  ANIMTYPE_FCURVE);
-        }
-        else {
-          /* Just blindly isolate...
-           * This isn't the best, and shouldn't happen, but may be enough. */
-          fcu->flag |= (FCURVE_ACTIVE | FCURVE_SELECTED);
-        }
-      }
-    }
-
-    return OPERATOR_FINISHED;
-  }
-  BKE_report(op->reports, RPT_ERROR, "Failed to open window!");
-  return OPERATOR_CANCELLED;
-}
-
-static void SCREEN_OT_drivers_editor_show(wmOperatorType *ot)
-{
-  /* identifiers */
-  ot->name = "Show Drivers Editor";
-  ot->description = "Show drivers editor in a separate window";
-  ot->idname = "SCREEN_OT_drivers_editor_show";
-
-  /* API callbacks. */
-  ot->exec = drivers_editor_show_exec;
-  ot->poll = ED_operator_screenactive_nobackground; /* Not in background as this opens a window. */
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
 /** \name Show Info Log Operator
  * \{ */
 
@@ -7776,7 +7329,6 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_area_options);
   WM_operatortype_append(SCREEN_OT_area_dupli);
   WM_operatortype_append(SCREEN_OT_area_swap);
-  WM_operatortype_append(SCREEN_OT_region_quadview);
   WM_operatortype_append(SCREEN_OT_region_scale);
   WM_operatortype_append(SCREEN_OT_region_toggle);
   WM_operatortype_append(SCREEN_OT_region_flip);
@@ -7790,7 +7342,6 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_screenshot);
   WM_operatortype_append(SCREEN_OT_screenshot_area);
   WM_operatortype_append(SCREEN_OT_userpref_show);
-  WM_operatortype_append(SCREEN_OT_drivers_editor_show);
   WM_operatortype_append(SCREEN_OT_info_log_show);
   WM_operatortype_append(SCREEN_OT_region_blend);
   WM_operatortype_append(SCREEN_OT_space_type_set_or_cycle);
@@ -7801,7 +7352,6 @@ void ED_operatortypes_screen()
   WM_operatortype_append(SCREEN_OT_frame_offset);
   WM_operatortype_append(SCREEN_OT_frame_jump);
   WM_operatortype_append(SCREEN_OT_time_jump);
-  WM_operatortype_append(SCREEN_OT_keyframe_jump);
   WM_operatortype_append(SCREEN_OT_marker_jump);
 
   WM_operatortype_append(SCREEN_OT_animation_step);
