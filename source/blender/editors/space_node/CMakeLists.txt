@@ -46,7 +46,6 @@ set(LIB
   PRIVATE bf::blentranslation
   PRIVATE bf::depsgraph
   PRIVATE bf::dna
-  PRIVATE bf::draw
   bf_editor_screen
   PRIVATE bf::functions
   PRIVATE bf::gpu
