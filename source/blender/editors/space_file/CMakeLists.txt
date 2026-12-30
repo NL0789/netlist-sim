@@ -17,7 +17,6 @@ set(SRC
   file_banner.cc
   file_context.cc
   file_draw.cc
-  file_indexer.cc
   file_ops.cc
   file_panels.cc
   file_utils.cc
@@ -35,7 +34,6 @@ set(SRC
   space_file.cc
 
   file_banner.hh
-  file_indexer.hh
   file_intern.hh
   filelist.hh
   filelist/filelist_intern.hh
@@ -58,7 +56,6 @@ else() # Generic UNIX
 endif()
 
 set(LIB
-  PRIVATE bf::asset_system
   PRIVATE bf::blenfont
   PRIVATE bf::blenkernel
   PRIVATE bf::blenlib
