@@ -66,7 +66,6 @@
 #include "DNA_windowmanager_types.h"
 #include "DNA_workspace_types.h"
 
-#include "AS_asset_library.hh"
 
 #ifndef WITH_CYCLES
 #  include "BKE_addon.h"
@@ -106,7 +105,6 @@
 #include "IMB_metadata.hh"
 #include "IMB_thumbs.hh"
 
-#include "ED_asset.hh"
 #include "ED_datafiles.h"
 #include "ED_fileselect.hh"
 #ifndef WITH_NETLIST_MINIMAL
@@ -230,8 +228,7 @@ static void wm_image_internal_autosave_flush(const Main *bmain)
 
 bool wm_file_or_session_data_has_unsaved_changes(const Main *bmain, const wmWindowManager *wm)
 {
-  return !wm->file_saved || wm_image_should_save_modified(bmain) ||
-         AS_asset_library_has_any_unsaved_catalogs();
+  return !wm->file_saved || wm_image_should_save_modified(bmain);
 }
 
 /** \} */
@@ -302,11 +299,6 @@ static BlendFileReadWMSetupData *wm_file_read_setup_wm_init(bContext *C,
   CTX_wm_region_popup_set(C, nullptr);
 
   ED_editors_exit(bmain, true);
-
-  /* Asset loading is done by the UI/editors and they keep pointers into it. So make sure to clear
-   * it after UI/editors. */
-  ed::asset::list::storage_exit();
-  AS_asset_libraries_exit();
 
   /* NOTE: `wm_setup_data->old_wm` cannot be set here, as this pointer may be swapped with the
    * newly read one in `setup_app_data` process (See #swap_wm_data_for_blendfile). */
@@ -850,8 +842,6 @@ static void wm_file_read_post(bContext *C,
 
 #if 1
     WM_event_add_notifier(C, NC_WM | ND_FILEREAD, nullptr);
-    /* Clear static filtered asset tree caches. */
-    WM_event_add_notifier(C, NC_ASSET | ND_ASSET_LIST_READING, nullptr);
 #else
     WM_msg_publish_static(CTX_wm_message_bus(C), WM_MSG_STATICTYPE_FILE_READ);
 #endif
@@ -2128,11 +2118,6 @@ static bool wm_file_write_check_with_report_on_failure(Main *bmain,
     return false;
   }
 
-  if (bmain->is_asset_edit_file && StringRef(filepath).endswith(BLENDER_ASSET_FILE_SUFFIX)) {
-    BKE_report(reports, RPT_ERROR, "Cannot overwrite files that are managed by the asset system");
-    return false;
-  }
-
   for (Library &li : bmain->libraries) {
     if (BLI_path_cmp(li.runtime->filepath_abs, filepath) == 0) {
       BKE_reportf(reports, RPT_ERROR, "Cannot overwrite used library '%.240s'", filepath);
@@ -2198,7 +2183,6 @@ static bool wm_file_write(bContext *C,
     }
   }
 
-  ed::asset::pre_save_assets(bmain);
 
   /* Enforce full override check/generation on file save. */
   BKE_lib_override_library_main_operations_create(bmain, true, nullptr);
@@ -2619,7 +2603,6 @@ static wmOperatorStatus wm_homefile_write_exec(bContext *C, wmOperator *op)
   /* NOTE: either #BKE_CB_EVT_SAVE_POST or #BKE_CB_EVT_SAVE_POST_FAIL must run.
    * Runs at the end of this function, don't return beforehand. */
   BKE_callback_exec_string(bmain, "", BKE_CB_EVT_SAVE_PRE);
-  ed::asset::pre_save_assets(bmain);
 
   /* Check current window and close it if temp. */
   if (win && WM_window_is_temp_screen(win)) {
@@ -4015,15 +3998,6 @@ static void save_set_filepath(bContext *C, wmOperator *op)
       STRNCPY(filepath, blendfile_path);
     }
 
-    /* For convenience when using "Save As" on asset system files:
-     * Replace `.asset.blend` extension with just `.blend`.
-     * Asset system files must not be overridden (except by the asset system),
-     * there are further checks to prevent this entirely. */
-    if (bmain->is_asset_edit_file && StringRef(filepath).endswith(BLENDER_ASSET_FILE_SUFFIX)) {
-      filepath[strlen(filepath) - strlen(BLENDER_ASSET_FILE_SUFFIX)] = '\0';
-      BLI_path_extension_ensure(filepath, FILE_MAX, ".blend");
-    }
-
     wm_filepath_default(bmain, filepath);
     RNA_property_string_set(op->ptr, prop, filepath);
   }
@@ -4752,18 +4726,8 @@ static void file_overwrite_detailed_info_show(ui::Layout &parent_layout, Main *b
     layout.label(message_line2, ICON_NONE);
   }
 
-  if (bmain->is_asset_edit_file) {
-    if (bmain->has_forward_compatibility_issues) {
-      layout.separator(1.4f);
-    }
-
-    layout.label(RPT_("This file is managed by the Blender asset system. It can only be"),
-                 ICON_NONE);
-    layout.label(RPT_("saved as a new, regular file."), ICON_NONE);
-  }
-
   if (bmain->colorspace.is_missing_opencolorio_config) {
-    if (bmain->is_asset_edit_file || bmain->has_forward_compatibility_issues) {
+    if (bmain->has_forward_compatibility_issues) {
       layout.separator(1.4f);
     }
     layout.label(
@@ -4862,25 +4826,8 @@ static ui::Block *block_create_save_file_overwrite_dialog(bContext *C, ARegion *
 
   /* Title. */
   if (bmain->has_forward_compatibility_issues) {
-    if (bmain->is_asset_edit_file) {
-      uiItemL_ex(&layout,
-                 RPT_("Cannot overwrite asset system files. Save as new file"),
-                 ICON_NONE,
-                 true,
-                 false);
-      uiItemL_ex(&layout, RPT_("with an older Blender version?"), ICON_NONE, true, false);
-    }
-    else {
-      uiItemL_ex(
-          &layout, RPT_("Overwrite file with an older Blender version?"), ICON_NONE, true, false);
-    }
-  }
-  else if (bmain->is_asset_edit_file) {
-    uiItemL_ex(&layout,
-               RPT_("Cannot overwrite asset system files. Save as new file?"),
-               ICON_NONE,
-               true,
-               false);
+    uiItemL_ex(
+        &layout, RPT_("Overwrite file with an older Blender version?"), ICON_NONE, true, false);
   }
   else if (!bmain->colorspace.is_missing_opencolorio_config) {
     BLI_assert_unreachable();
@@ -4920,11 +4867,7 @@ static ui::Block *block_create_save_file_overwrite_dialog(bContext *C, ARegion *
   split.scale_y_set(1.2f);
 
   split.column(false);
-  /* Asset files don't actually allow overriding. */
-  const bool allow_overwrite = !bmain->is_asset_edit_file;
-  if (allow_overwrite) {
-    save_file_overwrite_confirm_button(block, post_action);
-  }
+  save_file_overwrite_confirm_button(block, post_action);
 
   ui::Layout &split_right = split.split(0.1f, true);
 
@@ -5090,13 +5033,6 @@ static void wm_block_file_close_save_button(ui::Block *block,
 
 static const char *close_file_dialog_name = "file_close_popup";
 
-static void save_catalogs_when_file_is_closed_set_fn(bContext * /*C*/, void *arg1, void * /*arg2*/)
-{
-  char *save_catalogs_when_file_is_closed = static_cast<char *>(arg1);
-  ed::asset::catalogs_set_save_catalogs_when_file_is_saved(*save_catalogs_when_file_is_closed !=
-                                                           0);
-}
-
 static ui::Block *block_create__close_file_dialog(bContext *C, ARegion *region, void *arg1)
 {
   wmGenericCallback *post_action = static_cast<wmGenericCallback *>(arg1);
@@ -5139,16 +5075,11 @@ static ui::Block *block_create__close_file_dialog(bContext *C, ARegion *region, 
   wm_block_image_save_errors(layout, reports);
 
   /* Used to determine if extra separators are needed. */
-  bool has_extra_checkboxes = false;
-
   /* Modified Images Checkbox. */
   if (modified_images_count > 0) {
     std::string message = fmt::format(fmt::runtime(RPT_("Save {} modified image(s)")),
                                       modified_images_count);
-    /* Only the first checkbox should get extra separation. */
-    if (!has_extra_checkboxes) {
-      layout.separator();
-    }
+    layout.separator();
     uiDefButV(block,
               ui::ButtonType::Checkbox,
               message,
@@ -5160,35 +5091,6 @@ static ui::Block *block_create__close_file_dialog(bContext *C, ARegion *region, 
               0,
               0,
               "");
-    has_extra_checkboxes = true;
-  }
-
-  if (AS_asset_library_has_any_unsaved_catalogs()) {
-    static char save_catalogs_when_file_is_closed;
-
-    save_catalogs_when_file_is_closed = ed::asset::catalogs_get_save_catalogs_when_file_is_saved();
-
-    /* Only the first checkbox should get extra separation. */
-    if (!has_extra_checkboxes) {
-      layout.separator();
-    }
-    ui::Button *but = uiDefButBit(block,
-                                  ui::ButtonType::Checkbox,
-                                  1,
-                                  "Save modified asset catalogs",
-                                  0,
-                                  0,
-                                  0,
-                                  UI_UNIT_Y,
-                                  &save_catalogs_when_file_is_closed,
-                                  0,
-                                  0,
-                                  "");
-    button_func_set(but,
-                    save_catalogs_when_file_is_closed_set_fn,
-                    &save_catalogs_when_file_is_closed,
-                    nullptr);
-    has_extra_checkboxes = true;
   }
 
   BKE_reports_free(&reports);
