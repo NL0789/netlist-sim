@@ -22,7 +22,6 @@
 #  include <unistd.h>
 #endif
 
-#include "AS_asset_representation.hh"
 
 #include "DNA_screen_types.h"
 #include "DNA_space_enums.h"
@@ -65,8 +64,6 @@
 #include "UI_interface_icons.hh"
 #include "UI_view2d.hh"
 
-#include "AS_asset_library.hh"
-#include "AS_essentials_library.hh"
 
 #include "file_banner.hh"
 #include "file_intern.hh"
@@ -100,46 +97,6 @@ static void fileselect_initialize_params_common(SpaceFile *sfile, FileSelectPara
   if (sfile->layout) {
     sfile->layout->dirty = true;
   }
-}
-
-static void fileselect_ensure_updated_asset_params(SpaceFile *sfile)
-{
-  UserDef U_default = {};
-
-  BLI_assert(sfile->browse_mode == FILE_BROWSE_MODE_ASSETS);
-  BLI_assert(sfile->op == nullptr);
-
-  FileAssetSelectParams *asset_params = sfile->asset_params;
-
-  if (!asset_params) {
-    asset_params = sfile->asset_params = MEM_new<FileAssetSelectParams>("FileAssetSelectParams");
-    asset_params->base_params.details_flags = U_default.file_space_data.details_flags;
-    asset_params->asset_library_ref.type = ASSET_LIBRARY_ALL;
-    asset_params->asset_library_ref.custom_library_index = -1;
-    asset_params->import_method = FILE_ASSET_IMPORT_FOLLOW_PREFS;
-    asset_params->import_flags = FILE_ASSET_IMPORT_INSTANCE_COLLECTIONS_ON_LINK;
-  }
-
-  FileSelectParams *base_params = &asset_params->base_params;
-  base_params->file[0] = '\0';
-  base_params->filter_glob[0] = '\0';
-  base_params->flag |= U_default.file_space_data.flag | FILE_ASSETS_ONLY | FILE_FILTER;
-  base_params->flag &= ~FILE_DIRSEL_ONLY;
-  base_params->filter |= FILE_TYPE_BLENDERLIB;
-  base_params->filter_id = FILTER_ID_ALL;
-  base_params->display = FILE_IMGDISPLAY;
-  base_params->sort = FILE_SORT_ASSET_CATALOG;
-  /* No details columns supported for assets (wouldn't contain anything), disable them all. */
-  base_params->details_flags = eFileDetails{};
-  /* Asset libraries include all sub-directories, so enable maximal recursion. */
-  base_params->recursion_level = FILE_SELECT_MAX_RECURSIONS;
-  /* 'SMALL' size by default. More reasonable since this is typically used as regular editor,
-   * space is more of an issue here. */
-  base_params->thumbnail_size = 96;
-  base_params->list_thumbnail_size = 32;
-  base_params->list_column_size = 220;
-
-  fileselect_initialize_params_common(sfile, base_params);
 }
 
 /**
@@ -373,244 +330,18 @@ static FileSelectParams *fileselect_ensure_updated_file_params(SpaceFile *sfile)
 
 FileSelectParams *ED_fileselect_ensure_active_params(SpaceFile *sfile)
 {
-  switch (eFileBrowse_Mode(sfile->browse_mode)) {
-    case FILE_BROWSE_MODE_FILES:
-      if (!sfile->params) {
-        fileselect_ensure_updated_file_params(sfile);
-      }
-      return sfile->params;
-    case FILE_BROWSE_MODE_ASSETS:
-      if (!sfile->asset_params) {
-        fileselect_ensure_updated_asset_params(sfile);
-      }
-      return &sfile->asset_params->base_params;
-  }
-
-  BLI_assert_msg(0, "Invalid browse mode set in file space.");
-  return nullptr;
+  BLI_assert(sfile->browse_mode == FILE_BROWSE_MODE_FILES);
+  return fileselect_ensure_updated_file_params(sfile);
 }
 
 FileSelectParams *ED_fileselect_get_active_params(const SpaceFile *sfile)
 {
-  if (!sfile) {
-    /* Sometimes called in poll before space type was checked. */
-    return nullptr;
-  }
-
-  switch (eFileBrowse_Mode(sfile->browse_mode)) {
-    case FILE_BROWSE_MODE_FILES:
-      return sfile->params;
-    case FILE_BROWSE_MODE_ASSETS:
-      return reinterpret_cast<FileSelectParams *>(sfile->asset_params);
-  }
-
-  BLI_assert_msg(0, "Invalid browse mode set in file space.");
-  return nullptr;
+  return sfile ? sfile->params : nullptr;
 }
 
 FileSelectParams *ED_fileselect_get_file_params(const SpaceFile *sfile)
 {
   return (sfile->browse_mode == FILE_BROWSE_MODE_FILES) ? sfile->params : nullptr;
-}
-
-FileAssetSelectParams *ED_fileselect_get_asset_params(const SpaceFile *sfile)
-{
-  return (sfile->browse_mode == FILE_BROWSE_MODE_ASSETS) ? sfile->asset_params : nullptr;
-}
-
-bool ED_fileselect_is_local_asset_library(const SpaceFile *sfile)
-{
-  const FileAssetSelectParams *asset_params = ED_fileselect_get_asset_params(sfile);
-  if (asset_params == nullptr) {
-    return false;
-  }
-  return asset_params->asset_library_ref.type == ASSET_LIBRARY_LOCAL;
-}
-
-static void fileselect_refresh_asset_params(FileAssetSelectParams *asset_params)
-{
-  AssetLibraryReference *library = &asset_params->asset_library_ref;
-  FileSelectParams *base_params = &asset_params->base_params;
-  bUserAssetLibrary *user_library = nullptr;
-
-  /* Ensure valid repository, or fall-back to local one. */
-  if (library->type == ASSET_LIBRARY_CUSTOM) {
-    BLI_assert(library->custom_library_index >= 0);
-
-    user_library = BKE_preferences_asset_library_find_index(&U, library->custom_library_index);
-    if (!user_library || !BKE_preferences_asset_library_is_valid(&U, user_library, false)) {
-      library->type = ASSET_LIBRARY_ALL;
-    }
-  }
-
-  switch (eAssetLibraryType(library->type)) {
-    case ASSET_LIBRARY_ESSENTIALS:
-      STRNCPY(base_params->dir, asset_system::essentials_directory_path().c_str());
-      base_params->type = FILE_ASSET_LIBRARY_ESSENTIALS;
-      break;
-    case ASSET_LIBRARY_ONLINE_ESSENTIALS:
-      STRNCPY(base_params->dir, asset_system::online_essentials_cache_directory_path().c_str());
-      base_params->type = FILE_ASSET_LIBRARY_ESSENTIALS;
-      break;
-    case ASSET_LIBRARY_ALL:
-      base_params->dir[0] = '\0';
-      base_params->type = FILE_ASSET_LIBRARY_ALL;
-      break;
-    case ASSET_LIBRARY_LOCAL:
-      base_params->dir[0] = '\0';
-      base_params->type = FILE_MAIN_ASSET;
-      break;
-    case ASSET_LIBRARY_CUSTOM:
-      BLI_assert(user_library);
-      STRNCPY(base_params->dir, user_library->dirpath);
-      BLI_path_slash_native(base_params->dir);
-      base_params->type = (user_library->flag & ASSET_LIBRARY_USE_REMOTE_URL) ?
-                              FILE_ASSET_LIBRARY_REMOTE :
-                              FILE_ASSET_LIBRARY;
-      break;
-  }
-}
-
-void fileselect_refresh_params(SpaceFile *sfile)
-{
-  FileAssetSelectParams *asset_params = ED_fileselect_get_asset_params(sfile);
-  if (asset_params) {
-    fileselect_refresh_asset_params(asset_params);
-  }
-}
-
-bool ED_fileselect_is_file_browser(const SpaceFile *sfile)
-{
-  return (sfile->browse_mode == FILE_BROWSE_MODE_FILES);
-}
-
-bool ED_fileselect_is_asset_browser(const SpaceFile *sfile)
-{
-  return (sfile->browse_mode == FILE_BROWSE_MODE_ASSETS);
-}
-
-asset_system::AssetLibrary *ED_fileselect_active_asset_library_get(const SpaceFile *sfile)
-{
-  if (!ED_fileselect_is_asset_browser(sfile) || !sfile->files) {
-    return nullptr;
-  }
-
-  return filelist_asset_library(sfile->files);
-}
-
-ID *ED_fileselect_active_asset_get(const SpaceFile *sfile)
-{
-  if (!ED_fileselect_is_asset_browser(sfile)) {
-    return nullptr;
-  }
-
-  if (sfile->files == nullptr) {
-    return nullptr;
-  }
-
-  FileSelectParams *params = ED_fileselect_get_active_params(sfile);
-  const FileDirEntry *file = filelist_file(sfile->files, params->active_file);
-  if (file == nullptr) {
-    return nullptr;
-  }
-
-  return filelist_file_get_id(file);
-}
-
-void ED_fileselect_activate_asset_catalog(const SpaceFile *sfile, const bUUID catalog_id)
-{
-  if (!ED_fileselect_is_asset_browser(sfile)) {
-    return;
-  }
-
-  FileAssetSelectParams *params = ED_fileselect_get_asset_params(sfile);
-  params->asset_catalog_visibility = FILE_SHOW_ASSETS_FROM_CATALOG;
-  params->catalog_id = catalog_id;
-  WM_main_add_notifier(NC_SPACE | ND_SPACE_ASSET_PARAMS, nullptr);
-}
-
-int ED_fileselect_asset_import_method_get(const SpaceFile *sfile, const FileDirEntry *file)
-{
-  if (!ED_fileselect_is_asset_browser(sfile) || !file->asset) {
-    return -1;
-  }
-
-  /* First handle the case where the asset system dictates a certain import method. */
-  if (file->asset->may_override_import_method() == false) {
-    BLI_assert(file->asset->get_import_method().has_value());
-    return *file->asset->get_import_method();
-  }
-
-  const FileAssetSelectParams *params = ED_fileselect_get_asset_params(sfile);
-  eFileAssetImportMethod import_method = eFileAssetImportMethod(params->import_method);
-
-  if (import_method == FILE_ASSET_IMPORT_LINK && file->asset->owner_asset_library().remote_url()) {
-    /* Remote library assets cannot be linked. Use #remote_url() here since All and
-     * Essentials libraries are already handled above. */
-    import_method = FILE_ASSET_IMPORT_FOLLOW_PREFS;
-  }
-
-  if (import_method == FILE_ASSET_IMPORT_FOLLOW_PREFS) {
-    std::optional asset_import_method = file->asset->get_import_method();
-    return asset_import_method ? *asset_import_method : -1;
-  }
-
-  switch (import_method) {
-    case FILE_ASSET_IMPORT_LINK:
-      return ASSET_IMPORT_LINK;
-    case FILE_ASSET_IMPORT_APPEND:
-      return ASSET_IMPORT_APPEND;
-    case FILE_ASSET_IMPORT_APPEND_REUSE:
-      return ASSET_IMPORT_APPEND_REUSE;
-    case FILE_ASSET_IMPORT_PACK:
-      return ASSET_IMPORT_PACK;
-
-      /* Should be handled above already. Break and fail below. */
-    case FILE_ASSET_IMPORT_FOLLOW_PREFS:
-      break;
-  }
-
-  BLI_assert_unreachable();
-  return -1;
-}
-
-static void on_reload_activate_by_id(SpaceFile *sfile, onReloadFnData custom_data)
-{
-  ID *asset_id = static_cast<ID *>(custom_data);
-  ED_fileselect_activate_by_id(sfile, asset_id, false);
-}
-
-void ED_fileselect_activate_by_id(SpaceFile *sfile, ID *asset_id, const bool deferred)
-{
-  if (!ED_fileselect_is_asset_browser(sfile)) {
-    return;
-  }
-
-  /* If there are filelist operations running now ("pending" true) or soon ("force reset" true),
-   * there is a fair chance that the to-be-activated ID will only be present after these operations
-   * have completed. Defer activation until then. */
-  if (deferred || filelist_pending(sfile->files) || filelist_needs_force_reset(sfile->files)) {
-    /* This should be thread-safe, as this function is likely called from the main thread, and
-     * notifiers (which cause a call to the on-reload callback function) are handled on the main
-     * thread as well. */
-    file_on_reload_callback_register(sfile, on_reload_activate_by_id, asset_id);
-    return;
-  }
-
-  FileSelectParams *params = ED_fileselect_get_active_params(sfile);
-  FileList *files = sfile->files;
-
-  const int file_index = filelist_file_find_id(files, asset_id);
-  const FileDirEntry *file = filelist_file_ex(files, file_index, true);
-  if (file == nullptr) {
-    return;
-  }
-
-  params->active_file = file_index;
-  filelist_entry_select_set(files, file, FILE_SEL_ADD, FILE_SEL_SELECTED, CHECK_ALL);
-
-  WM_main_add_notifier(NC_ASSET | NA_ACTIVATED, nullptr);
-  WM_main_add_notifier(NC_ASSET | NA_SELECTED, nullptr);
 }
 
 static void on_reload_select_by_relpath(SpaceFile *sfile, onReloadFnData custom_data)
@@ -1090,8 +821,7 @@ void ED_fileselect_init_layout(SpaceFile *sfile, ARegion *region)
   layout->offset_top = 0;
 
   if (params->display == FILE_IMGDISPLAY) {
-    /* More compact spacing for asset browser. */
-    const float pad_fac = ED_fileselect_is_asset_browser(sfile) ? 0.15f : 0.3f;
+    const float pad_fac = 0.3f;
     /* Matches preview_tile_size_x()/_y() by default. */
     layout->prv_w = (float(params->thumbnail_size) / 20.0f) * UI_UNIT_X;
     layout->prv_h = (float(params->thumbnail_size) / 20.0f) * UI_UNIT_Y;
@@ -1348,23 +1078,6 @@ void ED_fileselect_clear(wmWindowManager *wm, SpaceFile *sfile)
   WM_main_add_notifier(NC_SPACE | ND_SPACE_FILE_LIST, nullptr);
 }
 
-void ED_fileselect_clear_main_assets(wmWindowManager *wm, SpaceFile *sfile)
-{
-  /* Only null in rare cases, see: #29734. */
-  if (sfile->files) {
-    filelist_readjob_stop(sfile->files, wm);
-    filelist_freelib(sfile->files);
-    filelist_tag_force_reset_mainfiles(sfile->files);
-    filelist_tag_reload_asset_library(sfile->files);
-    filelist_clear_from_reset_tag(sfile->files);
-  }
-
-  if (FileSelectParams *params = ED_fileselect_get_active_params(sfile)) {
-    params->highlight_file = -1;
-  }
-  WM_main_add_notifier(NC_SPACE | ND_SPACE_FILE_LIST, nullptr);
-}
-
 void ED_fileselect_exit(wmWindowManager *wm, SpaceFile *sfile)
 {
   if (!sfile) {
@@ -1430,7 +1143,7 @@ void file_params_renamefile_clear(FileSelectParams *params)
 
 static int file_params_find_renamed(const FileSelectParams *params, FileList *filelist)
 {
-  /* Find the file either through the local ID/asset it represents or its relative path. */
+  /* Find the renamed file by its relative path. */
   return (params->rename_id != nullptr) ? filelist_file_find_id(filelist, params->rename_id) :
                                           filelist_file_find_path(filelist, params->renamefile);
 }
