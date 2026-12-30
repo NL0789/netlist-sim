@@ -8,7 +8,6 @@
 
 #include <cstring>
 
-#include "AS_asset_library.hh"
 
 #include "MEM_guardedalloc.h"
 
@@ -35,8 +34,6 @@
 #include "WM_message.hh"
 #include "WM_types.hh"
 
-#include "ED_asset.hh"
-#include "ED_asset_indexer.hh"
 #include "ED_fileselect.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
@@ -49,7 +46,6 @@
 #include "BLO_read_write.hh"
 
 #include "file_banner.hh"
-#include "file_indexer.hh"
 #include "file_intern.hh" /* own include */
 #include "filelist.hh"
 #include "fsmenu.hh"
@@ -144,6 +140,9 @@ static void file_init(wmWindowManager * /*wm*/, ScrArea *area)
 {
   SpaceFile *sfile = static_cast<SpaceFile *>(area->spacedata.first);
 
+  /* This build only supports the regular File Browser. */
+  sfile->browse_mode = FILE_BROWSE_MODE_FILES;
+
   if (sfile->layout) {
     sfile->layout->dirty = true;
   }
@@ -209,7 +208,6 @@ static void file_refresh(const bContext *C, ScrArea *area)
   wmWindow *win = CTX_wm_window(C);
   SpaceFile *sfile = CTX_wm_space_file(C);
   FileSelectParams *params = ED_fileselect_ensure_active_params(sfile);
-  FileAssetSelectParams *asset_params = ED_fileselect_get_asset_params(sfile);
   FSMenu *fsmenu = ED_fsmenu_get();
 
   fileselect_refresh_params(sfile);
@@ -231,17 +229,10 @@ static void file_refresh(const bContext *C, ScrArea *area)
     params->highlight_file = -1; /* added this so it opens nicer (ton) */
   }
 
-  if (ED_fileselect_is_asset_browser(sfile)) {
-    /* Ask the asset code for appropriate ID filter flags for the supported assets, and mask others
-     * out. */
-    params->filter_id &= asset::types_supported_as_filter_flags();
-  }
-
   filelist_settype(sfile->files, params->type);
   filelist_setdir(sfile->files, params->dir);
   filelist_setrecursion(sfile->files, params->recursion_level);
   filelist_setsorting(sfile->files, params->sort, params->flag & FILE_SORT_INVERT);
-  filelist_setlibrary(sfile->files, asset_params ? &asset_params->asset_library_ref : nullptr);
 
   const bool show_assets_online = asset_params && ELEM(asset_params->asset_access,
                                                        AssetAccess::OnlineAndOffline,
@@ -256,21 +247,11 @@ static void file_refresh(const bContext *C, ScrArea *area)
       true, /* Just always hide parent, prefer to not add an extra user option for this. */
       params->filter,
       params->filter_id,
-      (params->flag & FILE_ASSETS_ONLY) != 0,
-      /*filter_assets_hide_online=*/!show_assets_online,
-      /*filter_assets_hide_offline=*/!show_assets_offline,
+      false, /* filter_assets_only */
+      false, /* filter_assets_hide_online */
+      false, /* filter_assets_hide_offline */
       params->filter_glob,
       params->filter_search);
-  if (asset_params) {
-    filelist_set_asset_include_online(sfile->files, show_assets_online);
-  }
-
-  if (ED_fileselect_is_asset_browser(sfile)) {
-    const bool use_asset_indexer = !USER_DEVELOPER_TOOL_TEST(&U, no_asset_indexing);
-    filelist_setindexer(
-        sfile->files, use_asset_indexer ? &asset::index::file_indexer_asset : &file_indexer_noop);
-  }
-
   /* Update the active indices of bookmarks & co. */
   sfile->systemnr = fsmenu_get_active_indices(fsmenu, FS_CATEGORY_SYSTEM, params->dir);
   sfile->system_bookmarknr = fsmenu_get_active_indices(
@@ -319,17 +300,11 @@ static void file_refresh(const bContext *C, ScrArea *area)
     ARegion *region_props = BKE_area_find_region_type(area, RGN_TYPE_TOOL_PROPS);
     const short region_flag_old = region_props->flag;
     if (!(region_props->v2d.flag & V2D_IS_INIT)) {
-      if (ED_fileselect_is_asset_browser(sfile)) {
-        /* Hide by default in asset browser. */
+      if (params->flag & FILE_HIDE_TOOL_PROPS) {
         region_props->flag |= RGN_FLAG_HIDDEN;
       }
       else {
-        if (params->flag & FILE_HIDE_TOOL_PROPS) {
-          region_props->flag |= RGN_FLAG_HIDDEN;
-        }
-        else {
-          region_props->flag &= ~RGN_FLAG_HIDDEN;
-        }
+        region_props->flag &= ~RGN_FLAG_HIDDEN;
       }
     }
     if (region_flag_old != region_props->flag) {
@@ -471,10 +446,6 @@ static void file_main_region_init(wmWindowManager *wm, ARegion *region)
       wm->runtime->defaultconf, "File Browser Main", SPACE_FILE, RGN_TYPE_WINDOW);
   WM_event_add_keymap_handler_v2d_mask(&region->runtime->handlers, keymap);
 
-  keymap = WM_keymap_ensure(
-      wm->runtime->defaultconf, "Asset Browser Main", SPACE_FILE, RGN_TYPE_WINDOW);
-  WM_event_add_keymap_handler_v2d_mask(&region->runtime->handlers, keymap);
-  keymap->poll = [](bContext *C) { return ED_operator_asset_browsing_active(C); };
 }
 
 static void file_main_region_listener(const wmRegionListenerParams *listener_params)
@@ -535,48 +506,7 @@ static void file_main_region_message_subscribe(const wmRegionMessageSubscribePar
     WM_msg_subscribe_rna(mbus, &ptr, nullptr, &msg_sub_value_area_tag_refresh, __func__);
   }
 
-  /* Experimental Asset Browser features option. */
-  {
-    PointerRNA ptr = RNA_pointer_create_discrete(
-        nullptr, RNA_PreferencesExperimental, &U.experimental);
-    PropertyRNA *prop = RNA_struct_find_property(&ptr, "use_extended_asset_browser");
 
-    /* All properties for this space type. */
-    WM_msg_subscribe_rna(mbus, &ptr, prop, &msg_sub_value_area_tag_refresh, __func__);
-  }
-
-  /* Use online access option (for remote asset libraries). */
-  {
-    wmMsgSubscribeValue msg_sub_value_region_clear_remote_libraries{};
-    msg_sub_value_region_clear_remote_libraries.owner = region;
-    msg_sub_value_region_clear_remote_libraries.user_data = sfile;
-    msg_sub_value_region_clear_remote_libraries.notify = [](/* Follow wmMsgNotifyFn spec */
-                                                            bContext *C,
-                                                            wmMsgSubscribeKey * /*msg_key*/,
-                                                            wmMsgSubscribeValue *msg_val) {
-      SpaceFile *sfile = static_cast<SpaceFile *>(msg_val->user_data);
-      if (const FileAssetSelectParams *asset_params = ED_fileselect_get_asset_params(sfile)) {
-        if (blender::asset_system::is_or_contains_remote_libraries(
-                asset_params->asset_library_ref))
-        {
-          /* Calls #ED_fileselect_clear() for all open asset browsers. */
-          ed::asset::list::clear(&asset_params->asset_library_ref, C);
-        }
-      }
-    };
-    WM_msg_subscribe_rna_prop(mbus,
-                              nullptr,
-                              &U,
-                              PreferencesSystem,
-                              use_online_access,
-                              &msg_sub_value_region_clear_remote_libraries);
-    WM_msg_subscribe_rna_prop(mbus,
-                              nullptr,
-                              &U,
-                              PreferencesExperimental,
-                              use_remote_asset_libraries,
-                              &msg_sub_value_region_clear_remote_libraries);
-  }
 }
 
 bool file_main_region_needs_refresh_before_draw(SpaceFile *sfile)
@@ -720,13 +650,14 @@ static bool file_region_poll(const RegionPollParams *params)
 {
   const SpaceFile *sfile = static_cast<SpaceFile *>(params->area->spacedata.first);
   /* Always visible except when browsing assets. */
-  return sfile->browse_mode != FILE_BROWSE_MODE_ASSETS;
+  UNUSED_VARS(params);
+  return true;
 }
 
 static bool file_tool_props_region_poll(const RegionPollParams *params)
 {
   const SpaceFile *sfile = static_cast<SpaceFile *>(params->area->spacedata.first);
-  return (sfile->browse_mode == FILE_BROWSE_MODE_ASSETS) || (sfile->op != nullptr);
+  return sfile->op != nullptr;
 }
 
 static bool file_execution_region_poll(const RegionPollParams *params)
@@ -960,6 +891,7 @@ static void file_space_blend_read_data(BlendDataReader *reader, SpaceLink *sl)
   sfile->previews_timer = nullptr;
   sfile->tags = eFileTags{};
   sfile->runtime = nullptr;
+  sfile->browse_mode = FILE_BROWSE_MODE_FILES;
   BLO_read_struct(reader, FileSelectParams, &sfile->params);
   BLO_read_struct(reader, FileAssetSelectParams, &sfile->asset_params);
   if (sfile->params) {
