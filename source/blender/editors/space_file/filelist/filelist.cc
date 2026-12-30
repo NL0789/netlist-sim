@@ -872,21 +872,6 @@ void filelist_settype(FileList *filelist, short type)
     case FILE_LOADLIB:
       filelist_set_readjob_library(filelist);
       break;
-    case FILE_ASSET_LIBRARY:
-      filelist_set_readjob_on_disk_asset_library(filelist);
-      break;
-    case FILE_MAIN_ASSET:
-      filelist_set_readjob_current_file_asset_library(filelist);
-      break;
-    case FILE_ASSET_LIBRARY_REMOTE:
-      filelist_set_readjob_remote_asset_library(filelist);
-      break;
-    case FILE_ASSET_LIBRARY_ESSENTIALS:
-      filelist_set_readjob_essentials_asset_library(filelist);
-      break;
-    case FILE_ASSET_LIBRARY_ALL:
-      filelist_set_readjob_all_asset_library(filelist);
-      break;
     default:
       filelist_set_readjob_directories(filelist);
       break;
