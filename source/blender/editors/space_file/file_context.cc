@@ -21,9 +21,6 @@ namespace blender {
 const char *file_context_dir[] = {
     "active_file",
     "selected_files",
-    "asset_library_reference",
-    "asset",
-    "selected_assets",
     "id",
     "selected_ids",
     nullptr,
@@ -72,41 +69,6 @@ int /*eContextResult*/ file_context(const bContext *C,
     return CTX_RESULT_OK;
   }
 
-  if (CTX_data_equals(member, "asset_library_reference")) {
-    FileAssetSelectParams *asset_params = ED_fileselect_get_asset_params(sfile);
-    if (!asset_params) {
-      return CTX_RESULT_NO_DATA;
-    }
-
-    CTX_data_pointer_set(
-        result, &screen->id, RNA_AssetLibraryReference, &asset_params->asset_library_ref);
-    return CTX_RESULT_OK;
-  }
-
-  if (CTX_data_equals(member, "asset")) {
-    FileDirEntry *file = filelist_file(sfile->files, params->active_file);
-    if (file == nullptr || !file->asset) {
-      return CTX_RESULT_NO_DATA;
-    }
-
-    CTX_data_pointer_set(result, nullptr, RNA_AssetRepresentation, file->asset);
-    return CTX_RESULT_OK;
-  }
-  if (CTX_data_equals(member, "selected_assets")) {
-    const int num_files_filtered = filelist_files_ensure(sfile->files);
-
-    for (int file_index = 0; file_index < num_files_filtered; file_index++) {
-      if (filelist_entry_is_selected(sfile->files, file_index)) {
-        FileDirEntry *entry = filelist_file(sfile->files, file_index);
-        if (entry->asset) {
-          CTX_data_list_add(result, nullptr, RNA_AssetRepresentation, entry->asset);
-        }
-      }
-    }
-
-    CTX_data_type_set(result, ContextDataType::Collection);
-    return CTX_RESULT_OK;
-  }
   if (CTX_data_equals(member, "id")) {
     const FileDirEntry *file = filelist_file(sfile->files, params->active_file);
     if (file == nullptr) {
