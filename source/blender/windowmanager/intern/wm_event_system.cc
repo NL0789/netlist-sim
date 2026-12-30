@@ -59,11 +59,12 @@
 #include "ED_geometry.hh"
 #include "ED_info.hh"
 #include "ED_markers.hh"
-#include "ED_render.hh"
 #include "ED_screen.hh"
 #include "ED_undo.hh"
 #include "ED_util.hh"
-#include "ED_view3d.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ED_view3d.hh"
+#endif
 
 #include "GPU_context.hh"
 
@@ -496,6 +497,7 @@ void wm_event_do_depsgraph(bContext *C, bool is_after_open_file)
   }
   /* Combine data-masks so one window doesn't disable UVs in another #26448. */
   CustomData_MeshMasks win_combine_v3d_datamask = {0};
+#ifndef WITH_NETLIST_MINIMAL
   for (wmWindow &win : wm->windows) {
     const Scene *scene = WM_window_get_active_scene(&win);
     ViewLayer *view_layer = WM_window_get_active_view_layer(&win);
@@ -503,6 +505,7 @@ void wm_event_do_depsgraph(bContext *C, bool is_after_open_file)
 
     ED_view3d_screen_datamask(*bmain, scene, view_layer, screen, &win_combine_v3d_datamask);
   }
+#endif
   /* Update all the dependency graphs of visible view layers. */
   for (wmWindow &win : wm->windows) {
     Scene *scene = WM_window_get_active_scene(&win);
