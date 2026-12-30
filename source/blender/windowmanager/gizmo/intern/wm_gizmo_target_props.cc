@@ -20,7 +20,9 @@
 #include "ED_keyframes_edit.hh"
 #include "ED_screen.hh"
 
-#include "ANIM_keyframing.hh"
+#ifndef WITH_NETLIST_MINIMAL
+#  include "ANIM_keyframing.hh"
+#endif
 
 namespace blender {
 
@@ -306,6 +308,13 @@ void WM_gizmo_target_property_subscribe_all(wmGizmo *gz, wmMsgBus *mbus, ARegion
   }
 }
 
+#ifdef WITH_NETLIST_MINIMAL
+void WM_gizmo_target_property_anim_autokey(bContext * /*C*/,
+                                           const wmGizmo * /*gz*/,
+                                           wmGizmoProperty * /*gz_prop*/)
+{
+}
+#else
 void WM_gizmo_target_property_anim_autokey(bContext *C,
                                            const wmGizmo * /*gz*/,
                                            wmGizmoProperty *gz_prop)
@@ -326,6 +335,8 @@ void WM_gizmo_target_property_anim_autokey(bContext *C,
     gz_prop->custom_func.foreach_rna_prop_fn(gz_prop, autokey_fn);
   }
 }
+
+#endif
 
 /** \} */
 
