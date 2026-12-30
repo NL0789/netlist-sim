@@ -29,7 +29,6 @@
 #include "BKE_global.hh"
 #include "BKE_report.hh"
 
-#include "SEQ_prefetch.hh"
 
 #include "WM_api.hh"
 #include "WM_types.hh"
