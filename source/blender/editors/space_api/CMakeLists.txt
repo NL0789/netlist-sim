@@ -22,7 +22,6 @@ set(LIB
   PRIVATE bf::blenlib
   PRIVATE bf::dna
   bf_editor_asset
-  bf_editor_gizmo_library
   bf_editor_id_management
   bf_editor_interface
   bf_editor_screen
