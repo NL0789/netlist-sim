@@ -12,17 +12,14 @@
 
 #include "BLI_vector.hh"
 
-#include "DNA_uuid_types.h"
 
 namespace blender {
 
 struct ARegion;
-struct FileAssetSelectParams;
 struct FileDirEntry;
 struct FileSelectParams;
 struct FSMenu;
 struct FSMenuEntry;
-struct ID;
 struct ScrArea;
 struct SpaceFile;
 struct bContext;
@@ -35,9 +32,6 @@ struct wmWindow;
 struct wmWindowManager;
 struct View2D;
 struct rcti;
-namespace asset_system {
-class AssetLibrary;
-}
 
 enum eFileSortType : short;
 
@@ -120,8 +114,6 @@ FileSelectParams *ED_fileselect_ensure_active_params(SpaceFile *sfile);
  */
 FileSelectParams *ED_fileselect_get_active_params(const SpaceFile *sfile);
 FileSelectParams *ED_fileselect_get_file_params(const SpaceFile *sfile);
-FileAssetSelectParams *ED_fileselect_get_asset_params(const SpaceFile *sfile);
-bool ED_fileselect_is_local_asset_library(const SpaceFile *sfile);
 
 void ED_fileselect_set_params_from_userdef(SpaceFile *sfile);
 /**
@@ -153,38 +145,11 @@ void ED_fileselect_layout_tilepos(const FileLayout *layout, int tile, int *x, in
 void ED_operatormacros_file();
 
 void ED_fileselect_clear(wmWindowManager *wm, SpaceFile *sfile);
-void ED_fileselect_clear_main_assets(wmWindowManager *wm, SpaceFile *sfile);
 
 void ED_fileselect_exit(wmWindowManager *wm, SpaceFile *sfile);
 
 bool ED_fileselect_is_file_browser(const SpaceFile *sfile);
-bool ED_fileselect_is_asset_browser(const SpaceFile *sfile);
-asset_system::AssetLibrary *ED_fileselect_active_asset_library_get(const SpaceFile *sfile);
-ID *ED_fileselect_active_asset_get(const SpaceFile *sfile);
 
-void ED_fileselect_activate_asset_catalog(const SpaceFile *sfile, bUUID catalog_id);
-
-/**
- * Resolve this space's #eFileAssetImportMethod to the #eAssetImportMethod (note the different
- * type) to be used for the actual import of a specific asset.
- * - If the asset system dictates a certain import method, this will be returned.
- * - If the Asset Browser is set to follow the Preferences (#FILE_ASSET_IMPORT_FOLLOW_PREFS), the
- *   asset system determines the import method (which is the default from the Preferences). -1 is
- *   returned if the asset system doesn't specify a method (e.g. because the asset library doesn't
- *   come from the Preferences).
- * - Otherwise, the Asset Browser determines (possibly overrides) the import method.
- *
- * \return -1 on error, for example when #FILE_ASSET_IMPORT_FOLLOW_PREFS was requested but the
- *         active asset library reference couldn't be found in the preferences.
- */
-int /* #eAssetImportMethod */ ED_fileselect_asset_import_method_get(const SpaceFile *sfile,
-                                                                    const FileDirEntry *file);
-
-/**
- * Activate and select the file that corresponds to the given ID.
- * Pass deferred=true to wait for the next refresh before activating.
- */
-void ED_fileselect_activate_by_id(SpaceFile *sfile, ID *asset_id, bool deferred);
 
 void ED_fileselect_deselect_all(SpaceFile *sfile);
 void ED_fileselect_activate_by_relpath(SpaceFile *sfile, const char *relative_path);
