@@ -1746,6 +1746,13 @@ class NodeTreeMainUpdater {
           if (!link->is_available()) {
             continue;
           }
+          /* Netlist state inputs are sequential boundaries, not combinational dependencies.
+           * Do not traverse through them when hashing the current output topology. */
+          if (tree.type == NTREE_NETLIST &&
+              link->tosock->idname == "NodeSocketNetlistState"_ustr)
+          {
+            continue;
+          }
           origin_sockets.append(link->fromsock);
         }
         if (zones) {
