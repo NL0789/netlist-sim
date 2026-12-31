@@ -27,30 +27,10 @@ void ED_spacemacros_init();
  * \{ */
 
 void ED_spacetype_outliner();
-void ED_spacetype_view3d();
-void ED_spacetype_ipo();
-void ED_spacetype_image();
 void ED_spacetype_node();
-void ED_spacetype_buttons();
-void ED_spacetype_info();
 void ED_spacetype_file();
-void ED_spacetype_action();
-void ED_spacetype_nla();
-void ED_spacetype_script();
 void ED_spacetype_text();
-void ED_spacetype_console();
-void ED_spacetype_userpref();
-void ED_spacetype_clip();
-void ED_spacetype_statusbar();
 void ED_spacetype_topbar();
-
-namespace ed::vse {
-void ED_spacetype_sequencer();
-}
-
-namespace ed::spreadsheet {
-void register_spacetype();
-}
 
 /** \} */
 
