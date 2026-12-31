@@ -29,7 +29,6 @@
 #include "ED_transform.hh"
 #include "ED_util.hh"
 
-#include "io_ops.hh"
 
 namespace blender {
 

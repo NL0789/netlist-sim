@@ -4,7 +4,6 @@
 
 set(INC
   ../include
-  ../io
   ../../makesrna
 
   # RNA_prototypes.hh
