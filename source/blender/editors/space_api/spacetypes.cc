@@ -41,6 +41,7 @@ void ED_spacetypes_init()
 
   ED_spacetype_node();
   ED_spacetype_file();
+  ED_spacetype_outliner();
   ED_spacetype_text();
   ED_spacetype_topbar();
 
