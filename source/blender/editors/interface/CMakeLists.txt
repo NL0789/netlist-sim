@@ -115,7 +115,6 @@ set(LIB
   PRIVATE bf::intern::guardedalloc
   PRIVATE bf::animrig
   PRIVATE bf::nodes
-  PRIVATE bf::render
   PRIVATE bf::windowmanager
 )
 
