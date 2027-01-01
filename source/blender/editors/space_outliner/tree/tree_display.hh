@@ -34,7 +34,6 @@ struct LayerCollection;
 struct Library;
 struct Main;
 struct Scene;
-struct Strip;
 struct SpaceOutliner;
 struct ViewLayer;
 struct WorkSpace;
@@ -223,74 +222,4 @@ class TreeDisplayOverrideLibraryHierarchies final : public AbstractTreeDisplay {
                                                          Library *lib = nullptr);
 };
 
-/* -------------------------------------------------------------------- */
-/* Video Sequencer Tree-Display */
-
-enum class StripAddOp : int8_t { Noop = 0, Add, None };
-
-/**
- * \brief Tree-Display for the Video Sequencer display mode
- */
-class TreeDisplaySequencer final : public AbstractTreeDisplay {
- public:
-  TreeDisplaySequencer(SpaceOutliner &space_outliner);
-
-  ListBaseT<TreeElement> build_tree(const TreeSourceData &source_data) override;
-
- private:
-  TreeElement *add_sequencer_contents() const;
-  /**
-   * Helped function to put duplicate sequence in the same tree.
-   */
-  StripAddOp need_add_strip_dup(Strip *strip) const;
-  void add_strip_dup(Strip *strip, TreeElement *te, short index);
-};
-
-/* -------------------------------------------------------------------- */
-/* Orphaned Data Tree-Display */
-
-/**
- * \brief Tree-Display for the Orphaned Data display mode
- */
-class TreeDisplayIDOrphans final : public AbstractTreeDisplay {
- public:
-  TreeDisplayIDOrphans(SpaceOutliner &space_outliner);
-
-  ListBaseT<TreeElement> build_tree(const TreeSourceData &source_data) override;
-
- private:
-  bool datablock_has_orphans(ListBaseT<ID> &) const;
-};
-
-/* -------------------------------------------------------------------- */
-/* Scenes Tree-Display */
-
-/**
- * \brief Tree-Display for the Scenes display mode
- */
-class TreeDisplayScenes final : public AbstractTreeDisplay {
- public:
-  TreeDisplayScenes(SpaceOutliner &space_outliner);
-
-  ListBaseT<TreeElement> build_tree(const TreeSourceData &source_data) override;
-
-  bool supports_mode_column() const override;
-};
-
-/* -------------------------------------------------------------------- */
-/* Data API Tree-Display */
-
-/**
- * \brief Tree-Display for the Scenes display mode
- */
-class TreeDisplayDataAPI final : public AbstractTreeDisplay {
- public:
-  TreeDisplayDataAPI(SpaceOutliner &space_outliner);
-
-  ListBaseT<TreeElement> build_tree(const TreeSourceData &source_data) override;
-
-  bool is_lazy_built() const override;
-};
-
-}  // namespace ed::outliner
 }  // namespace blender

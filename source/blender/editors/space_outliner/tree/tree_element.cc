@@ -40,7 +40,6 @@
 #include "tree_element_pose.hh"
 #include "tree_element_rna.hh"
 #include "tree_element_scene_objects.hh"
-#include "tree_element_seq.hh"
 #include "tree_element_shapekey.hh"
 #include "tree_element_view_collection.hh"
 #include "tree_element_view_layer.hh"
@@ -128,14 +127,6 @@ std::unique_ptr<AbstractTreeElement> AbstractTreeElement::create_from_type(const
     case TSE_RNA_ARRAY_ELEM:
       return std::make_unique<TreeElementRNAArrayElement>(
           legacy_te, *static_cast<PointerRNA *>(create_data), legacy_te.index);
-    case TSE_STRIP:
-      return std::make_unique<TreeElementStrip>(legacy_te, *static_cast<Strip *>(create_data));
-    case TSE_STRIP_DATA:
-      return std::make_unique<TreeElementStripData>(legacy_te,
-                                                    *static_cast<StripData *>(create_data));
-    case TSE_STRIP_DUP:
-      return std::make_unique<TreeElementStripDuplicate>(legacy_te,
-                                                         *static_cast<Strip *>(create_data));
     case TSE_BONE:
       return std::make_unique<TreeElementBone>(
           legacy_te, *owner_id, *static_cast<Bone *>(create_data));
