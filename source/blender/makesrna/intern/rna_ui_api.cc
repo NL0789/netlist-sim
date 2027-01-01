@@ -1027,51 +1027,6 @@ static int rna_ui_get_enum_icon(bContext *C,
   return icon;
 }
 
-PointerRNA rna_uiTemplatePopupConfirm(Layout *layout,
-                                      ReportList *reports,
-                                      const char *opname,
-                                      const char *text,
-                                      const char *text_ctxt,
-                                      bool translate,
-                                      int icon,
-                                      const char *cancel_text,
-                                      bool cancel_default)
-{
-  PointerRNA opptr = PointerRNA_NULL;
-
-  /* This allows overriding buttons in `WM_operator_props_dialog_popup` and other popups. */
-  wmOperatorType *ot = nullptr;
-  if (opname[0]) {
-    /* Confirming is optional. */
-    ot = WM_operatortype_find(opname, false); /* print error next */
-  }
-  else {
-    text = "";
-  }
-
-  if (opname[0] ? (!ot || !ot->srna) : false) {
-    RNA_warning_bare("UILayout.template_popup_confirm(): %s '%s'",
-                     ot ? "operator missing srna" : "unknown operator",
-                     opname);
-  }
-  else if (!popup_block_template_confirm_is_supported(layout->block())) {
-    BKE_reportf(reports, RPT_ERROR, "template_popup_confirm used outside of a popup");
-  }
-  else {
-    std::optional<StringRefNull> text_str = rna_translate_ui_text(
-        text, text_ctxt, nullptr, nullptr, translate);
-    std::optional<StringRefNull> cancel_text_str = cancel_text ? std::make_optional<StringRefNull>(
-                                                                     cancel_text) :
-                                                                 std::nullopt;
-    if (cancel_text_str && !cancel_text_str->is_empty()) {
-      cancel_text_str = rna_translate_ui_text(cancel_text, text_ctxt, nullptr, nullptr, translate);
-    }
-
-    popup_block_template_confirm_op(
-        layout, ot, text_str, cancel_text_str, icon, cancel_default, &opptr);
-  }
-  return opptr;
-}
 
 }  // namespace blender
 
@@ -1959,24 +1914,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   parm = RNA_def_pointer(func, "node", "Node", "Node", "Display inputs of this node");
   RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-
-  func = RNA_def_function(srna, "template_popup_confirm", "rna_uiTemplatePopupConfirm");
-  api_ui_item_op_common(func);
-  parm = RNA_def_string(func,
-                        "cancel_text",
-                        nullptr,
-                        0,
-                        "",
-                        "Optional text to use for the cancel, not shown when an empty string");
-  RNA_def_boolean(func, "cancel_default", false, "", "Cancel button by default");
-  RNA_def_function_ui_description(
-      func, "Add confirm & cancel buttons into a popup which will close the popup when pressed");
-  RNA_def_function_flag(func, FUNC_USE_REPORTS);
-
-  parm = RNA_def_pointer(
-      func, "properties", "OperatorProperties", "", "Operator properties to fill in");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED | PARM_RNAPTR);
-  RNA_def_function_return(func, parm);
 
 }
 
