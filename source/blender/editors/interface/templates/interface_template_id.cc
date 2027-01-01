@@ -1781,34 +1781,6 @@ void template_id_preview(Layout *layout,
               hide_buttons);
 }
 
-void template_greasepencil_color_preview(Layout *layout,
-                                         bContext *C,
-                                         PointerRNA *ptr,
-                                         const StringRefNull propname,
-                                         int rows,
-                                         int cols,
-                                         float scale,
-                                         int filter)
-{
-  template_id(*layout,
-              C,
-              ptr,
-              propname,
-              nullptr,
-              nullptr,
-              nullptr,
-              nullptr,
-              nullptr,
-              UI_ID_BROWSE | UI_ID_PREVIEWS | UI_ID_DELETE,
-              rows,
-              cols,
-              filter,
-              false,
-              scale < 0.5f ? 0.5f : scale,
-              false,
-              false);
-}
-
 void template_id_tabs(Layout *layout,
                       bContext *C,
                       PointerRNA *ptr,

@@ -2535,24 +2535,6 @@ void template_icon_view(Layout *layout,
                         float icon_scale_popup);
 }  // namespace ui
 
-void uiTemplateImage(ui::Layout *layout,
-                     bContext *C,
-                     PointerRNA *ptr,
-                     StringRefNull propname,
-                     PointerRNA *userptr,
-                     bool compact,
-                     bool multiview);
-void uiTemplateImageSettings(ui::Layout *layout,
-                             bContext *C,
-                             PointerRNA *imfptr,
-                             bool color_management,
-                             const char *panel_idname = nullptr);
-void uiTemplateImageStereo3d(ui::Layout *layout, PointerRNA *stereo3d_format_ptr);
-void uiTemplateImageViews(ui::Layout *layout, PointerRNA *imaptr);
-void uiTemplateImageFormatViews(ui::Layout *layout, PointerRNA *imfptr, PointerRNA *ptr);
-void uiTemplateImageLayers(ui::Layout *layout, bContext *C, Image *ima, ImageUser *iuser);
-void uiTemplateImageInfo(ui::Layout *layout, bContext *C, Image *ima, ImageUser *iuser);
-
 namespace ui {
 void template_running_jobs(Layout *layout, bContext *C);
 void button_func_operator_search(Button *but);
@@ -2605,37 +2587,11 @@ void uiTemplateNodeLink(
 void uiTemplateNodeView(
     ui::Layout *layout, bContext *C, bNodeTree *ntree, bNode *node, bNodeSocket *input);
 
-void uiTemplateTextureUser(ui::Layout *layout, bContext *C);
-
-/**
- * Button to quickly show texture in Properties Editor texture tab.
- */
-void uiTemplateTextureShow(ui::Layout *layout,
-                           const bContext *C,
-                           PointerRNA *ptr,
-                           PropertyRNA *prop);
-
-void uiTemplateMovieClip(
-    ui::Layout *layout, bContext *C, PointerRNA *ptr, StringRefNull propname, bool compact);
-void uiTemplateTrack(ui::Layout *layout, PointerRNA *ptr, StringRefNull propname);
-void uiTemplateMarker(ui::Layout *layout,
-                      PointerRNA *ptr,
-                      StringRefNull propname,
-                      PointerRNA *userptr,
-                      PointerRNA *trackptr,
-                      bool compact);
-void uiTemplateMovieclipInformation(ui::Layout *layout,
-                                    PointerRNA *ptr,
-                                    StringRefNull propname,
-                                    PointerRNA *userptr);
 namespace ui {
 
 
 int template_recent_files(Layout *layout, int rows);
 void template_file_select_path(Layout *layout, bContext *C, FileSelectParams *params);
-
-void template_asset_shelf_popover(
-    Layout &layout, const bContext &C, StringRefNull asset_shelf_id, StringRef name, int icon);
 
 
 void template_tree_interface(Layout *layout, const bContext *C, PointerRNA *ptr);
@@ -2644,13 +2600,7 @@ void template_tree_interface(Layout *layout, const bContext *C, PointerRNA *ptr)
  */
 void template_node_inputs(Layout *layout, bContext *C, PointerRNA *ptr);
 
-void template_collection_importer(Layout *layout, bContext *C);
-void template_collection_exporters(Layout *layout, bContext *C);
 }  // namespace ui
-
-namespace ed::object::shapekey {
-void template_tree(ui::Layout *layout, bContext *C);
-}
 
 namespace ui {
 /**

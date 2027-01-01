@@ -739,45 +739,6 @@ static void rna_ui_template_ID_session_uid(
   template_ID_session_uid(*layout, C, ptr, propname, idcode);
 }
 
-static void rna_uiTemplateAnyID(Layout *layout,
-                                PointerRNA *ptr,
-                                const char *propname,
-                                const char *proptypename,
-                                const char *name,
-                                const char *text_ctxt,
-                                bool translate)
-{
-  PropertyRNA *prop = RNA_struct_find_property(ptr, propname);
-
-  if (!prop) {
-    RNA_warning_bare("UILayout.template_any_ID(): property not found: %s.%s",
-                     RNA_struct_identifier(ptr->type),
-                     propname);
-    return;
-  }
-
-  /* Get translated name (label). */
-  std::optional<StringRefNull> text = rna_translate_ui_text(
-      name, text_ctxt, nullptr, prop, translate);
-
-  /* XXX This will search property again :( */
-  template_any_id(layout, ptr, propname, proptypename, text);
-}
-
-static void rna_uiTemplateAction(Layout *layout,
-                                 bContext *C,
-                                 ID *id,
-                                 const char *newop,
-                                 const char *unlinkop,
-                                 const char *name,
-                                 const char *text_ctxt,
-                                 const bool translate)
-{
-  std::optional<StringRefNull> text = rna_translate_ui_text(
-      name, text_ctxt, nullptr, nullptr, translate);
-  template_action(layout, C, id, newop, unlinkop, text);
-}
-
 static void rna_uiTemplateSearch(Layout *layout,
                                  const bContext *C,
                                  PointerRNA *ptr,
@@ -804,37 +765,6 @@ static void rna_uiTemplateSearch(Layout *layout,
       name, text_ctxt, nullptr, prop, translate);
 
   template_search(layout, C, ptr, propname, searchptr, searchpropname, newop, unlinkop, text);
-}
-
-static void rna_uiTemplateSearchPreview(Layout *layout,
-                                        bContext *C,
-                                        PointerRNA *ptr,
-                                        const char *propname,
-                                        PointerRNA *searchptr,
-                                        const char *searchpropname,
-                                        const char *newop,
-                                        const char *unlinkop,
-                                        const char *name,
-                                        const char *text_ctxt,
-                                        bool translate,
-                                        const int rows,
-                                        const int cols)
-{
-  PropertyRNA *prop = RNA_struct_find_property(ptr, propname);
-
-  if (!prop) {
-    RNA_warning_bare("UILayout.template_search_preview(): property not found: %s.%s",
-                     RNA_struct_identifier(ptr->type),
-                     propname);
-    return;
-  }
-
-  /* Get translated name (label). */
-  std::optional<StringRefNull> text = rna_translate_ui_text(
-      name, text_ctxt, nullptr, prop, translate);
-
-  template_search_preview(
-      layout, C, ptr, propname, searchptr, searchpropname, newop, unlinkop, rows, cols, text);
 }
 
 void rna_template_list(Layout *layout,
@@ -1126,20 +1056,6 @@ static int rna_ui_get_enum_icon(bContext *C,
   }
 
   return icon;
-}
-
-void rna_uiTemplateAssetShelfPopover(Layout *layout,
-                                     bContext *C,
-                                     const char *asset_shelf_id,
-                                     const char *name,
-                                     BIFIconID icon,
-                                     int icon_value)
-{
-  if (icon_value && !icon) {
-    icon = icon_value;
-  }
-
-  ui::template_asset_shelf_popover(*layout, *C, asset_shelf_id, name ? name : "", icon);
 }
 
 PointerRNA rna_uiTemplatePopupConfirm(Layout *layout,
@@ -1889,20 +1805,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                "Optionally limit the items which can be selected");
   RNA_def_boolean(func, "hide_buttons", false, "", "Show only list, no buttons");
 
-  func = RNA_def_function(srna, "template_any_ID", "rna_uiTemplateAnyID");
-  parm = RNA_def_pointer(func, "data", "AnyType", "", "Data from which to take property");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-  parm = RNA_def_string(func, "property", nullptr, 0, "", "Identifier of property in data");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  parm = RNA_def_string(func,
-                        "type_property",
-                        nullptr,
-                        0,
-                        "",
-                        "Identifier of property in data giving the type of the ID-blocks to use");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  api_ui_item_common_text(func);
-
   func = RNA_def_function(srna, "template_ID_tabs", "template_id_tabs");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   api_ui_item_rna_common(func);
@@ -1914,14 +1816,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                ui::TEMPLATE_ID_FILTER_ALL,
                "",
                "Optionally limit the items which can be selected");
-
-  func = RNA_def_function(srna, "template_action", "rna_uiTemplateAction");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  parm = RNA_def_pointer(func, "id", "ID", "", "The data-block for which to select an Action");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
-  RNA_def_string(func, "new", nullptr, 0, "", "Operator identifier to create a new ID block");
-  RNA_def_string(func, "unlink", nullptr, 0, "", "Operator identifier to unlink the ID block");
-  api_ui_item_common_text(func);
 
   func = RNA_def_function(srna, "template_search", "rna_uiTemplateSearch");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
@@ -1943,37 +1837,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                  "item from the collection");
   api_ui_item_common_text(func);
 
-  func = RNA_def_function(srna, "template_search_preview", "rna_uiTemplateSearchPreview");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  api_ui_item_rna_common(func);
-  parm = RNA_def_pointer(
-      func, "search_data", "AnyType", "", "Data from which to take collection to search in");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-  parm = RNA_def_string(
-      func, "search_property", nullptr, 0, "", "Identifier of search collection property");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  RNA_def_string(
-      func, "new", nullptr, 0, "", "Operator identifier to create a new item for the collection");
-  RNA_def_string(func,
-                 "unlink",
-                 nullptr,
-                 0,
-                 "",
-                 "Operator identifier to unlink or delete the active "
-                 "item from the collection");
-  api_ui_item_common_text(func);
-  RNA_def_int(
-      func, "rows", 0, 0, INT_MAX, "Number of thumbnail preview rows to display", "", 0, INT_MAX);
-  RNA_def_int(func,
-              "cols",
-              0,
-              0,
-              INT_MAX,
-              "Number of thumbnail preview columns to display",
-              "",
-              0,
-              INT_MAX);
-
   func = RNA_def_function(srna, "template_path_builder", "rna_uiTemplatePathBuilder");
   parm = RNA_def_pointer(func, "data", "AnyType", "", "Data from which to take property");
   RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
@@ -1982,37 +1845,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   parm = RNA_def_pointer(func, "root", "ID", "", "ID-block from which path is evaluated from");
   RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED | PARM_RNAPTR);
   api_ui_item_common_text(func);
-
-  func = RNA_def_function(srna, "template_collection_importer", "template_collection_importer");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(func, "Generates the UI layout for the collection importer");
-
-  func = RNA_def_function(srna, "template_collection_exporters", "template_collection_exporters");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(func, "Generates the UI layout for collection exporters");
-
-  func = RNA_def_function(
-      srna, "template_greasepencil_color", "template_greasepencil_color_preview");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  api_ui_item_rna_common(func);
-  RNA_def_int(
-      func, "rows", 0, 0, INT_MAX, "Number of thumbnail preview rows to display", "", 0, INT_MAX);
-  RNA_def_int(func,
-              "cols",
-              0,
-              0,
-              INT_MAX,
-              "Number of thumbnail preview columns to display",
-              "",
-              0,
-              INT_MAX);
-  RNA_def_float(func, "scale", 1.0f, 0.1f, 1.5f, "Scale of the image thumbnails", "", 0.5f, 1.0f);
-  RNA_def_enum(func,
-               "filter",
-               id_template_filter_items,
-               ui::TEMPLATE_ID_FILTER_ALL,
-               "",
-               "Optionally limit the items which can be selected");
 
   func = RNA_def_function(srna, "template_icon", "template_icon");
   RNA_def_function_ui_description(func, "Display a large icon");
@@ -2050,67 +1882,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                 "Scale the popup icon size (by the button size)",
                 1.0f,
                 100.0f);
-
-  func = RNA_def_function(srna, "template_image_layers", "uiTemplateImageLayers");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  parm = RNA_def_pointer(func, "image", "Image", "", "Image data-block to display layers for");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  parm = RNA_def_pointer(func, "image_user", "ImageUser", "", "Image user reading from the image");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-
-  func = RNA_def_function(srna, "template_image", "uiTemplateImage");
-  RNA_def_function_ui_description(
-      func, "Item(s). User interface for selecting images and their source paths.");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  api_ui_item_rna_common(func);
-  parm = RNA_def_pointer(func, "image_user", "ImageUser", "", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-  RNA_def_boolean(func, "compact", false, "", "Use more compact layout");
-  RNA_def_boolean(func, "multiview", false, "", "Expose Multi-View options");
-
-  func = RNA_def_function(srna, "template_image_settings", "uiTemplateImageSettings");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(func, "User interface for setting image format options");
-  parm = RNA_def_pointer(func, "image_settings", "ImageFormatSettings", "", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-  RNA_def_boolean(func, "color_management", false, "", "Show color management settings");
-
-  func = RNA_def_function(srna, "template_image_stereo_3d", "uiTemplateImageStereo3d");
-  RNA_def_function_ui_description(func, "User interface for setting image stereo 3d options");
-  parm = RNA_def_pointer(func, "stereo_3d_format", "Stereo3dFormat", "", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-
-  func = RNA_def_function(srna, "template_image_views", "uiTemplateImageViews");
-  RNA_def_function_ui_description(func, "User interface for setting image views output options");
-  parm = RNA_def_pointer(func, "image_settings", "ImageFormatSettings", "", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-
-  func = RNA_def_function(srna, "template_movieclip", "uiTemplateMovieClip");
-  RNA_def_function_ui_description(
-      func, "Item(s). User interface for selecting movie clips and their source paths.");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  api_ui_item_rna_common(func);
-  RNA_def_boolean(func, "compact", false, "", "Use more compact layout");
-
-  func = RNA_def_function(srna, "template_track", "uiTemplateTrack");
-  RNA_def_function_ui_description(func, "Item. A movie-track widget to preview tracking image.");
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(srna, "template_marker", "uiTemplateMarker");
-  RNA_def_function_ui_description(func, "Item. A widget to control single marker settings.");
-  api_ui_item_rna_common(func);
-  parm = RNA_def_pointer(func, "clip_user", "MovieClipUser", "", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-  parm = RNA_def_pointer(func, "track", "MovieTrackingTrack", "", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-  RNA_def_boolean(func, "compact", false, "", "Use more compact layout");
-
-  func = RNA_def_function(
-      srna, "template_movieclip_information", "uiTemplateMovieclipInformation");
-  RNA_def_function_ui_description(func, "Item. Movie clip information data.");
-  api_ui_item_rna_common(func);
-  parm = RNA_def_pointer(func, "clip_user", "MovieClipUser", "", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
 
   func = RNA_def_function(srna, "template_list", "rna_template_list");
   RNA_def_function_ui_description(func, "Item. A list widget to display data, e.g. vertexgroups.");
@@ -2198,15 +1969,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   RNA_def_function(srna, "template_operator_search", "uiTemplateOperatorSearch");
   RNA_def_function(srna, "template_menu_search", "uiTemplateMenuSearch");
 
-  func = RNA_def_function(srna, "template_header_3D_mode", "template_header3D_mode");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(func, "");
-
-  func = RNA_def_function(srna, "template_edit_mode_selection", "uiTemplateEditModeSelection");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(
-      func, "Inserts common 3DView Edit modes header UI (selector for selection mode)");
-
   func = RNA_def_function(srna, "template_reports_banner", "uiTemplateReportsBanner");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
 
@@ -2265,9 +2027,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                           "rna_uiLayout_template_node_operator_root_items");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
 
-  func = RNA_def_function(srna, "template_texture_user", "uiTemplateTextureUser");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-
   func = RNA_def_function(srna, "template_node_socket", "template_node_socket");
   RNA_def_function_ui_description(func, "Node Socket Icon");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
@@ -2304,26 +2063,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   parm = RNA_def_pointer(func, "node", "Node", "Node", "Display inputs of this node");
   RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
 
-  func = RNA_def_function(srna, "template_asset_shelf_popover", "rna_uiTemplateAssetShelfPopover");
-  RNA_def_function_ui_description(func, "Create a button to open an asset shelf in a popover");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  parm = RNA_def_string(func,
-                        "asset_shelf",
-                        nullptr,
-                        0,
-                        "",
-                        "Identifier of the asset shelf to display (``bl_idname``)");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  parm = RNA_def_string(
-      func, "name", nullptr, 0, "", "Optional name to indicate the active asset");
-  RNA_def_property_clear_flag(parm, PROP_NEVER_NULL);
-  parm = RNA_def_property(func, "icon", PROP_ENUM, PROP_NONE);
-  RNA_def_property_enum_items(parm, rna_enum_icon_items);
-  RNA_def_property_ui_text(parm, "Icon", "Override automatic icon of the item");
-  parm = RNA_def_property(func, "icon_value", PROP_INT, PROP_UNSIGNED);
-  RNA_def_property_ui_text(parm, "Icon Value", "Override automatic icon of the item");
-
-  /* A version of `operator` that defines a [Cancel, Confirm] pair of buttons. */
   func = RNA_def_function(srna, "template_popup_confirm", "rna_uiTemplatePopupConfirm");
   api_ui_item_op_common(func);
   parm = RNA_def_string(func,
@@ -2342,9 +2081,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED | PARM_RNAPTR);
   RNA_def_function_return(func, parm);
 
-  func = RNA_def_function(srna, "template_shape_key_tree", "ed::object::shapekey::template_tree");
-  RNA_def_function_ui_description(func, "Shape Key tree view");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
 }
 
 }  // namespace blender
