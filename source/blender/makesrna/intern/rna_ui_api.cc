@@ -1860,29 +1860,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                 1.0f,
                 100.0f);
 
-  func = RNA_def_function(srna, "template_icon_view", "template_icon_view");
-  RNA_def_function_ui_description(func, "Enum. Large widget showing Icon previews.");
-  api_ui_item_rna_common(func);
-  RNA_def_boolean(func, "show_labels", false, "", "Show enum label in preview buttons");
-  RNA_def_float(func,
-                "scale",
-                6.0f,
-                1.0f,
-                100.0f,
-                "UI Units",
-                "Scale the button icon size (by the button size)",
-                1.0f,
-                100.0f);
-  RNA_def_float(func,
-                "scale_popup",
-                5.0f,
-                1.0f,
-                100.0f,
-                "Scale",
-                "Scale the popup icon size (by the button size)",
-                1.0f,
-                100.0f);
-
   func = RNA_def_function(srna, "template_list", "rna_template_list");
   RNA_def_function_ui_description(func, "Item. A list widget to display data, e.g. vertexgroups.");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);

@@ -2527,12 +2527,7 @@ void template_icon(Layout *layout, int icon_value, float icon_scale);
 /**
  * \param icon_scale: Scale of the icon, 1x == button height.
  */
-void template_icon_view(Layout *layout,
-                        PointerRNA *ptr,
-                        StringRefNull propname,
-                        bool show_labels,
-                        float icon_scale,
-                        float icon_scale_popup);
+
 }  // namespace ui
 
 namespace ui {
