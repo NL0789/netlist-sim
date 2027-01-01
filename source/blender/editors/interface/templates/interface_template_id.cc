@@ -6,7 +6,6 @@
  * \ingroup edinterface
  */
 
-#include "BKE_anim_data.hh"
 #include "BKE_collection.hh"
 #include "BKE_context.hh"
 #include "BKE_idtype.hh"
@@ -82,19 +81,6 @@ static void template_ID_set_property_exec_fn(bContext *C, void *arg_template, vo
     RNA_property_pointer_set(&template_ui->ptr, template_ui->prop, idptr, nullptr);
     RNA_property_update(C, &template_ui->ptr, template_ui->prop);
   }
-}
-
-/* Search browse menu, assign #ID::session_uid as Int Property. */
-static void template_ID_set_int_property_session_uid_exec_fn(bContext * /*C*/,
-                                                             void *arg_template,
-                                                             void *item)
-{
-  TemplateID *template_ui = static_cast<TemplateID *>(arg_template);
-  if (!item) {
-    return;
-  }
-  RNA_property_int_set(
-      &template_ui->ptr, template_ui->prop, int(static_cast<ID *>(item)->session_uid));
 }
 
 static bool id_search_allows_id(TemplateID *template_ui, const int flag, ID *id, const char *query)
@@ -282,29 +268,6 @@ static Block *id_search_menu(bContext *C, ARegion *region, void *arg_litem)
                                      &template_ui,
                                      template_ID_set_property_exec_fn,
                                      active_item_ptr.data,
-                                     template_ID_search_menu_item_tooltip,
-                                     template_ui.prv_rows,
-                                     template_ui.prv_cols,
-                                     template_ui.scale);
-}
-
-static Block *id_search_menu_session_uid(bContext *C, ARegion *region, void *arg_litem)
-{
-  static TemplateID template_ui;
-  void (*id_search_update_fn)(
-      const bContext *, void *, const char *, SearchItems *, const bool) = id_search_cb;
-
-  template_ui = *(static_cast<TemplateID *>(arg_litem));
-  const uint32_t active_session_uid = RNA_property_int_get(&template_ui.ptr, template_ui.prop);
-  ID *active_id = BKE_libblock_find_session_uid(
-      CTX_data_main(C), template_ui.idcode, active_session_uid);
-
-  return template_common_search_menu(C,
-                                     region,
-                                     id_search_update_fn,
-                                     &template_ui,
-                                     template_ID_set_int_property_session_uid_exec_fn,
-                                     active_id,
                                      template_ID_search_menu_item_tooltip,
                                      template_ui.prv_rows,
                                      template_ui.prv_cols,
