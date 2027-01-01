@@ -1889,15 +1889,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                "Optionally limit the items which can be selected");
   RNA_def_boolean(func, "hide_buttons", false, "", "Show only list, no buttons");
 
-  func = RNA_def_function(srna, "template_matrix", "template_matrix");
-  RNA_def_function_ui_description(
-      func,
-      "Insert a readonly Matrix UI. "
-      "The UI displays the matrix components - translation, rotation and scale. "
-      "The **property** argument must be the identifier of an existing 4x4 float vector "
-      "property of subtype 'MATRIX'.");
-  api_ui_item_rna_common(func);
-
   func = RNA_def_function(srna, "template_any_ID", "rna_uiTemplateAnyID");
   parm = RNA_def_pointer(func, "data", "AnyType", "", "Data from which to take property");
   RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
@@ -2023,44 +2014,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                "",
                "Optionally limit the items which can be selected");
 
-  func = RNA_def_function(srna, "template_preview", "template_preview");
-  RNA_def_function_ui_description(
-      func, "Item. A preview window for materials, textures, lights or worlds.");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  parm = RNA_def_pointer(func, "id", "ID", "", "ID data-block");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  RNA_def_boolean(func, "show_buttons", true, "", "Show preview buttons?");
-  RNA_def_pointer(func, "parent", "ID", "", "ID data-block");
-  RNA_def_pointer(func, "slot", "TextureSlot", "", "Texture slot");
-  RNA_def_string(
-      func,
-      "preview_id",
-      nullptr,
-      0,
-      "",
-      "Identifier of this preview widget, if not set the ID type will be used "
-      "(i.e. all previews of materials without explicit ID will have the same size...).");
-
-  func = RNA_def_function(srna, "template_curve_mapping", "template_curve_mapping");
-  RNA_def_function_ui_description(
-      func, "Item. A curve mapping widget used for e.g falloff curves for lights.");
-  api_ui_item_rna_common(func);
-  RNA_def_enum(func, "type", curve_type_items, 0, "Type", "Type of curves to display");
-  RNA_def_boolean(func, "levels", false, "", "Show black/white levels");
-  RNA_def_boolean(func, "brush", false, "", "Show brush options");
-  RNA_def_boolean(func, "use_negative_slope", false, "", "Use a negative slope by default");
-  RNA_def_boolean(func, "show_tone", false, "", "Show tone options");
-  RNA_def_boolean(func, "show_presets", false, "", "Show preset options");
-
-  func = RNA_def_function(srna, "template_curveprofile", "template_curve_profile");
-  RNA_def_function_ui_description(func, "A profile path editor used for custom profiles");
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(srna, "template_color_ramp", "template_color_ramp");
-  RNA_def_function_ui_description(func, "Item. A color ramp widget.");
-  api_ui_item_rna_common(func);
-  RNA_def_boolean(func, "expand", false, "", "Expand button to show more detail");
-
   func = RNA_def_function(srna, "template_icon", "template_icon");
   RNA_def_function_ui_description(func, "Display a large icon");
   parm = RNA_def_int(func, "icon_value", 0, 0, INT_MAX, "Icon to display", "", 0, INT_MAX);
@@ -2097,35 +2050,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                 "Scale the popup icon size (by the button size)",
                 1.0f,
                 100.0f);
-
-  func = RNA_def_function(srna, "template_layers", "template_layers");
-  api_ui_item_rna_common(func);
-  parm = RNA_def_pointer(
-      func, "used_layers_data", "AnyType", "", "Data from which to take property");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED | PARM_RNAPTR);
-  parm = RNA_def_string(
-      func, "used_layers_property", nullptr, 0, "", "Identifier of property in data");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  parm = RNA_def_int(func, "active_layer", 0, 0, INT_MAX, "Active Layer", "", 0, INT_MAX);
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-
-  func = RNA_def_function(srna, "template_color_picker", "template_color_picker");
-  RNA_def_function_ui_description(func, "Item. A color wheel widget to pick colors.");
-  api_ui_item_rna_common(func);
-  RNA_def_boolean(
-      func, "value_slider", false, "", "Display the value slider to the right of the color wheel");
-  RNA_def_boolean(func,
-                  "lock",
-                  false,
-                  "",
-                  "Lock the color wheel display to value 1.0 regardless of actual color");
-  RNA_def_boolean(
-      func, "lock_luminosity", false, "", "Keep the color at its original vector length");
-  RNA_def_boolean(func, "cubic", false, "", "Cubic saturation for picking values close to white");
-
-  func = RNA_def_function(srna, "template_palette", "template_palette");
-  RNA_def_function_ui_description(func, "Item. A palette used to pick colors.");
-  api_ui_item_rna_common(func);
 
   func = RNA_def_function(srna, "template_image_layers", "uiTemplateImageLayers");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
@@ -2346,33 +2270,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   func = RNA_def_function(srna, "template_texture_user", "uiTemplateTextureUser");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
 
-  func = RNA_def_function(srna, "template_component_menu", "template_component_menu");
-  RNA_def_function_ui_description(func, "Item. Display expanded property in a popup menu");
-  parm = RNA_def_pointer(func, "data", "AnyType", "", "Data from which to take property");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED | PARM_RNAPTR);
-  parm = RNA_def_string(func, "property", nullptr, 0, "", "Identifier of property in data");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  RNA_def_string(func, "name", nullptr, 0, "", "");
-
-  /* color management templates */
-  func = RNA_def_function(srna, "template_colorspace_settings", "template_colorspace_settings");
-  RNA_def_function_ui_description(func, "Item. A widget to control input color space settings.");
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(
-      srna, "template_colormanaged_view_settings", "template_colormanaged_view_settings");
-  RNA_def_function_ui_description(func, "Item. A widget to control color managed view settings.");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  api_ui_item_rna_common(func);
-#  if 0
-  RNA_def_boolean(func,
-                  "show_global_settings",
-                  false,
-                  "",
-                  "Show widgets to control global color management settings");
-#  endif
-
-  /* node socket icon */
   func = RNA_def_function(srna, "template_node_socket", "template_node_socket");
   RNA_def_function_ui_description(func, "Node Socket Icon");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);

@@ -57,22 +57,13 @@ set(SRC
   interface_string_search.cc
   interface_style.cc
   templates/interface_template_attribute_search.cc
-  templates/interface_template_color_management.cc
-  templates/interface_template_color_picker.cc
-  templates/interface_template_color_ramp.cc
-  templates/interface_template_component_menu.cc
-  templates/interface_template_curve_mapping.cc
-  templates/interface_template_curve_profile.cc
   templates/interface_template_grease_pencil_layer_search.cc
   templates/interface_template_icon.cc
   templates/interface_template_id.cc
-  templates/interface_template_layers.cc
   templates/interface_template_list.cc
-  templates/interface_template_matrix.cc
   templates/interface_template_node_inputs.cc
   templates/interface_template_node_tree_interface.cc
   templates/interface_template_operator_property.cc
-  templates/interface_template_preview.cc
   templates/interface_template_recent_files.cc
   templates/interface_template_running_jobs.cc
   templates/interface_template_search.cc
