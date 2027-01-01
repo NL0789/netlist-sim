@@ -972,8 +972,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
 
     applyMouseInput(t, &t->mouse, t->mval, t->values);
 
-    /* Snapping mouse move events. */
-    t->redraw |= handleSnapping(t, event);
   }
   /* Handle modal keymap first. */
   /* Enforce redraw of transform when modifiers are used. */
@@ -1028,14 +1026,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
           stopConstraint(t);
           t->redraw |= TREDRAW_HARD;
         }
-        break;
-      case TFM_MODAL_ADD_SNAP:
-        addSnapPoint(t);
-        t->redraw |= TREDRAW_HARD;
-        break;
-      case TFM_MODAL_REMOVE_SNAP:
-        removeSnapPoint(t);
-        t->redraw |= TREDRAW_HARD;
         break;
       case TFM_MODAL_PROPSIZE:
         /* MOUSEPAN usage... */
@@ -1408,7 +1398,6 @@ static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg
       break;
   }
 
-  drawSnapping(t);
 
   if (region == t->region && t->mode_info && t->mode_info->draw_fn) {
     t->mode_info->draw_fn(t);

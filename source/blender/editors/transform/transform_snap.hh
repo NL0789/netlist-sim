@@ -35,23 +35,13 @@ void transform_snap_grid_init(const TransInfo *t, float r_snap[3], float *r_snap
 void transform_snap_reset_from_mode(TransInfo *t, wmOperator *op);
 void initSnapping(TransInfo *t, wmOperator *op);
 void freeSnapping(TransInfo *t);
-void initSnapAngleIncrements(TransInfo *t);
-bool transform_snap_project_individual_is_active(const TransInfo *t);
-void transform_snap_project_individual_apply(TransInfo *t);
 void transform_snap_mixed_apply(TransInfo *t, float *vec);
 void resetSnapping(TransInfo *t);
-eRedrawFlag handleSnapping(TransInfo *t, const wmEvent *event);
-void drawSnapping(TransInfo *t);
-bool usingSnappingNormal(const TransInfo *t);
-bool validSnappingNormal(const TransInfo *t);
 
 blender::eSnapFlag *transform_snap_flag_from_spacetype_ptr(TransInfo *t,
                                                            const struct PropertyRNA **r_prop);
 
 void getSnapPoint(const TransInfo *t, float vec[3]);
-void addSnapPoint(TransInfo *t);
-eRedrawFlag updateSelectedSnapPoint(TransInfo *t);
-void removeSnapPoint(TransInfo *t);
 
 float transform_snap_distance_len_squared_fn(TransInfo *t, const float p1[3], const float p2[3]);
 

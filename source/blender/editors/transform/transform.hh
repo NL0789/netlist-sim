@@ -212,7 +212,6 @@ enum eTSnap {
   SNAP_SOURCE_FOUND = 1 << 0,
   /* Special flag for snap to grid. */
   SNAP_TARGET_FOUND = 1 << 1,
-  SNAP_MULTI_POINTS = 1 << 2,
 };
 ENUM_OPERATORS(eTSnap)
 
@@ -526,11 +525,6 @@ struct TransData : public TransDataBasic {
 /** \name Transform Types
  * \{ */
 
-struct TransSnapPoint {
-  TransSnapPoint *next, *prev;
-  float co[3];
-};
-
 struct TransSnap {
   /* Snapping options stored as flags. */
   eSnapFlag flag;
@@ -552,8 +546,6 @@ struct TransSnap {
   /** To this point (in global-space). */
   float snap_target[3];
   float snapNormal[3];
-  ListBaseT<TransSnapPoint> points;
-  TransSnapPoint *selectedPoint;
   double last;
   void (*snap_target_fn)(TransInfo *, float *);
   void (*snap_source_fn)(TransInfo *);
