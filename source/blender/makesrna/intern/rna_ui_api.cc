@@ -800,31 +800,6 @@ void rna_template_list(Layout *layout,
                       flags);
 }
 
-static void rna_uiTemplatePathBuilder(Layout *layout,
-                                      PointerRNA *ptr,
-                                      const char *propname,
-                                      PointerRNA *root_ptr,
-                                      const char *name,
-                                      const char *text_ctxt,
-                                      bool translate)
-{
-  PropertyRNA *prop = RNA_struct_find_property(ptr, propname);
-
-  if (!prop) {
-    RNA_warning_bare("UILayout.template_path_builder(): property not found: %s.%s",
-                     RNA_struct_identifier(ptr->type),
-                     propname);
-    return;
-  }
-
-  /* Get translated name (label). */
-  std::optional<StringRefNull> text = rna_translate_ui_text(
-      name, text_ctxt, nullptr, prop, translate);
-
-  /* XXX This will search property again :( */
-  ui::template_path_builder(layout, ptr, propname, root_ptr, text);
-}
-
 static Layout *rna_uiLayoutBox(Layout *layout)
 {
   return &layout->box();
@@ -1789,15 +1764,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                  "",
                  "Operator identifier to unlink or delete the active "
                  "item from the collection");
-  api_ui_item_common_text(func);
-
-  func = RNA_def_function(srna, "template_path_builder", "rna_uiTemplatePathBuilder");
-  parm = RNA_def_pointer(func, "data", "AnyType", "", "Data from which to take property");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-  parm = RNA_def_string(func, "property", nullptr, 0, "", "Identifier of property in data");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  parm = RNA_def_pointer(func, "root", "ID", "", "ID-block from which path is evaluated from");
-  RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED | PARM_RNAPTR);
   api_ui_item_common_text(func);
 
   func = RNA_def_function(srna, "template_icon", "template_icon");

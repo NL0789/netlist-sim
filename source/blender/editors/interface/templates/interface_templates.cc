@@ -250,36 +250,6 @@ void template_header(Layout *layout, bContext *C)
 /** \} */
 
 /* -------------------------------------------------------------------- */
-/** \name RNA Path Builder Template
- * \{ */
-
-void template_path_builder(Layout *layout,
-                           PointerRNA *ptr,
-                           const StringRefNull propname,
-                           PointerRNA * /*root_ptr*/,
-                           const std::optional<StringRefNull> text)
-{
-  /* check that properties are valid */
-  PropertyRNA *propPath = RNA_struct_find_property(ptr, propname.c_str());
-  if (!propPath || RNA_property_type(propPath) != PROP_STRING) {
-    RNA_warning(
-        "path property not found: %s.%s", RNA_struct_identifier(ptr->type), propname.c_str());
-    return;
-  }
-
-  /* Start drawing UI Elements using standard defines */
-  Layout &row = layout->row(true);
-
-  /* Path (existing string) Widget */
-  row.prop(ptr, propname, UI_ITEM_NONE, text, ICON_RNA);
-
-  /* TODO: attach something to this to make allow
-   * searching of nested properties to 'build' the path */
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
 /** \name Node Socket Icon Template
  * \{ */
 

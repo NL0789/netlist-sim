@@ -2467,18 +2467,6 @@ void template_search_preview(Layout *layout,
                              int rows,
                              int cols,
                              std::optional<StringRef> text = std::nullopt);
-/**
- * This is creating/editing RNA-Paths
- *
- * - ptr: struct which holds the path property
- * - propname: property identifier for property that path gets stored to
- * - root_ptr: struct that path gets built from
- */
-void template_path_builder(Layout *layout,
-                           PointerRNA *ptr,
-                           StringRefNull propname,
-                           PointerRNA *root_ptr,
-                           std::optional<StringRefNull> text);
 void template_icon(Layout *layout, int icon_value, float icon_scale);
 /**
  * \param icon_scale: Scale of the icon, 1x == button height.
