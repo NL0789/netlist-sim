@@ -9,37 +9,28 @@
 #include "BLI_listbase.h"
 #include "BLI_math_matrix.h"
 #include "BLI_math_vector.h"
-#include "BLI_rect.h"
 
 #include "BKE_context.hh"
-#include "BKE_editmesh.hh"
 #include "BKE_global.hh"
 #include "BKE_layer.hh"
-#include "BKE_mask.hh"
 #include "BKE_screen.hh"
 #include "BKE_workspace.hh"
 
 #include "GPU_state.hh"
 
-#include "ED_clip.hh"
-#include "ED_image.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
-#include "ED_uvedit.hh"
 
-#include "ANIM_keyframing.hh"
 
 
 #include "WM_api.hh"
 #include "WM_message.hh"
 
-#include "UI_interface_icons.hh"
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
 #include "RNA_access.hh"
 
-#include "BLF_api.hh"
 #include "BLT_translation.hh"
 
 #include "transform.hh"
@@ -84,58 +75,18 @@ bool transdata_check_local_islands(TransInfo *t, short around)
 
 /* ************************** SPACE DEPENDENT CODE **************************** */
 
-void setTransformViewMatrices(TransInfo *t)
+void setTransformViewMatrices(TransInfo * /*t*/)
 {
-  if (!(t->options & CTX_PAINT_CURVE) && (t->spacetype == SPACE_VIEW3D) && t->region &&
-      (t->region->regiontype == RGN_TYPE_WINDOW))
-  {
-    RegionView3D *rv3d = static_cast<RegionView3D *>(t->region->regiondata);
-
-    copy_m4_m4(t->viewmat, rv3d->viewmat);
-    copy_m4_m4(t->viewinv, rv3d->viewinv);
-    copy_m4_m4(t->persmat, rv3d->persmat);
-    copy_m4_m4(t->persinv, rv3d->persinv);
-    t->persp = rv3d->persp;
-  }
-  else {
-    unit_m4(t->viewmat);
-    unit_m4(t->viewinv);
-    unit_m4(t->persmat);
-    unit_m4(t->persinv);
-    t->persp = RV3D_ORTHO;
-  }
+  unit_m4(t->viewmat);
+  unit_m4(t->viewinv);
+  unit_m4(t->persmat);
+  unit_m4(t->persinv);
+  t->persp = RV3D_ORTHO;
 }
 
-void setTransformViewAspect(TransInfo *t, float r_aspect[3])
+void setTransformViewAspect(TransInfo * /*t*/, float r_aspect[3])
 {
   copy_v3_fl(r_aspect, 1.0f);
-
-  if (t->spacetype == SPACE_IMAGE) {
-    SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-
-    if (t->options & CTX_MASK) {
-      ED_space_image_get_aspect(sima, &r_aspect[0], &r_aspect[1]);
-    }
-    else if (t->options & CTX_PAINT_CURVE) {
-      /* Pass. */
-    }
-    else {
-      ED_space_image_get_uv_aspect(sima, &r_aspect[0], &r_aspect[1]);
-    }
-  }
-  else if (t->spacetype == SPACE_CLIP) {
-    SpaceClip *sclip = static_cast<SpaceClip *>(t->area->spacedata.first);
-
-    if (t->options & CTX_MOVIECLIP) {
-      ED_space_clip_get_aspect_dimension_aware(sclip, &r_aspect[0], &r_aspect[1]);
-    }
-    else {
-      ED_space_clip_get_aspect(sclip, &r_aspect[0], &r_aspect[1]);
-    }
-  }
-  else if (t->spacetype == SPACE_GRAPH) {
-    /* Depends on context of usage. */
-  }
 }
 
 static void convertViewVec2D(View2D *v2d, float r_vec[3], int dx, int dy)
@@ -148,432 +99,69 @@ static void convertViewVec2D(View2D *v2d, float r_vec[3], int dx, int dy)
   r_vec[2] = 0.0f;
 }
 
-static void convertViewVec2D_mask(View2D *v2d, float r_vec[3], int dx, int dy)
-{
-  float divx = BLI_rcti_size_x(&v2d->mask);
-  float divy = BLI_rcti_size_y(&v2d->mask);
-
-  float mulx = BLI_rctf_size_x(&v2d->cur);
-  float muly = BLI_rctf_size_y(&v2d->cur);
-
-  /* Difference with #convertViewVec2D. */
-  /* Clamp w/h, mask only. */
-  if (mulx / divx < muly / divy) {
-    divy = divx;
-    muly = mulx;
-  }
-  else {
-    divx = divy;
-    mulx = muly;
-  }
-  /* End difference. */
-
-  r_vec[0] = mulx * dx / divx;
-  r_vec[1] = muly * dy / divy;
-  r_vec[2] = 0.0f;
-}
-
 void convertViewVec(TransInfo *t, float r_vec[3], double dx, double dy)
 {
-  if ((t->spacetype == SPACE_VIEW3D) && (t->region->regiontype == RGN_TYPE_WINDOW)) {
-    if (t->options & CTX_PAINT_CURVE) {
-      r_vec[0] = dx;
-      r_vec[1] = dy;
-    }
-    else {
-      const float xy_delta[2] = {float(dx), float(dy)};
-      ED_view3d_win_to_delta(t->region, xy_delta, t->zfac, r_vec);
-    }
-  }
-  else if (t->spacetype == SPACE_IMAGE) {
-    if (t->options & CTX_MASK) {
-      convertViewVec2D_mask(static_cast<View2D *>(t->view), r_vec, dx, dy);
-    }
-    else if (t->options & CTX_PAINT_CURVE) {
-      r_vec[0] = dx;
-      r_vec[1] = dy;
-    }
-    else {
-      convertViewVec2D(static_cast<View2D *>(t->view), r_vec, dx, dy);
-    }
-
-    r_vec[0] *= t->aspect[0];
-    r_vec[1] *= t->aspect[1];
-  }
-  else if (ELEM(t->spacetype, SPACE_GRAPH, SPACE_NLA)) {
-    convertViewVec2D(static_cast<View2D *>(t->view), r_vec, dx, dy);
-  }
-  else if (t->spacetype == SPACE_NODE) {
-    convertViewVec2D(&t->region->v2d, r_vec, dx, dy);
-  }
-  else if (t->spacetype == SPACE_CLIP) {
-    if (t->options & CTX_MASK) {
-      convertViewVec2D_mask(static_cast<View2D *>(t->view), r_vec, dx, dy);
-    }
-    else {
-      convertViewVec2D(static_cast<View2D *>(t->view), r_vec, dx, dy);
-    }
-
-    r_vec[0] *= t->aspect[0];
-    r_vec[1] *= t->aspect[1];
+  if (t->spacetype == SPACE_NODE && t->region) {
+    convertViewVec2D(&t->region->v2d, r_vec, int(dx), int(dy));
   }
   else {
-    printf("%s: called in an invalid context\n", __func__);
     zero_v3(r_vec);
   }
 }
 
 void projectFloatViewCenterFallback(TransInfo *t, float adr[2])
 {
-  const ARegion *region = t->region;
-
-  if (UNLIKELY(region == nullptr)) {
-    /* While this function probably wont be calved without a region.
-     * Doing so shouldn't cause errors. */
-    adr[0] = 0.0f;
-    adr[1] = 0.0f;
-    return;
+  if (t->region) {
+    adr[0] = t->region->winx / 2.0f;
+    adr[1] = t->region->winy / 2.0f;
   }
-
-  bool changed = false;
-  switch (t->spacetype) {
-    case SPACE_VIEW3D: {
-      if (region->regiontype == RGN_TYPE_WINDOW) {
-        /* NOTE(@ideasman42): When picking a fallback there isn't a "correct" location.
-         * By default the region center is the fallback, use this unless there is a reason not to.
-         *
-         * One exception is when transforming the camera from the camera viewpoint.
-         * In this case it's logical to use the camera frames center, see: #141663. */
-        if (t->options & CTX_CAMERA) {
-          const View3D *v3d = static_cast<View3D *>(t->view);
-          const RegionView3D *rv3d = static_cast<RegionView3D *>(region->regiondata);
-          if (rv3d->persp == RV3D_CAMOB && v3d->camera) {
-            /* Exclude any camera "shift" because the un-shifted point is the pivot.
-             *
-             * This may not be the case when transforming a cameras parent however
-             * in these situations it's not practical to find a screen space location
-             * for a 3D point that couldn't be projected. */
-            const bool no_shift = true;
-            rctf viewborder = {0};
-            ED_view3d_calc_camera_border(
-                t->scene, t->depsgraph, region, v3d, rv3d, no_shift, &viewborder);
-            adr[0] = BLI_rctf_cent_x(&viewborder);
-            adr[1] = BLI_rctf_cent_y(&viewborder);
-            changed = true;
-          }
-        }
-      }
-      break;
-    }
-  }
-
-  if (changed == false) {
-    adr[0] = region->winx / 2.0f;
-    adr[1] = region->winy / 2.0f;
+  else {
+    adr[0] = adr[1] = 0.0f;
   }
 }
 
-void projectIntViewEx(TransInfo *t, const float vec[3], int adr[2], const eV3DProjTest flag)
+void projectIntViewEx(TransInfo *t,
+                      const float vec[3],
+                      int adr[2],
+                      const eV3DProjTest /*flag*/)
 {
-  if (t->spacetype == SPACE_VIEW3D) {
-    if (t->region->regiontype == RGN_TYPE_WINDOW) {
-      if (ED_view3d_project_int_global(t->region, vec, adr, flag) != V3D_PROJ_RET_OK) {
-        /* This is what was done in 2.64, perhaps we can be smarter? */
-        adr[0] = int(2140000000.0f);
-        adr[1] = int(2140000000.0f);
-      }
-    }
+  if (t->spacetype == SPACE_NODE && t->view) {
+    ui::view2d_view_to_region(
+        static_cast<const View2D *>(t->view), vec[0], vec[1], &adr[0], &adr[1]);
   }
-  else if (t->spacetype == SPACE_IMAGE) {
-    SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-
-    if (t->options & CTX_MASK) {
-      float v[2];
-
-      v[0] = vec[0] / t->aspect[0];
-      v[1] = vec[1] / t->aspect[1];
-
-      BKE_mask_coord_to_image(sima->image, &sima->iuser, v, v);
-
-      ED_image_point_pos__reverse(sima, t->region, v, v);
-
-      adr[0] = v[0];
-      adr[1] = v[1];
-    }
-    else if (t->options & CTX_PAINT_CURVE) {
-      adr[0] = vec[0];
-      adr[1] = vec[1];
-    }
-    else {
-      if (t->view) {
-        const float v[2] = {
-            vec[0] / t->aspect[0],
-            vec[1] / t->aspect[1],
-        };
-        ui::view2d_view_to_region(
-            static_cast<const View2D *>(t->view), v[0], v[1], &adr[0], &adr[1]);
-      }
-      else {
-        adr[0] = 0;
-        adr[1] = 0;
-      }
-    }
-  }
-  else if (t->spacetype == SPACE_ACTION) {
-    int out[2] = {0, 0};
-#if 0
-    SpaceAction *sact = t->area->spacedata.first;
-
-    if (sact->flag & SACTION_DRAWTIME) {
-      // vec[0] = vec[0] / ((t->scene->r.frs_sec / t->scene->r.frs_sec_base));
-      /* Same as below. */
-      ui::view2d_view_to_region((View2D *)t->view, vec[0], vec[1], &out[0], &out[1]);
-    }
-    else
-#endif
-    if (t->view) {
-      ui::view2d_view_to_region(static_cast<View2D *>(t->view), vec[0], vec[1], &out[0], &out[1]);
-    }
-
-    adr[0] = out[0];
-    adr[1] = out[1];
-  }
-  else if (ELEM(t->spacetype, SPACE_GRAPH, SPACE_NLA)) {
-    int out[2] = {0, 0};
-    if (t->view) {
-      ui::view2d_view_to_region(static_cast<View2D *>(t->view), vec[0], vec[1], &out[0], &out[1]);
-    }
-    adr[0] = out[0];
-    adr[1] = out[1];
-  }
-  else if (t->spacetype == SPACE_CLIP) {
-    SpaceClip *sc = static_cast<SpaceClip *>(t->area->spacedata.first);
-
-    if (t->options & CTX_MASK) {
-      MovieClip *clip = ED_space_clip_get_clip(sc);
-
-      if (clip) {
-        float v[2];
-
-        v[0] = vec[0] / t->aspect[0];
-        v[1] = vec[1] / t->aspect[1];
-
-        BKE_mask_coord_to_movieclip(sc->clip, &sc->user, v, v);
-
-        ED_clip_point_stable_pos__reverse(sc, t->region, v, v);
-
-        adr[0] = v[0];
-        adr[1] = v[1];
-      }
-      else {
-        adr[0] = 0;
-        adr[1] = 0;
-      }
-    }
-    else if (t->options & CTX_MOVIECLIP) {
-      if (t->view) {
-        const float v[2] = {
-            vec[0] / t->aspect[0],
-            vec[1] / t->aspect[1],
-        };
-        ui::view2d_view_to_region(
-            static_cast<const View2D *>(t->view), v[0], v[1], &adr[0], &adr[1]);
-      }
-      else {
-        adr[0] = 0;
-        adr[1] = 0;
-      }
-    }
-    else {
-      BLI_assert(0);
-    }
-  }
-  else if (t->spacetype == SPACE_NODE) {
-    if (t->view) {
-      ui::view2d_view_to_region(static_cast<View2D *>(t->view), vec[0], vec[1], &adr[0], &adr[1]);
-    }
-    else {
-      adr[0] = 0;
-      adr[1] = 0;
-    }
+  else {
+    adr[0] = adr[1] = 0;
   }
 }
+
 void projectIntView(TransInfo *t, const float vec[3], int adr[2])
 {
   projectIntViewEx(t, vec, adr, V3D_PROJ_TEST_NOP);
 }
 
-void projectFloatViewEx(TransInfo *t, const float vec[3], float adr[2], const eV3DProjTest flag)
+void projectFloatViewEx(TransInfo *t,
+                        const float vec[3],
+                        float adr[2],
+                        const eV3DProjTest flag)
 {
-  switch (t->spacetype) {
-    case SPACE_VIEW3D: {
-      if (t->options & CTX_PAINT_CURVE) {
-        adr[0] = vec[0];
-        adr[1] = vec[1];
-      }
-      else if (t->region->regiontype == RGN_TYPE_WINDOW) {
-        /* Allow points behind the view #33643. */
-        if (ED_view3d_project_float_global(t->region, vec, adr, flag) != V3D_PROJ_RET_OK) {
-          /* XXX, 2.64 and prior did this, weak! */
-          projectFloatViewCenterFallback(t, adr);
-        }
-        return;
-      }
-      break;
-    }
-    default: {
-      int a[2] = {0, 0};
-      projectIntView(t, vec, a);
-      adr[0] = a[0];
-      adr[1] = a[1];
-      break;
-    }
-  }
+  int int_adr[2];
+  projectIntViewEx(t, vec, int_adr, flag);
+  adr[0] = float(int_adr[0]);
+  adr[1] = float(int_adr[1]);
 }
+
 void projectFloatView(TransInfo *t, const float vec[3], float adr[2])
 {
   projectFloatViewEx(t, vec, adr, V3D_PROJ_TEST_NOP);
 }
 
-void applyAspectRatio(TransInfo *t, float vec[2])
+void applyAspectRatio(TransInfo * /*t*/, float /*vec*/[2]) {}
+
+void removeAspectRatio(TransInfo * /*t*/, float /*vec*/[2]) {}
+
+static void viewRedrawForce(const bContext *C, TransInfo * /*t*/)
 {
-  if ((t->spacetype == SPACE_IMAGE) && (t->mode == TFM_TRANSLATION) &&
-      !(t->options & CTX_PAINT_CURVE))
-  {
-    SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-
-    if ((sima->flag & SI_COORDFLOATS) == 0) {
-      int width, height;
-      ED_space_image_get_size(sima, &width, &height);
-
-      vec[0] *= width;
-      vec[1] *= height;
-    }
-
-    vec[0] /= t->aspect[0];
-    vec[1] /= t->aspect[1];
-  }
-  else if ((t->spacetype == SPACE_CLIP) && (t->mode == TFM_TRANSLATION)) {
-    if (t->options & (CTX_MOVIECLIP | CTX_MASK)) {
-      vec[0] /= t->aspect[0];
-      vec[1] /= t->aspect[1];
-    }
-  }
-}
-
-void removeAspectRatio(TransInfo *t, float vec[2])
-{
-  if ((t->spacetype == SPACE_IMAGE) && (t->mode == TFM_TRANSLATION)) {
-    SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-
-    if ((sima->flag & SI_COORDFLOATS) == 0) {
-      int width, height;
-      ED_space_image_get_size(sima, &width, &height);
-
-      vec[0] /= width;
-      vec[1] /= height;
-    }
-
-    vec[0] *= t->aspect[0];
-    vec[1] *= t->aspect[1];
-  }
-  else if ((t->spacetype == SPACE_CLIP) && (t->mode == TFM_TRANSLATION)) {
-    if (t->options & (CTX_MOVIECLIP | CTX_MASK)) {
-      vec[0] *= t->aspect[0];
-      vec[1] *= t->aspect[1];
-    }
-  }
-}
-
-static void viewRedrawForce(const bContext *C, TransInfo *t)
-{
-  if (t->options & CTX_GPENCIL_STROKES) {
-    if (t->obedit_type == OB_GREASE_PENCIL) {
-      WM_event_add_notifier(C, NC_GEOM | ND_DATA, nullptr);
-    }
-  }
-  else if (t->spacetype == SPACE_VIEW3D) {
-    if (t->options & CTX_PAINT_CURVE) {
-      wmWindow *window = CTX_wm_window(C);
-      WM_paint_cursor_tag_redraw(window, t->region);
-    }
-    else {
-      /* Do we need more refined tags? */
-      if (t->options & CTX_POSE_BONE) {
-        WM_event_add_notifier(C, NC_OBJECT | ND_POSE, nullptr);
-      }
-      else {
-        WM_event_add_notifier(C, NC_OBJECT | ND_TRANSFORM, nullptr);
-      }
-
-      /* For real-time animation record - send notifiers recognized by animation editors. */
-      /* XXX: is this notifier a lame duck? */
-      if ((t->animtimer) && animrig::is_autokey_on(t->scene)) {
-        WM_event_add_notifier(C, NC_OBJECT | ND_KEYS, nullptr);
-      }
-    }
-  }
-  else if (t->spacetype == SPACE_ACTION) {
-    // SpaceAction *saction = (SpaceAction *)t->area->spacedata.first;
-    WM_event_add_notifier(C, NC_ANIMATION | ND_KEYFRAME | NA_EDITED, nullptr);
-  }
-  else if (t->spacetype == SPACE_GRAPH) {
-    // SpaceGraph *sipo = (SpaceGraph *)t->area->spacedata.first;
-    WM_event_add_notifier(C, NC_ANIMATION | ND_KEYFRAME | NA_EDITED, nullptr);
-  }
-  else if (t->spacetype == SPACE_NLA) {
-    WM_event_add_notifier(C, NC_ANIMATION | ND_NLA | NA_EDITED, nullptr);
-  }
-  else if (t->spacetype == SPACE_NODE) {
-    // ED_area_tag_redraw(t->area);
-    WM_event_add_notifier(C, NC_SPACE | ND_SPACE_NODE_VIEW, nullptr);
-  }
-  else if (t->spacetype == SPACE_IMAGE) {
-    if (t->options & CTX_MASK) {
-      Mask *mask = CTX_data_edit_mask(C);
-
-      WM_event_add_notifier(C, NC_MASK | NA_EDITED, mask);
-    }
-    else if (t->options & CTX_PAINT_CURVE) {
-      wmWindow *window = CTX_wm_window(C);
-      WM_paint_cursor_tag_redraw(window, t->region);
-    }
-    else if (t->options & CTX_CURSOR) {
-      ED_area_tag_redraw(t->area);
-    }
-    else {
-      /* XXX how to deal with lock? */
-      SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-      if (sima->lock) {
-        BKE_view_layer_synced_ensure(*t->bmain, t->scene, t->view_layer);
-        if (Object *ob = BKE_view_layer_edit_object_get(t->view_layer)) {
-          if (ob->type == OB_MESH) {
-            WM_event_add_notifier(C, NC_GEOM | ND_DATA, ob->data);
-          }
-        }
-      }
-      else {
-        ED_area_tag_redraw(t->area);
-      }
-    }
-  }
-  else if (t->spacetype == SPACE_CLIP) {
-    SpaceClip *sc = static_cast<SpaceClip *>(t->area->spacedata.first);
-
-    if (ED_space_clip_check_show_trackedit(sc)) {
-      MovieClip *clip = ED_space_clip_get_clip(sc);
-
-      /* Objects could be parented to tracking data, so send this for viewport refresh. */
-      WM_event_add_notifier(C, NC_OBJECT | ND_TRANSFORM, nullptr);
-
-      WM_event_add_notifier(C, NC_MOVIECLIP | NA_EDITED, clip);
-    }
-    else if (ED_space_clip_check_show_maskedit(sc)) {
-      Mask *mask = CTX_data_edit_mask(C);
-
-      WM_event_add_notifier(C, NC_MASK | NA_EDITED, mask);
-    }
-  }
+  WM_event_add_notifier(C, NC_SPACE | ND_SPACE_NODE_VIEW, nullptr);
 }
 
 static void viewRedrawPost(bContext *C, TransInfo *t)
@@ -1342,35 +930,7 @@ bool calculateTransformCenter(bContext *C, int centerMode, float cent3d[3], floa
 
 static bool transinfo_show_overlay(TransInfo *t, ARegion *region)
 {
-  /* Don't show overlays when not the active view and when overlay is disabled: #57139 */
-  if (region != t->region) {
-    return false;
-  }
-
-  switch (t->spacetype) {
-    case SPACE_VIEW3D: {
-      const View3D *v3d = static_cast<const View3D *>(t->view);
-      return (v3d->flag2 & V3D_HIDE_OVERLAYS) == 0;
-    }
-    case SPACE_IMAGE: {
-      const SpaceImage *sima = static_cast<const SpaceImage *>(t->area->spacedata.first);
-      return (sima->overlay.flag & SI_OVERLAY_SHOW_OVERLAYS) != 0;
-    }
-    case SPACE_ACTION: {
-      const SpaceAction *sact = static_cast<const SpaceAction *>(t->area->spacedata.first);
-      return (sact->overlays.flag & ADS_OVERLAY_SHOW_OVERLAYS) != 0;
-    }
-    case SPACE_GRAPH: {
-      /* There is no overlay flag defined yet for the Graph Editor. But there is the proportional
-       * editing drawing that will not happen if we return false here. */
-      return true;
-    }
-    case SPACE_CLIP: {
-      const SpaceClip *sclip = static_cast<const SpaceClip *>(t->area->spacedata.first);
-      return (sclip->overlay.flag & SC_SHOW_OVERLAYS) != 0;
-    }
-  }
-  return false;
+  return t->spacetype == SPACE_NODE && region == t->region;
 }
 
 static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg)
@@ -1385,18 +945,7 @@ static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg
 
   drawConstraint(t);
 
-  switch (t->spacetype) {
-    case SPACE_GRAPH:
-    case SPACE_ACTION:
-      /* Different visualization because the proportional editing in these editors only looks at
-       * the x-axis. */
-      drawPropRange(t);
-      break;
-
-    default:
-      drawPropCircle(t);
-      break;
-  }
+  drawPropCircle(t);
 
 
   if (region == t->region && t->mode_info && t->mode_info->draw_fn) {
@@ -1408,110 +957,6 @@ static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg
  * Just draw a little warning message in the top-right corner of the viewport
  * to warn that auto-keying is enabled.
  */
-static void drawAutoKeyWarning(TransInfo *t, ARegion *region)
-{
-  const char *printable = IFACE_("Auto Keying On");
-  float printable_size[2];
-  int xco, yco;
-  int offset = 0;
-
-  const rcti *rect = ED_region_visible_rect(region);
-
-  View3D *v3d = nullptr;
-  Scene *scene = nullptr;
-  if (t->spacetype == SPACE_VIEW3D) {
-    v3d = static_cast<View3D *>(t->view);
-    scene = t->scene;
-  }
-
-  const int font_id = BLF_set_default();
-  BLF_width_and_height(
-      font_id, printable, BLF_DRAW_STR_DUMMY_MAX, &printable_size[0], &printable_size[1]);
-
-  /* Check to see if the Navigation Gizmo is enabled. */
-  if ((t->spacetype != SPACE_VIEW3D) || (v3d == nullptr) ||
-      (v3d->gizmo_flag & (V3D_GIZMO_HIDE | V3D_GIZMO_HIDE_NAVIGATE)))
-  {
-    offset = 10;
-  }
-  else {
-    /* Depending on user MINI_AXIS preference, pad accordingly. */
-    switch (eUserpref_MiniAxisType(U.mini_axis_type)) {
-      case USER_MINI_AXIS_TYPE_GIZMO:
-        offset = U.gizmo_size_navigate_v3d;
-        break;
-      case USER_MINI_AXIS_TYPE_MINIMAL:
-        offset = U.rvisize * std::min((U.pixelsize / U.scale_factor), 1.0f) * 2.5f;
-        break;
-      case USER_MINI_AXIS_TYPE_NONE:
-        offset = U.rvisize;
-        break;
-    }
-  }
-
-  offset *= U.scale_factor;
-
-  xco = (rect->xmax - U.widget_unit) - int(printable_size[0]) - offset;
-  yco = (rect->ymax - U.widget_unit);
-
-  /* Warning text (to clarify meaning of overlays)
-   * - Original color was red to match the icon, but that clashes badly with a less nasty border.
-   */
-
-  float text_color[4], shadow_color[4];
-  if (v3d && scene) {
-    ED_view3d_text_colors_get(scene, v3d, text_color, shadow_color);
-  }
-  else {
-    ui::theme::get_color_4fv(TH_TEXT_HI, text_color);
-    ui::theme::get_color_4fv(TH_BACK, text_color);
-  }
-  BLF_color4fv(BLF_default(), text_color);
-  BLF_shadow(BLF_default(), FontShadowType::Outline, shadow_color);
-  BLF_draw_default(xco, yco, 0.0f, printable, BLF_DRAW_STR_DUMMY_MAX);
-
-  /* Auto-key recording icon. */
-  GPU_blend(GPU_BLEND_ALPHA);
-
-  xco -= U.widget_unit;
-  yco -= int(printable_size[1]) / 2;
-
-  ui::icon_draw(xco, yco, ICON_REC);
-
-  GPU_blend(GPU_BLEND_NONE);
-}
-
-static void drawTransformPixel(const bContext * /*C*/, ARegion *region, void *arg)
-{
-  TransInfo *t = static_cast<TransInfo *>(arg);
-
-  if (!transinfo_show_overlay(t, region)) {
-    return;
-  }
-
-  if (region != t->region) {
-    return;
-  }
-
-  /* Draw auto-key-framing hint in the corner
-   * - only draw if enabled (advanced users may be distracted/annoyed),
-   *   for objects that will be auto-keyframed (no point otherwise),
-   *   AND only for the active region (as showing all is too overwhelming)
-   */
-  if ((U.keying_flag & AUTOKEY_FLAG_NOWARNING) == 0) {
-    if (t->options & (CTX_OBJECT | CTX_POSE_BONE)) {
-      Scene *scene = t->scene;
-      ViewLayer *view_layer = t->view_layer;
-      BKE_view_layer_synced_ensure(*t->bmain, scene, view_layer);
-      Object *ob = BKE_view_layer_active_object_get(view_layer);
-
-      if (ob && animrig::autokeyframe_cfra_can_key(scene, &ob->id)) {
-        drawAutoKeyWarning(t, region);
-      }
-    }
-  }
-}
-
 void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
 {
   ToolSettings *ts = CTX_data_tool_settings(C);
@@ -1793,27 +1238,11 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
   initTransInfo(C, t, op, event);
 
-  if (!G.background) {
-    if (t->spacetype == SPACE_VIEW3D) {
-      t->draw_handle_view = ED_region_draw_cb_activate(
-          t->region->runtime->type, drawTransformView, t, REGION_DRAW_POST_VIEW);
-      t->draw_handle_pixel = ED_region_draw_cb_activate(
-          t->region->runtime->type, drawTransformPixel, t, REGION_DRAW_POST_PIXEL);
-      t->draw_handle_cursor = WM_paint_cursor_activate(
-          SPACE_TYPE_ANY, RGN_TYPE_ANY, transform_draw_cursor_poll, transform_draw_cursor_draw, t);
-    }
-    else if (ELEM(t->spacetype,
-                  SPACE_IMAGE,
-                  SPACE_CLIP,
-                  SPACE_NODE,
-                  SPACE_GRAPH,
-                  SPACE_ACTION))
-    {
-      t->draw_handle_view = ED_region_draw_cb_activate(
-          t->region->runtime->type, drawTransformView, t, REGION_DRAW_POST_VIEW);
-      t->draw_handle_cursor = WM_paint_cursor_activate(
-          SPACE_TYPE_ANY, RGN_TYPE_ANY, transform_draw_cursor_poll, transform_draw_cursor_draw, t);
-    }
+  if (!G.background && t->spacetype == SPACE_NODE) {
+    t->draw_handle_view = ED_region_draw_cb_activate(
+        t->region->runtime->type, drawTransformView, t, REGION_DRAW_POST_VIEW);
+    t->draw_handle_cursor = WM_paint_cursor_activate(
+        SPACE_TYPE_ANY, RGN_TYPE_ANY, transform_draw_cursor_poll, transform_draw_cursor_draw, t);
   }
 
   create_trans_data(C, t); /* Make #TransData structs from selection. */
@@ -1970,38 +1399,7 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     applyMouseInput(t, &t->mouse, t->mouse.imval, t->values);
   }
 
-  if ((prop = RNA_struct_find_property(op->ptr, "preserve_clnor"))) {
-    if ((t->flag & T_EDIT) && t->obedit_type == OB_MESH) {
 
-      FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-        BMEditMesh *em = nullptr; /* BKE_editmesh_from_object(t->obedit); */
-        bool do_skip = false;
-
-        /* Currently only used for two of three most frequent transform ops,
-         * can include more ops.
-         * Note that scaling cannot be included here,
-         * non-uniform scaling will affect normals. */
-        if (ELEM(t->mode, TFM_TRANSLATION, TFM_ROTATION)) {
-          if (em->bm->totvertsel == em->bm->totvert) {
-            /* No need to invalidate if whole mesh is selected. */
-            do_skip = true;
-          }
-        }
-
-        if (t->flag & T_MODAL) {
-          RNA_property_boolean_set(op->ptr, prop, false);
-        }
-        else if (!do_skip) {
-          const bool preserve_clnor = RNA_property_boolean_get(op->ptr, prop);
-          if (preserve_clnor) {
-            BKE_editmesh_lnorspace_update(em);
-            t->flag |= T_CLNOR_REBUILD;
-          }
-          BM_lnorspace_invalidate(em->bm, true);
-        }
-      }
-    }
-  }
 
   t->context = nullptr;
 
@@ -2046,12 +1444,6 @@ wmOperatorStatus transformEnd(bContext *C, TransInfo *t)
       restoreTransObjects(t); /* Calls #recalc_data(). */
     }
     else {
-      if (t->flag & T_CLNOR_REBUILD) {
-        FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-          BMEditMesh *em = BKE_editmesh_from_object(tc->obedit);
-          BM_lnorspace_rebuild(em->bm, true);
-        }
-      }
       exit_code = OPERATOR_FINISHED;
     }
 
