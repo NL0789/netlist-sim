@@ -515,9 +515,6 @@ void transform_snap_project_individual_apply(TransInfo *t)
       if (!hit && t->tsnap.mode & SCE_SNAP_INDIVIDUAL_NEAREST) {
         applyFaceNearest(t, tc, td);
       }
-#if 0 /* TODO: support this? */
-      constraintTransLim(t, td);
-#endif
     }
   }
 }

@@ -1756,7 +1756,6 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   int options = 0;
   PropertyRNA *prop;
 
-  mode = transform_mode_really_used(C, eTfmMode(mode));
 
   t->context = C;
 
