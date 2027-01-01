@@ -1750,37 +1750,6 @@ void template_id_browse(Layout *layout,
               false);
 }
 
-void template_id_preview(Layout *layout,
-                         bContext *C,
-                         PointerRNA *ptr,
-                         const StringRefNull propname,
-                         const char *newop,
-                         const char *openop,
-                         const char *unlinkop,
-                         int rows,
-                         int cols,
-                         int filter,
-                         const bool hide_buttons)
-{
-  template_id(*layout,
-              C,
-              ptr,
-              propname,
-              newop,
-              openop,
-              unlinkop,
-              nullptr,
-              nullptr,
-              UI_ID_BROWSE | UI_ID_RENAME | UI_ID_DELETE | UI_ID_PREVIEWS,
-              rows,
-              cols,
-              filter,
-              false,
-              1.0f,
-              false,
-              hide_buttons);
-}
-
 void template_id_tabs(Layout *layout,
                       bContext *C,
                       PointerRNA *ptr,

@@ -2435,18 +2435,6 @@ void template_id_browse(Layout *layout,
                         const char *unlinkop,
                         int filter = TEMPLATE_ID_FILTER_ALL,
                         const char *text = nullptr);
-void template_id_preview(Layout *layout,
-                         bContext *C,
-                         PointerRNA *ptr,
-                         StringRefNull propname,
-                         const char *newop,
-                         const char *openop,
-                         const char *unlinkop,
-                         int rows,
-                         int cols,
-                         int filter = TEMPLATE_ID_FILTER_ALL,
-                         bool hide_buttons = false);
-void template_matrix(Layout *layout, PointerRNA *ptr, StringRefNull propname);
 /**
  * Version of #template_id using tabs.
  */
