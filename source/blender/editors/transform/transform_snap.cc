@@ -198,7 +198,7 @@ static bool doForceIncrementSnap(const TransInfo *t)
 void drawSnapping(TransInfo *t)
 {
   uchar col[4], selectedCol[4], activeCol[4];
-  if (!(transform_snap_is_active(t) || t->modifiers & MOD_EDIT_SNAP_SOURCE)) {
+  if (!transform_snap_is_active(t)) {
     return;
   }
 

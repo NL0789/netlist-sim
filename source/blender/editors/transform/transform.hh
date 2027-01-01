@@ -203,7 +203,6 @@ enum eTModifier {
   MOD_CONSTRAINT_SELECT_PLANE = 1 << 4,
   MOD_NODE_ATTACH = 1 << 5,
   MOD_SNAP_FORCED = 1 << 6,
-  MOD_EDIT_SNAP_SOURCE = 1 << 7,
   MOD_NODE_FRAME = 1 << 8,
 };
 ENUM_OPERATORS(eTModifier)
@@ -327,8 +326,7 @@ enum {
   TFM_MODAL_TRACKBALL = 32,
   TFM_MODAL_ROTATE_NORMALS = 33,
 
-  TFM_MODAL_EDIT_SNAP_SOURCE_ON = 34,
-  TFM_MODAL_EDIT_SNAP_SOURCE_OFF = 35,
+  /* 34 and 35 reserved: the Netlist profile removes edit snap-source mode. */
 
   TFM_MODAL_PASSTHROUGH_NAVIGATE = 36,
 
