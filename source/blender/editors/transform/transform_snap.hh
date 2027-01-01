@@ -18,14 +18,6 @@ enum eSnapFlag : short;
 
 namespace ed::transform {
 
-bool peelObjectsTransform(TransInfo *t,
-                          const float mval[2],
-                          bool use_peel_object,
-                          /* Return args. */
-                          float r_loc[3],
-                          float r_no[3],
-                          float *r_thickness);
-
 bool transformModeUseSnap(const TransInfo *t);
 
 void tranform_snap_target_median_calc(const TransInfo *t, float r_median[3]);
@@ -33,7 +25,6 @@ bool transform_snap_increment_ex(const TransInfo *t, bool use_local_space, float
 bool transform_snap_increment(const TransInfo *t, float *r_val);
 float transform_snap_increment_get(const TransInfo *t);
 
-void tranform_snap_source_restore_context(TransInfo *t);
 
 void transform_snap_flag_from_modifiers_set(TransInfo *t);
 bool transform_snap_is_active(const TransInfo *t);
@@ -63,19 +54,6 @@ eRedrawFlag updateSelectedSnapPoint(TransInfo *t);
 void removeSnapPoint(TransInfo *t);
 
 float transform_snap_distance_len_squared_fn(TransInfo *t, const float p1[3], const float p2[3]);
-
-/* `transform_snap_animation.cc` */
-void snapFrameTransform(
-    TransInfo *t, eSnapMode snap_mode, float val_initial, float val_final, float *r_val_final);
-/**
- * This function is used by Animation Editor specific transform functions to do
- * the Snap Keyframe to Nearest Frame/Marker.
- */
-void transform_snap_anim_flush_data(TransInfo *t,
-                                    TransData *td,
-                                    eSnapMode snap_mode,
-                                    float *r_val_final);
-bool transform_snap_nla_calc(TransInfo *t, float *vec);
 
 }  // namespace ed::transform
 }  // namespace blender

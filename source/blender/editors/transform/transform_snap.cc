@@ -19,7 +19,6 @@
 #include "GPU_matrix.hh"
 #include "GPU_state.hh"
 
-#include "BKE_editmesh.hh"
 #include "BKE_layer.hh"
 #include "BKE_object.hh"
 #include "BKE_scene.hh"
@@ -31,7 +30,6 @@
 
 #include "ED_image.hh"
 #include "ED_node.hh"
-#include "ED_transform_snap_object_context.hh"
 #include "ED_uvedit.hh"
 
 #include "UI_resources.hh"
@@ -54,17 +52,12 @@ namespace blender::ed::transform {
 
 static void setSnappingCallback(TransInfo *t);
 
-static void snap_target_view3d_fn(TransInfo *t, float *vec);
-static void snap_target_uv_fn(TransInfo *t, float *vec);
-static void snap_target_nla_fn(TransInfo *t, float *vec);
 
 static void snap_source_median_fn(TransInfo *t);
 static void snap_source_center_fn(TransInfo *t);
 static void snap_source_closest_fn(TransInfo *t);
 static void snap_source_active_fn(TransInfo *t);
 
-static eSnapMode snapObjectsTransform(
-    TransInfo *t, const float mval[2], float *dist_px, float r_loc[3], float r_no[3]);
 
 /** \} */
 
@@ -87,25 +80,6 @@ int BIF_snappingSupported(Object *obedit)
   return status;
 }
 #endif
-
-static bool snap_use_backface_culling(const TransInfo *t)
-{
-  BLI_assert(t->spacetype == SPACE_VIEW3D);
-  View3D *v3d = static_cast<View3D *>(t->view);
-  if ((v3d->shading.type == OB_SOLID) && (v3d->shading.flag & V3D_SHADING_BACKFACE_CULLING)) {
-    return true;
-  }
-  if (v3d->shading.type == OB_RENDER &&
-      (t->scene->display.shading.flag & V3D_SHADING_BACKFACE_CULLING) &&
-      BKE_scene_uses_blender_workbench(t->scene))
-  {
-    return true;
-  }
-  if (t->settings->snap_flag & SCE_SNAP_BACKFACE_CULLING) {
-    return true;
-  }
-  return false;
-}
 
 bool validSnap(const TransInfo *t)
 {
@@ -349,176 +323,6 @@ eRedrawFlag handleSnapping(TransInfo *t, const wmEvent *event)
   return status;
 }
 
-static bool applyFaceProject(TransInfo *t,
-                             TransDataContainer *tc,
-                             TransData *td,
-                             TransDataExtension *td_ext)
-{
-  if (t->spacetype != SPACE_VIEW3D) [[unlikely]] {
-    return false;
-  }
-
-  float iloc[3], loc[3], no[3];
-  float mval_fl[2];
-
-  copy_v3_v3(iloc, td->loc);
-  if (tc->use_local_mat) {
-    mul_m4_v3(tc->mat, iloc);
-  }
-  else if (t->options & CTX_OBJECT) {
-    Object *ob = static_cast<Object *>(td->extra);
-    BKE_object_eval_transform_all(t->depsgraph, t->scene, ob);
-    copy_v3_v3(iloc, ob->object_to_world().location());
-  }
-
-  if (ED_view3d_project_float_global(t->region, iloc, mval_fl, V3D_PROJ_TEST_NOP) !=
-      V3D_PROJ_RET_OK)
-  {
-    return false;
-  }
-
-  SnapObjectParams snap_object_params{};
-  snap_object_params.snap_target_select = t->tsnap.target_operation;
-  snap_object_params.edit_mode_type = (t->flag & T_EDIT) != 0 ? SNAP_GEOM_EDIT : SNAP_GEOM_FINAL;
-  snap_object_params.occlusion_test = SNAP_OCCLUSION_ALWAYS;
-  snap_object_params.use_backface_culling = (t->tsnap.flag & SCE_SNAP_BACKFACE_CULLING) != 0;
-
-  eSnapMode hit = ed::transform::snap_object_project_view3d(t->tsnap.object_context,
-                                                            t->depsgraph,
-                                                            t->region,
-                                                            static_cast<const View3D *>(t->view),
-                                                            SCE_SNAP_TO_FACE,
-                                                            &snap_object_params,
-                                                            nullptr,
-                                                            mval_fl,
-                                                            nullptr,
-                                                            nullptr,
-                                                            loc,
-                                                            no);
-  if (hit != SCE_SNAP_TO_FACE) {
-    return false;
-  }
-
-  float tvec[3];
-  sub_v3_v3v3(tvec, loc, iloc);
-
-  mul_m3_v3(td->smtx, tvec);
-
-  add_v3_v3(td->loc, tvec);
-
-  if ((t->tsnap.flag & SCE_SNAP_ROTATE) && (t->options & CTX_OBJECT)) {
-    /* Handle alignment as well. */
-    const float *original_normal;
-    float mat[3][3];
-
-    /* In pose mode, we want to align normals with Y axis of bones. */
-    original_normal = td->axismtx[2];
-
-    rotation_between_vecs_to_mat3(mat, original_normal, no);
-
-    transform_data_ext_rotate(td, td_ext, mat, true);
-
-    /* TODO: support constraints for rotation too? see #ElementRotation. */
-  }
-  return true;
-}
-
-static void applyFaceNearest(TransInfo *t, TransDataContainer *tc, TransData *td)
-{
-  float init_loc[3];
-  float prev_loc[3];
-  float snap_loc[3], snap_no[3];
-
-  copy_v3_v3(init_loc, td->iloc);
-  copy_v3_v3(prev_loc, td->loc);
-  if (tc->use_local_mat) {
-    mul_m4_v3(tc->mat, init_loc);
-    mul_m4_v3(tc->mat, prev_loc);
-  }
-  else if (t->options & CTX_OBJECT) {
-    Object *ob = static_cast<Object *>(td->extra);
-    BKE_object_eval_transform_all(t->depsgraph, t->scene, ob);
-    copy_v3_v3(init_loc, ob->object_to_world().location());
-  }
-
-  SnapObjectParams snap_object_params{};
-  snap_object_params.snap_target_select = t->tsnap.target_operation;
-  snap_object_params.edit_mode_type = (t->flag & T_EDIT) != 0 ? SNAP_GEOM_EDIT : SNAP_GEOM_FINAL;
-  snap_object_params.occlusion_test = SNAP_OCCLUSION_ALWAYS;
-  snap_object_params.use_backface_culling = false;
-  snap_object_params.face_nearest_steps = t->tsnap.face_nearest_steps;
-  snap_object_params.keep_on_same_target = t->tsnap.flag & SCE_SNAP_KEEP_ON_SAME_OBJECT;
-
-  eSnapMode hit = ed::transform::snap_object_project_view3d(t->tsnap.object_context,
-                                                            t->depsgraph,
-                                                            t->region,
-                                                            static_cast<const View3D *>(t->view),
-                                                            SCE_SNAP_INDIVIDUAL_NEAREST,
-                                                            &snap_object_params,
-                                                            init_loc,
-                                                            nullptr,
-                                                            prev_loc,
-                                                            nullptr,
-                                                            snap_loc,
-                                                            snap_no);
-
-  if (hit != SCE_SNAP_INDIVIDUAL_NEAREST) {
-    return;
-  }
-
-  float tvec[3];
-  sub_v3_v3v3(tvec, snap_loc, prev_loc);
-  mul_m3_v3(td->smtx, tvec);
-  add_v3_v3(td->loc, tvec);
-
-  /* TODO: support snap alignment similar to #SCE_SNAP_INDIVIDUAL_PROJECT? */
-}
-
-bool transform_snap_project_individual_is_active(const TransInfo *t)
-{
-  if (!transform_snap_is_active(t)) {
-    return false;
-  }
-
-  return (t->tsnap.mode & (SCE_SNAP_INDIVIDUAL_PROJECT | SCE_SNAP_INDIVIDUAL_NEAREST)) != 0;
-}
-
-void transform_snap_project_individual_apply(TransInfo *t)
-{
-  if (!transform_snap_project_individual_is_active(t)) {
-    return;
-  }
-
-  /* XXX: flickers in object mode. */
-  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-    TransData *td = tc->data;
-    TransDataExtension *td_ext = tc->data_ext;
-    for (int i = 0; i < tc->data_len; i++, td++) {
-      if (td->flag & TD_SKIP) {
-        continue;
-      }
-
-      if ((t->flag & T_PROP_EDIT) && (td->factor == 0.0f)) {
-        continue;
-      }
-
-      /* If both face ray-cast and face nearest methods are enabled, start with face ray-cast and
-       * fall back to face nearest ray-cast does not hit. */
-      bool hit = false;
-      if (t->tsnap.mode & SCE_SNAP_INDIVIDUAL_PROJECT) {
-        hit = applyFaceProject(t, tc, td, td_ext);
-        if (td_ext) {
-          td_ext++;
-        }
-      }
-
-      if (!hit && t->tsnap.mode & SCE_SNAP_INDIVIDUAL_NEAREST) {
-        applyFaceNearest(t, tc, td);
-      }
-    }
-  }
-}
-
 static bool transform_snap_mixed_is_active(const TransInfo *t)
 {
   if (!transform_snap_is_active(t)) {
@@ -588,34 +392,6 @@ bool validSnappingNormal(const TransInfo *t)
   }
 
   return false;
-}
-
-static bool bm_edge_is_snap_target(BMEdge *e, void * /*user_data*/)
-{
-  if (BM_elem_flag_test(e, BM_ELEM_SELECT | BM_ELEM_HIDDEN) ||
-      BM_elem_flag_test(e->v1, BM_ELEM_SELECT) || BM_elem_flag_test(e->v2, BM_ELEM_SELECT))
-  {
-    return false;
-  }
-
-  return true;
-}
-
-static bool bm_face_is_snap_target(BMFace *f, void * /*user_data*/)
-{
-  if (BM_elem_flag_test(f, BM_ELEM_SELECT | BM_ELEM_HIDDEN)) {
-    return false;
-  }
-
-  BMLoop *l_iter, *l_first;
-  l_iter = l_first = BM_FACE_FIRST_LOOP(f);
-  do {
-    if (BM_elem_flag_test(l_iter->v, BM_ELEM_SELECT)) {
-      return false;
-    }
-  } while ((l_iter = l_iter->next) != l_first);
-
-  return true;
 }
 
 eSnapFlag *transform_snap_flag_from_spacetype_ptr(TransInfo *t,
@@ -724,83 +500,9 @@ static eSnapMode snap_mode_from_spacetype(TransInfo *t)
   return SCE_SNAP_TO_INCREMENT;
 }
 
-static eSnapTargetOP snap_target_select_from_spacetype_and_tool_settings(TransInfo *t)
+static eSnapTargetOP snap_target_select_from_spacetype_and_tool_settings(const TransInfo * /*t*/)
 {
-  /* `t->tsnap.target_operation` not initialized yet. */
-  BLI_assert(t->tsnap.target_operation == SCE_SNAP_TARGET_ALL);
-
-  eSnapTargetOP target_operation = SCE_SNAP_TARGET_ALL;
-
-  if (ELEM(t->spacetype, SPACE_VIEW3D, SPACE_IMAGE) && !(t->options & CTX_CAMERA)) {
-    BKE_view_layer_synced_ensure(*t->bmain, t->scene, t->view_layer);
-    Base *base_act = BKE_view_layer_active_base_get(t->view_layer);
-    const int obedit_type = t->obedit_type;
-    if (base_act && (base_act->object->mode & OB_MODE_PARTICLE_EDIT)) {
-      /* Particles edit mode. */
-    }
-    else if (t->options & (CTX_GPENCIL_STROKES | CTX_CURSOR | CTX_OBMODE_XFORM_OBDATA)) {
-      /* In "Edit Strokes" mode,
-       * snap tool can perform snap to selected or active objects (see #49632)
-       * TODO: perform self snap in gpencil_strokes.
-       *
-       * When we're moving the origins, allow snapping onto our own geometry (see #69132). */
-    }
-    else if (obedit_type != -1) {
-      /* Edit mode. */
-      if (obedit_type == OB_MESH) {
-        /* Editing a mesh. */
-        if ((t->flag & T_PROP_EDIT) != 0) {
-          /* Exclude editmesh when using proportional edit. */
-          target_operation |= SCE_SNAP_TARGET_NOT_EDITED;
-        }
-        /* UV editing must never snap to the selection as this is what is transformed. */
-        if (t->spacetype == SPACE_IMAGE) {
-          target_operation |= SCE_SNAP_TARGET_NOT_SELECTED;
-        }
-      }
-      else if (ELEM(obedit_type, OB_ARMATURE, OB_CURVES_LEGACY, OB_SURF, OB_LATTICE, OB_MBALL)) {
-        /* Temporary limited to edit mode armature, curves, surfaces, lattices, and meta-balls.
-         */
-        target_operation |= SCE_SNAP_TARGET_NOT_SELECTED;
-      }
-    }
-    else {
-      /* Object or pose mode. */
-      target_operation |= SCE_SNAP_TARGET_NOT_SELECTED | SCE_SNAP_TARGET_NOT_ACTIVE;
-    }
-  }
-  else if (t->spacetype == SPACE_NODE) {
-    target_operation |= SCE_SNAP_TARGET_NOT_SELECTED;
-  }
-
-  /* Use scene defaults only when transform is modal. */
-  if (t->flag & T_MODAL) {
-    ToolSettings *ts = t->settings;
-    SET_FLAG_FROM_TEST(
-        target_operation, (ts->snap_flag & SCE_SNAP_NOT_TO_ACTIVE), SCE_SNAP_TARGET_NOT_ACTIVE);
-    SET_FLAG_FROM_TEST(target_operation,
-                       !(ts->snap_flag & SCE_SNAP_TO_INCLUDE_EDITED),
-                       SCE_SNAP_TARGET_NOT_EDITED);
-    SET_FLAG_FROM_TEST(target_operation,
-                       !(ts->snap_flag & SCE_SNAP_TO_INCLUDE_NONEDITED),
-                       SCE_SNAP_TARGET_NOT_NONEDITED);
-    SET_FLAG_FROM_TEST(target_operation,
-                       (ts->snap_flag & SCE_SNAP_TO_ONLY_SELECTABLE),
-                       SCE_SNAP_TARGET_ONLY_SELECTABLE);
-  }
-
-  return target_operation;
-}
-
-static void snap_object_context_init(TransInfo *t)
-{
-  /* Ignore hidden geometry in the general case. */
-  ed::transform::snap_object_context_set_editmesh_callbacks(
-      t->tsnap.object_context,
-      reinterpret_cast<bool (*)(BMVert *, void *)>(BM_elem_cb_check_hflag_disabled),
-      reinterpret_cast<bool (*)(BMEdge *, void *)>(BM_elem_cb_check_hflag_disabled),
-      reinterpret_cast<bool (*)(BMFace *, void *)>(BM_elem_cb_check_hflag_disabled),
-      POINTER_FROM_UINT(BM_ELEM_HIDDEN));
+  return SCE_SNAP_TARGET_ALL;
 }
 
 static void initSnappingMode(TransInfo *t)
@@ -977,14 +679,6 @@ void initSnapping(TransInfo *t, wmOperator *op)
   transform_snap_grid_init(t, t->snap_spatial, &t->snap_spatial_precision);
   setSnappingCallback(t);
 
-  if (t->spacetype == SPACE_VIEW3D) {
-    if (t->tsnap.object_context == nullptr) {
-      SET_FLAG_FROM_TEST(t->tsnap.flag, snap_use_backface_culling(t), SCE_SNAP_BACKFACE_CULLING);
-      t->tsnap.object_context = snap_object_context_create();
-      snap_object_context_init(t);
-    }
-  }
-
   /* Default increment values. */
   t->increment = float3(1.0f);
   t->increment_precision = 0.1f;
@@ -992,12 +686,7 @@ void initSnapping(TransInfo *t, wmOperator *op)
 
 void freeSnapping(TransInfo *t)
 {
-  if (t->tsnap.object_context) {
-    ed::transform::snap_object_context_destroy(t->tsnap.object_context);
-    t->tsnap.object_context = nullptr;
-
-    ED_transform_snap_object_time_average_print();
-  }
+  snap_multipoints_free(t);
 }
 
 void initSnapAngleIncrements(TransInfo *t)
@@ -1027,33 +716,9 @@ void initSnapAngleIncrements(TransInfo *t)
 
 static void setSnappingCallback(TransInfo *t)
 {
-  if (t->spacetype == SPACE_VIEW3D) {
-    if (t->options & CTX_CAMERA) {
-      /* Not with camera selected in camera view. */
-      return;
-    }
-    t->tsnap.snap_target_fn = snap_target_view3d_fn;
-  }
-  else if (t->spacetype == SPACE_IMAGE) {
-    SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-    BKE_view_layer_synced_ensure(*t->bmain, t->scene, t->view_layer);
-    Object *obact = BKE_view_layer_active_object_get(t->view_layer);
-
-    const bool is_uv_editor = sima->mode == SI_MODE_UV;
-    const bool has_edit_object = obact && BKE_object_is_in_editmode(obact);
-    if (is_uv_editor && has_edit_object) {
-      t->tsnap.snap_target_fn = snap_target_uv_fn;
-    }
-  }
-  else if (t->spacetype == SPACE_NODE) {
-    /* Pass. */
-  }
-  else if (t->spacetype == SPACE_NLA) {
-    t->tsnap.snap_target_fn = snap_target_nla_fn;
-    /* The target is calculated along with the snap point. */
-    return;
-  }
-  else {
+  t->tsnap.snap_target_fn = nullptr;
+  t->tsnap.snap_source_fn = nullptr;
+  if (t->spacetype != SPACE_NODE) {
     return;
   }
 
@@ -1062,23 +727,12 @@ static void setSnappingCallback(TransInfo *t)
       t->tsnap.snap_source_fn = snap_source_closest_fn;
       break;
     case SCE_SNAP_SOURCE_CENTER:
-      if (!ELEM(t->mode, TFM_ROTATION, TFM_RESIZE)) {
-        t->tsnap.snap_source_fn = snap_source_center_fn;
-        break;
-      }
-      /* Can't do TARGET_CENTER with these modes,
-       * use TARGET_MEDIAN instead. */
-      ATTR_FALLTHROUGH;
-    case SCE_SNAP_SOURCE_MEDIAN:
-      t->tsnap.snap_source_fn = snap_source_median_fn;
+      t->tsnap.snap_source_fn = snap_source_center_fn;
       break;
+    case SCE_SNAP_SOURCE_MEDIAN:
     case SCE_SNAP_SOURCE_ACTIVE:
-      t->tsnap.snap_source_fn = snap_source_active_fn;
-
-      /* XXX, workaround: active needs to be calculated before transforming, otherwise
-       * `t->tsnap.snap_source` will be calculated with the transformed data since we're not
-       * reading from 'td->center' in this case. (See: #40241 and #40348). */
-      snap_source_active_fn(t);
+      t->tsnap.snap_source_fn = snap_source_median_fn;
+      snap_source_median_fn(t);
       break;
   }
 }
@@ -1247,96 +901,6 @@ static bool snap_grid_uv(TransInfo *t, float r_val[2])
 
 /* -------------------------------------------------------------------- */
 /** \name Calc Snap
- * \{ */
-
-static void snap_target_view3d_fn(TransInfo *t, float * /*vec*/)
-{
-  BLI_assert(t->spacetype == SPACE_VIEW3D);
-  float loc[3];
-  float no[3];
-  bool found = false;
-  eSnapMode snap_elem = SCE_SNAP_TO_NONE;
-  float dist_px = SNAP_MIN_DISTANCE; /* Use a user defined value here. */
-
-  if (t->tsnap.mode & (SCE_SNAP_TO_GEOM | SCE_SNAP_TO_GRID)) {
-    zero_v3(no); /* objects won't set this */
-    snap_elem = snapObjectsTransform(t, t->mval, &dist_px, loc, no);
-    found = (snap_elem != SCE_SNAP_TO_NONE);
-  }
-  if ((found == false) && (t->tsnap.mode & SCE_SNAP_TO_VOLUME)) {
-    bool use_peel = (t->settings->snap_flag & SCE_SNAP_PEEL_OBJECT) != 0;
-    found = peelObjectsTransform(t, t->mval, use_peel, loc, no, nullptr);
-
-    if (found) {
-      snap_elem = SCE_SNAP_TO_VOLUME;
-    }
-  }
-
-  if (found == true) {
-    copy_v3_v3(t->tsnap.snap_target, loc);
-    copy_v3_v3(t->tsnap.snapNormal, no);
-
-    t->tsnap.status |= SNAP_TARGET_FOUND;
-
-    if (snap_elem == SCE_SNAP_TO_GRID && t->mode_info != &TransMode_translate) {
-      /* Change it to #SCE_SNAP_TO_POINT so we can see the symbol for other modes. */
-      snap_elem = SCE_SNAP_TO_POINT;
-    }
-  }
-  else {
-    t->tsnap.status &= ~SNAP_TARGET_FOUND;
-  }
-
-  t->tsnap.target_type = snap_elem;
-}
-
-static void snap_target_uv_fn(TransInfo *t, float * /*vec*/)
-{
-  BLI_assert(t->spacetype == SPACE_IMAGE);
-  bool found = false;
-  if (t->tsnap.mode & SCE_SNAP_TO_VERTEX) {
-    const Vector<Object *> objects =
-        BKE_view_layer_array_from_objects_in_edit_mode_unique_data_with_uvs(
-            *t->bmain, t->scene, t->view_layer, nullptr);
-
-    float dist_sq = square_f(float(SNAP_MIN_DISTANCE));
-    if (ED_uvedit_nearest_uv_multi(&t->region->v2d,
-                                   t->scene,
-                                   objects,
-                                   t->mval,
-                                   t->tsnap.target_operation & SCE_SNAP_TARGET_NOT_SELECTED,
-                                   &dist_sq,
-                                   t->tsnap.snap_target))
-    {
-      t->tsnap.snap_target[0] *= t->aspect[0];
-      t->tsnap.snap_target[1] *= t->aspect[1];
-      t->tsnap.target_type = SCE_SNAP_TO_EDGE_ENDPOINT;
-      found = true;
-    }
-  }
-
-  if (!found && (t->tsnap.mode & SCE_SNAP_TO_GRID)) {
-    found = snap_grid_uv(t, t->tsnap.snap_target);
-  }
-
-  SET_FLAG_FROM_TEST(t->tsnap.status, found, SNAP_TARGET_FOUND);
-}
-
-static void snap_target_nla_fn(TransInfo *t, float *vec)
-{
-  BLI_assert(t->spacetype == SPACE_NLA);
-  if (transform_snap_nla_calc(t, vec)) {
-    t->tsnap.status |= (SNAP_TARGET_FOUND | SNAP_SOURCE_FOUND);
-  }
-  else {
-    t->tsnap.status &= ~(SNAP_TARGET_FOUND | SNAP_SOURCE_FOUND);
-  }
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
-/** \name Target
  * \{ */
 
 void tranform_snap_target_median_calc(const TransInfo *t, float r_median[3])
@@ -1526,131 +1090,6 @@ static void snap_source_closest_fn(TransInfo *t)
 /** \name Snap Objects
  * \{ */
 
-static eSnapMode snapObjectsTransform(
-    TransInfo *t, const float mval[2], float *dist_px, float r_loc[3], float r_no[3])
-{
-  SnapObjectParams snap_object_params{};
-  snap_object_params.snap_target_select = t->tsnap.target_operation;
-  snap_object_params.grid_size = (t->modifiers & MOD_PRECISION) ?
-                                     t->snap_spatial[0] * t->snap_spatial_precision :
-                                     t->snap_spatial[0];
-  snap_object_params.edit_mode_type = (t->flag & T_EDIT) != 0 ? SNAP_GEOM_EDIT : SNAP_GEOM_FINAL;
-  snap_object_params.occlusion_test = SNAP_OCCLUSION_AS_SEEM;
-  snap_object_params.use_backface_culling = (t->tsnap.flag & SCE_SNAP_BACKFACE_CULLING) != 0;
-
-  float *prev_co = (t->tsnap.status & SNAP_SOURCE_FOUND) ? t->tsnap.snap_source : t->center_global;
-  float *grid_co = nullptr, grid_co_stack[3];
-  if ((t->tsnap.mode & SCE_SNAP_TO_GRID) && (t->con.mode & CON_APPLY) && t->mode != TFM_ROTATION) {
-    /* Without this position adjustment, the snap may be far from the expected constraint point. */
-    grid_co = grid_co_stack;
-    convertViewVec(t, grid_co, mval[0] - t->center2d[0], mval[1] - t->center2d[1]);
-    t->tsnap.status &= ~SNAP_TARGET_FOUND;
-    transform_constraint_get_nearest(t, grid_co, grid_co);
-    add_v3_v3(grid_co, t->center_global);
-  }
-
-  return ed::transform::snap_object_project_view3d(t->tsnap.object_context,
-                                                   t->depsgraph,
-                                                   t->region,
-                                                   static_cast<const View3D *>(t->view),
-                                                   t->tsnap.mode,
-                                                   &snap_object_params,
-                                                   grid_co,
-                                                   mval,
-                                                   prev_co,
-                                                   dist_px,
-                                                   r_loc,
-                                                   r_no);
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
-/** \name Peeling
- * \{ */
-
-bool peelObjectsTransform(TransInfo *t,
-                          const float mval[2],
-                          const bool use_peel_object,
-                          /* Return args. */
-                          float r_loc[3],
-                          float r_no[3],
-                          float *r_thickness)
-{
-  SnapObjectParams snap_object_params{};
-  snap_object_params.snap_target_select = t->tsnap.target_operation;
-  snap_object_params.edit_mode_type = (t->flag & T_EDIT) != 0 ? SNAP_GEOM_EDIT : SNAP_GEOM_FINAL;
-
-  ListBaseT<SnapObjectHitDepth> depths_peel = {nullptr};
-  ed::transform::object_project_all_view3d_ex(t->tsnap.object_context,
-                                              t->depsgraph,
-                                              t->region,
-                                              static_cast<const View3D *>(t->view),
-                                              &snap_object_params,
-                                              mval,
-                                              -1.0f,
-                                              false,
-                                              &depths_peel);
-
-  if (!depths_peel.is_empty()) {
-    /* At the moment we only use the hits of the first object. */
-    SnapObjectHitDepth *hit_min = static_cast<SnapObjectHitDepth *>(depths_peel.first);
-    for (SnapObjectHitDepth *iter = hit_min->next; iter; iter = iter->next) {
-      if (iter->depth < hit_min->depth) {
-        hit_min = iter;
-      }
-    }
-    SnapObjectHitDepth *hit_max = nullptr;
-
-    if (use_peel_object) {
-      /* If peeling objects, take the first and last from each object. */
-      hit_max = hit_min;
-      for (SnapObjectHitDepth &iter : depths_peel) {
-        if ((iter.depth > hit_max->depth) && (iter.ob_uuid == hit_min->ob_uuid)) {
-          hit_max = &iter;
-        }
-      }
-    }
-    else {
-      /* Otherwise, pair first with second and so on. */
-      for (SnapObjectHitDepth &iter : depths_peel) {
-        if ((&iter != hit_min) && (iter.ob_uuid == hit_min->ob_uuid)) {
-          if (hit_max == nullptr) {
-            hit_max = &iter;
-          }
-          else if (iter.depth < hit_max->depth) {
-            hit_max = &iter;
-          }
-        }
-      }
-      /* In this case has only one hit. treat as ray-cast. */
-      if (hit_max == nullptr) {
-        hit_max = hit_min;
-      }
-    }
-
-    mid_v3_v3v3(r_loc, hit_min->co, hit_max->co);
-
-    if (r_thickness) {
-      *r_thickness = hit_max->depth - hit_min->depth;
-    }
-
-    /* XXX, is there a correct normal in this case ???, for now just z up. */
-    r_no[0] = 0.0;
-    r_no[1] = 0.0;
-    r_no[2] = 1.0;
-
-    for (SnapObjectHitDepth &link : depths_peel.items_mutable()) {
-      MEM_delete(&link);
-    }
-    return true;
-  }
-  return false;
-}
-
-/** \} */
-
-/* -------------------------------------------------------------------- */
 /** \name snap Grid
  * \{ */
 
@@ -1711,14 +1150,6 @@ float transform_snap_increment_get(const TransInfo *t)
   }
 
   return 0.0f;
-}
-
-void tranform_snap_source_restore_context(TransInfo *t)
-{
-  if (t->spacetype == SPACE_VIEW3D) {
-    snap_object_context_init(t);
-  }
-  snap_multipoints_free(t);
 }
 
 /** \} */

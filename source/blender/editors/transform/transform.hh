@@ -94,7 +94,6 @@ struct TransConvertTypeInfo;
 struct TransDataContainer;
 struct TransInfo;
 struct TransModeInfo;
-struct SnapObjectContext;
 
 /** #TransInfo.options */
 enum eTContext {
@@ -559,10 +558,6 @@ struct TransSnap {
   void (*snap_target_fn)(TransInfo *, float *);
   void (*snap_source_fn)(TransInfo *);
 
-  /**
-   * Re-usable snap context data.
-   */
-  SnapObjectContext *object_context;
 };
 
 struct TransCon {

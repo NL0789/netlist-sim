@@ -25,14 +25,6 @@ set(SRC
   transform_ops.cc
   transform_orientations.cc
   transform_snap.cc
-  transform_snap_animation.cc
-  transform_snap_object.cc
-  transform_snap_object_armature.cc
-  transform_snap_object_camera.cc
-  transform_snap_object_curve.cc
-  transform_snap_object_editmesh.cc
-  transform_snap_object_lattice.cc
-  transform_snap_object_mesh.cc
 
   transform.hh
   transform_constraints.hh
@@ -41,7 +33,6 @@ set(SRC
   transform_mode.hh
   transform_orientations.hh
   transform_snap.hh
-  transform_snap_object.hh
 )
 
 set(LIB
