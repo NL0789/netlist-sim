@@ -46,7 +46,6 @@
 #include "transform_constraints.hh"
 #include "transform_convert.hh"
 #include "transform_draw_cursors.hh"
-#include "transform_gizmo.hh"
 #include "transform_mode.hh"
 #include "transform_orientations.hh"
 #include "transform_snap.hh"
@@ -923,8 +922,6 @@ static bool transform_event_modal_constraint(TransInfo *t, short modal_type)
       setUserConstraint(t, constraint_new, msg_3d);
     }
 
-    /* Take the opportunity to update the gizmo. */
-    transform_gizmo_3d_model_from_constraint_and_mode_set(t);
   }
   return true;
 }
@@ -2080,7 +2077,6 @@ wmOperatorStatus transformEnd(bContext *C, TransInfo *t)
 
     viewRedrawForce(C, t);
 
-    transform_gizmo_3d_model_from_constraint_and_mode_restore(t);
   }
 
   t->context = nullptr;

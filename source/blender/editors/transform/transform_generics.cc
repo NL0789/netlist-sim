@@ -46,7 +46,6 @@
 
 #include "transform.hh"
 #include "transform_convert.hh"
-#include "transform_gizmo.hh"
 #include "transform_orientations.hh"
 #include "transform_snap.hh"
 
@@ -704,7 +703,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   calculateCenterLocal(t, t->center_global);
   initNumInput(&t->num);
 
-  transform_gizmo_3d_model_from_constraint_and_mode_init(t);
 }
 
 static void freeTransCustomData(TransInfo *t, TransDataContainer *tc, TransCustomData *custom_data)

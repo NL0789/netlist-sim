@@ -19,11 +19,6 @@ set(SRC
   transform_convert_node.cc
   transform_draw_cursors.cc
   transform_generics.cc
-  transform_gizmo_2d.cc
-  transform_gizmo_3d.cc
-  transform_gizmo_3d_cage.cc
-  transform_gizmo_3d_shear.cc
-  transform_gizmo_extrude_3d.cc
   transform_input.cc
   transform_mode.cc
   transform_mode_translate.cc
@@ -43,7 +38,6 @@ set(SRC
   transform_constraints.hh
   transform_convert.hh
   transform_draw_cursors.hh
-  transform_gizmo.hh
   transform_mode.hh
   transform_orientations.hh
   transform_snap.hh
