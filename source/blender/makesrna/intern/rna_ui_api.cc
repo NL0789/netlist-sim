@@ -876,58 +876,6 @@ void rna_template_list(Layout *layout,
                       flags);
 }
 
-static void rna_template_cache_file(Layout *layout,
-                                    bContext *C,
-                                    PointerRNA *ptr,
-                                    const char *propname)
-{
-  PropertyRNA *prop = RNA_struct_find_property(ptr, propname);
-
-  if (!prop) {
-    RNA_warning_bare("UILayout.template_cache_file(): property not found: %s.%s",
-                     RNA_struct_identifier(ptr->type),
-                     propname);
-    return;
-  }
-
-  ui::template_cache_file(layout, C, ptr, propname);
-}
-
-static void rna_template_cache_file_velocity(Layout *layout, PointerRNA *ptr, const char *propname)
-{
-  PointerRNA fileptr;
-  if (!ui::template_cache_file_pointer(ptr, propname, &fileptr)) {
-    return;
-  }
-
-  ui::template_cache_file_velocity(layout, &fileptr);
-}
-
-static void rna_template_cache_file_time_settings(Layout *layout,
-                                                  PointerRNA *ptr,
-                                                  const char *propname)
-{
-  PointerRNA fileptr;
-  if (!ui::template_cache_file_pointer(ptr, propname, &fileptr)) {
-    return;
-  }
-
-  ui::template_cache_file_time_settings(layout, &fileptr);
-}
-
-static void rna_template_uilist_flags(Layout *layout,
-                                      bContext *C,
-                                      PointerRNA *ptr,
-                                      const char *propname)
-{
-  PointerRNA fileptr;
-  if (!ui::template_cache_file_pointer(ptr, propname, &fileptr)) {
-    return;
-  }
-
-  ui::template_uilist_flags(layout, C, &fileptr);
-}
-
 static void rna_uiTemplatePathBuilder(Layout *layout,
                                       PointerRNA *ptr,
                                       const char *propname,
@@ -951,15 +899,6 @@ static void rna_uiTemplatePathBuilder(Layout *layout,
 
   /* XXX This will search property again :( */
   ui::template_path_builder(layout, ptr, propname, root_ptr, text);
-}
-
-static void rna_template_event_from_keymap_item(
-    Layout *layout, wmKeyMapItem *kmi, const char *name, const char *text_ctxt, bool translate)
-{
-  /* Get translated name (label). */
-  std::optional<StringRefNull> text = rna_translate_ui_text(
-      name, text_ctxt, nullptr, nullptr, translate);
-  ui::template_event_from_keymap_item(layout, text.value_or(""), kmi, true);
 }
 
 static Layout *rna_uiLayoutBox(Layout *layout)
@@ -2053,12 +1992,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED | PARM_RNAPTR);
   api_ui_item_common_text(func);
 
-  func = RNA_def_function(srna, "template_modifiers", "template_modifiers");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(func, "Generates the UI layout for the modifier stack");
-
-
-
   func = RNA_def_function(srna, "template_collection_importer", "template_collection_importer");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Generates the UI layout for the collection importer");
@@ -2066,19 +1999,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   func = RNA_def_function(srna, "template_collection_exporters", "template_collection_exporters");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
   RNA_def_function_ui_description(func, "Generates the UI layout for collection exporters");
-
-  func = RNA_def_function(srna, "template_constraints", "template_constraints");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(func, "Generates the panels for the constraint stack");
-  RNA_def_boolean(func,
-                  "use_bone_constraints",
-                  true,
-                  "",
-                  "Add panels for bone constraints instead of object constraints");
-
-  func = RNA_def_function(srna, "template_shaderfx", "template_shader_fx");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  RNA_def_function_ui_description(func, "Generates the panels for the shader effect stack");
 
   func = RNA_def_function(
       srna, "template_greasepencil_color", "template_greasepencil_color_preview");
@@ -2102,11 +2022,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                ui::TEMPLATE_ID_FILTER_ALL,
                "",
                "Optionally limit the items which can be selected");
-
-  func = RNA_def_function(srna, "template_constraint_header", "template_constraint_header");
-  RNA_def_function_ui_description(func, "Generates the header for constraint panels");
-  parm = RNA_def_pointer(func, "data", "Constraint", "", "Constraint data");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
 
   func = RNA_def_function(srna, "template_preview", "template_preview");
   RNA_def_function_ui_description(
@@ -2182,18 +2097,6 @@ void RNA_api_ui_layout(StructRNA *srna)
                 "Scale the popup icon size (by the button size)",
                 1.0f,
                 100.0f);
-
-  func = RNA_def_function(srna, "template_histogram", "template_histogram");
-  RNA_def_function_ui_description(func, "Item. A histogramm widget to analyze imaga data.");
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(srna, "template_waveform", "template_waveform");
-  RNA_def_function_ui_description(func, "Item. A waveform widget to analyze imaga data.");
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(srna, "template_vectorscope", "template_vectorscope");
-  RNA_def_function_ui_description(func, "Item. A vectorscope widget to analyze imaga data.");
-  api_ui_item_rna_common(func);
 
   func = RNA_def_function(srna, "template_layers", "template_layers");
   api_ui_item_rna_common(func);
@@ -2443,11 +2346,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   func = RNA_def_function(srna, "template_texture_user", "uiTemplateTextureUser");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
 
-  func = RNA_def_function(
-      srna, "template_keymap_item_properties", "uiTemplateKeymapItemProperties");
-  parm = RNA_def_pointer(func, "item", "KeyMapItem", "", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED | PARM_RNAPTR);
-
   func = RNA_def_function(srna, "template_component_menu", "template_component_menu");
   RNA_def_function_ui_description(func, "Item. Display expanded property in a popup menu");
   parm = RNA_def_pointer(func, "data", "AnyType", "", "Data from which to take property");
@@ -2481,27 +2379,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   RNA_def_float_array(
       func, "color", 4, node_socket_color_default, 0.0f, 1.0f, "Color", "", 0.0f, 1.0f);
 
-  func = RNA_def_function(srna, "template_cache_file", "rna_template_cache_file");
-  RNA_def_function_ui_description(
-      func, "Item(s). User interface for selecting cache files and their source paths");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(
-      srna, "template_cache_file_velocity", "rna_template_cache_file_velocity");
-  RNA_def_function_ui_description(func, "Show cache files velocity properties");
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(
-      srna, "template_cache_file_time_settings", "rna_template_cache_file_time_settings");
-  RNA_def_function_ui_description(func, "Show cache files time settings");
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(srna, "template_cache_file_layers", "rna_template_uilist_flags");
-  RNA_def_function_ui_description(func, "Show cache files override layers properties");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  api_ui_item_rna_common(func);
-
   func = RNA_def_function(srna, "template_recent_files", "template_recent_files");
   RNA_def_function_ui_description(func, "Show list of recently saved .blend files");
   RNA_def_int(func, "rows", 6, 1, INT_MAX, "", "Maximum number of items to show", 1, INT_MAX);
@@ -2514,37 +2391,6 @@ void RNA_api_ui_layout(StructRNA *srna)
   parm = RNA_def_pointer(
       func, "params", "FileSelectParams", "", "File browser parameters whose path is edited");
   RNA_def_parameter_flags(parm, PropertyFlag(0), PARM_REQUIRED);
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-
-  func = RNA_def_function(
-      srna, "template_event_from_keymap_item", "rna_template_event_from_keymap_item");
-  RNA_def_function_ui_description(func, "Display keymap item as icons/text");
-  parm = RNA_def_property(func, "item", PROP_POINTER, PROP_NONE);
-  RNA_def_property_struct_type(parm, "KeyMapItem");
-  RNA_def_property_ui_text(parm, "Item", "");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
-  api_ui_item_common_text(func);
-
-  func = RNA_def_function(
-      srna, "template_light_linking_collection", "template_light_linking_collection");
-  RNA_def_function_ui_description(func,
-                                  "Visualization of a content of a light linking collection");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-  parm = RNA_def_pointer(func,
-                         "context_layout",
-                         "UILayout",
-                         "",
-                         "Layout to set active list element as context properties");
-  RNA_def_parameter_flags(parm, PROP_NEVER_NULL, PARM_REQUIRED);
-  api_ui_item_rna_common(func);
-
-  func = RNA_def_function(srna, "template_bone_collection_tree", "template_bone_collection_tree");
-  RNA_def_function_ui_description(func, "Show bone collections tree");
-  RNA_def_function_flag(func, FUNC_USE_CONTEXT);
-
-  func = RNA_def_function(
-      srna, "template_grease_pencil_layer_tree", "template_grease_pencil_layer_tree");
-  RNA_def_function_ui_description(func, "View of the active Grease Pencil layer tree");
   RNA_def_function_flag(func, FUNC_USE_CONTEXT);
 
   func = RNA_def_function(srna, "template_node_tree_interface", "template_tree_interface");
