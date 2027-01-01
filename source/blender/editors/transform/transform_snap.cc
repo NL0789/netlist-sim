@@ -11,34 +11,24 @@
 
 #include "DNA_userdef_types.h"
 
-
-
 #include "RNA_access.hh"
 #include "RNA_prototypes.hh"
 
-
 #include "ED_node.hh"
-
-
 
 #include "transform.hh"
 #include "transform_snap.hh"
 
 namespace blender::ed::transform {
 
-/* Use half of flt-max so we can scale up without an exception. */
-
 /* -------------------------------------------------------------------- */
 /** \name Prototypes
  * \{ */
 
 static void setSnappingCallback(TransInfo *t);
-
-
 static void snap_source_median_fn(TransInfo *t);
 static void snap_source_center_fn(TransInfo *t);
 static void snap_source_closest_fn(TransInfo *t);
-
 
 /** \} */
 
@@ -46,21 +36,6 @@ static void snap_source_closest_fn(TransInfo *t);
 /** \name Implementations
  * \{ */
 
-#if 0
-int BIF_snappingSupported(Object *obedit)
-{
-  int status = 0;
-
-  /* Only support object mesh, armature, curves. */
-  if (obedit == nullptr ||
-      ELEM(obedit->type, OB_MESH, OB_ARMATURE, OB_CURVES_LEGACY, OB_LATTICE, OB_MBALL))
-  {
-    status = 1;
-  }
-
-  return status;
-}
-#endif
 
 bool validSnap(const TransInfo *t)
 {
