@@ -10,7 +10,6 @@
 #include <cstdlib>
 
 #include "DNA_screen_types.h"
-#include "DNA_sequence_types.h"
 #include "DNA_space_types.h"
 #include "DNA_userdef_types.h"
 
@@ -25,7 +24,6 @@
 #include "transform.hh"
 #include "transform_mode.hh"
 
-#include "ED_sequencer.hh"
 
 #include "MEM_guardedalloc.h"
 
@@ -292,52 +290,6 @@ static void calcSpringFactor(MouseInput *mi)
   }
 }
 
-static int transform_seq_slide_strip_cursor_get(const Strip *strip)
-{
-  if ((strip->flag & SEQ_LEFTSEL) != 0) {
-    return WM_CURSOR_LEFT_HANDLE;
-  }
-  if ((strip->flag & SEQ_RIGHTSEL) != 0) {
-    return WM_CURSOR_RIGHT_HANDLE;
-  }
-  return WM_CURSOR_NSEW_SCROLL;
-}
-
-static int transform_seq_slide_cursor_get(TransInfo *t)
-{
-  const Scene *scene = t->scene;
-  VectorSet<Strip *> strips = vse::selected_strips_from_context(t->context);
-
-  if (strips.size() == 1) {
-    return transform_seq_slide_strip_cursor_get(strips[0]);
-  }
-  if (strips.size() == 2) {
-    Strip *strip1 = strips[0];
-    Strip *strip2 = strips[1];
-
-    if (strip1->left_handle() > strip2->left_handle()) {
-      SWAP(Strip *, strip1, strip2);
-    }
-
-    if (strip1->channel != strip2->channel) {
-      return WM_CURSOR_NSEW_SCROLL;
-    }
-
-    if (strip1->right_handle(scene) != strip2->left_handle()) {
-      return WM_CURSOR_NSEW_SCROLL;
-    }
-
-    const int cursor1 = transform_seq_slide_strip_cursor_get(strip1);
-    const int cursor2 = transform_seq_slide_strip_cursor_get(strip2);
-
-    if (cursor1 == WM_CURSOR_RIGHT_HANDLE && cursor2 == WM_CURSOR_LEFT_HANDLE) {
-      return WM_CURSOR_BOTH_HANDLES;
-    }
-  }
-
-  return WM_CURSOR_NSEW_SCROLL;
-}
-
 void initMouseInputMode(TransInfo *t, MouseInput *mi, MouseInputMode mode)
 {
   /* In case we allocate a new value. */
@@ -439,18 +391,6 @@ void initMouseInputMode(TransInfo *t, MouseInput *mi, MouseInputMode mode)
       if (t->flag & T_MODAL) {
         t->flag |= T_MODAL_CURSOR_SET;
         WM_cursor_modal_set(win, WM_CURSOR_NSEW_SCROLL);
-      }
-      /* Only use special cursor, when tweaking strips with mouse. */
-      if (t->mode == TFM_SEQ_SLIDE) {
-        if ((t->flag & T_MODAL) && transform_mode_edge_seq_slide_use_restore_handle_selection(t)) {
-          WM_cursor_modal_set(win, transform_seq_slide_cursor_get(t));
-        }
-        else {
-          SpaceSeq *sseq = CTX_wm_space_seq(t->context);
-          if (sseq != nullptr) {
-            sseq->flag &= ~SPACE_SEQ_DESELECT_STRIP_HANDLE;
-          }
-        }
       }
 
       break;
