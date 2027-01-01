@@ -21,10 +21,6 @@
 
 namespace blender {
 
-namespace nodes::eval_log {
-struct GeometryAttributeInfo;
-}
-
 struct ARegion;
 struct bContext;
 struct PointerRNA;
@@ -86,15 +82,7 @@ void context_path_add_generic(Vector<ContextPathItem> &path,
 
 void template_breadcrumbs(Layout &layout, Span<ContextPathItem> context_path);
 
-void attribute_search_add_items(StringRef str,
-                                bool can_create_attribute,
-                                Span<const nodes::eval_log::GeometryAttributeInfo *> infos,
-                                SearchItems *items,
-                                bool is_first);
-void grease_pencil_layer_search_add_items(StringRef str,
-                                          Span<const std::string *> layer_names,
-                                          SearchItems &items,
-                                          bool is_first);
+
 
 /**
  * Some drop targets simply allow dropping onto/into them, others support dragging in-between them.

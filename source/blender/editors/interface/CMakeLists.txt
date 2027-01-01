@@ -56,8 +56,6 @@ set(SRC
   regions/interface_regions.cc
   interface_string_search.cc
   interface_style.cc
-  templates/interface_template_attribute_search.cc
-  templates/interface_template_grease_pencil_layer_search.cc
   templates/interface_template_icon.cc
   templates/interface_template_id.cc
   templates/interface_template_list.cc
