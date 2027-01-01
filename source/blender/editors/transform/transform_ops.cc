@@ -57,65 +57,11 @@ static const float VecZero[3] = {0, 0, 0};
 static const float VecOne[3] = {1, 1, 1};
 
 static const char OP_TRANSLATION[] = "TRANSFORM_OT_translate";
-static const char OP_ROTATION[] = "TRANSFORM_OT_rotate";
-static const char OP_TOSPHERE[] = "TRANSFORM_OT_tosphere";
-static const char OP_RESIZE[] = "TRANSFORM_OT_resize";
-static const char OP_SKIN_RESIZE[] = "TRANSFORM_OT_skin_resize";
-static const char OP_SHEAR[] = "TRANSFORM_OT_shear";
-static const char OP_BEND[] = "TRANSFORM_OT_bend";
-static const char OP_SHRINK_FATTEN[] = "TRANSFORM_OT_shrink_fatten";
-static const char OP_PUSH_PULL[] = "TRANSFORM_OT_push_pull";
-static const char OP_TILT[] = "TRANSFORM_OT_tilt";
-static const char OP_TRACKBALL[] = "TRANSFORM_OT_trackball";
-static const char OP_MIRROR[] = "TRANSFORM_OT_mirror";
-static const char OP_BONE_SIZE[] = "TRANSFORM_OT_bbone_resize";
-static const char OP_EDGE_SLIDE[] = "TRANSFORM_OT_edge_slide";
-static const char OP_VERT_SLIDE[] = "TRANSFORM_OT_vert_slide";
-static const char OP_EDGE_CREASE[] = "TRANSFORM_OT_edge_crease";
-static const char OP_VERT_CREASE[] = "TRANSFORM_OT_vert_crease";
-static const char OP_EDGE_BWEIGHT[] = "TRANSFORM_OT_edge_bevelweight";
-static const char OP_NORMAL_ROTATION[] = "TRANSFORM_OT_rotate_normal";
 
 static void TRANSFORM_OT_translate(wmOperatorType *ot);
-static void TRANSFORM_OT_rotate(wmOperatorType *ot);
-static void TRANSFORM_OT_tosphere(wmOperatorType *ot);
-static void TRANSFORM_OT_resize(wmOperatorType *ot);
-static void TRANSFORM_OT_skin_resize(wmOperatorType *ot);
-static void TRANSFORM_OT_shear(wmOperatorType *ot);
-static void TRANSFORM_OT_bend(wmOperatorType *ot);
-static void TRANSFORM_OT_shrink_fatten(wmOperatorType *ot);
-static void TRANSFORM_OT_push_pull(wmOperatorType *ot);
-static void TRANSFORM_OT_tilt(wmOperatorType *ot);
-static void TRANSFORM_OT_trackball(wmOperatorType *ot);
-static void TRANSFORM_OT_mirror(wmOperatorType *ot);
-static void TRANSFORM_OT_bbone_resize(wmOperatorType *ot);
-static void TRANSFORM_OT_edge_slide(wmOperatorType *ot);
-static void TRANSFORM_OT_vert_slide(wmOperatorType *ot);
-static void TRANSFORM_OT_edge_crease(wmOperatorType *ot);
-static void TRANSFORM_OT_vert_crease(wmOperatorType *ot);
-static void TRANSFORM_OT_edge_bevelweight(wmOperatorType *ot);
-static void TRANSFORM_OT_rotate_normal(wmOperatorType *ot);
 
 static TransformModeItem transform_modes[] = {
     {OP_TRANSLATION, TFM_TRANSLATION, TRANSFORM_OT_translate},
-    {OP_ROTATION, TFM_ROTATION, TRANSFORM_OT_rotate},
-    {OP_TOSPHERE, TFM_TOSPHERE, TRANSFORM_OT_tosphere},
-    {OP_RESIZE, TFM_RESIZE, TRANSFORM_OT_resize},
-    {OP_SKIN_RESIZE, TFM_SKIN_RESIZE, TRANSFORM_OT_skin_resize},
-    {OP_SHEAR, TFM_SHEAR, TRANSFORM_OT_shear},
-    {OP_BEND, TFM_BEND, TRANSFORM_OT_bend},
-    {OP_SHRINK_FATTEN, TFM_SHRINKFATTEN, TRANSFORM_OT_shrink_fatten},
-    {OP_PUSH_PULL, TFM_PUSHPULL, TRANSFORM_OT_push_pull},
-    {OP_TILT, TFM_TILT, TRANSFORM_OT_tilt},
-    {OP_TRACKBALL, TFM_TRACKBALL, TRANSFORM_OT_trackball},
-    {OP_MIRROR, TFM_MIRROR, TRANSFORM_OT_mirror},
-    {OP_BONE_SIZE, TFM_BONESIZE, TRANSFORM_OT_bbone_resize},
-    {OP_EDGE_SLIDE, TFM_EDGE_SLIDE, TRANSFORM_OT_edge_slide},
-    {OP_VERT_SLIDE, TFM_VERT_SLIDE, TRANSFORM_OT_vert_slide},
-    {OP_EDGE_CREASE, TFM_EDGE_CREASE, TRANSFORM_OT_edge_crease},
-    {OP_VERT_CREASE, TFM_VERT_CREASE, TRANSFORM_OT_vert_crease},
-    {OP_EDGE_BWEIGHT, TFM_BWEIGHT, TRANSFORM_OT_edge_bevelweight},
-    {OP_NORMAL_ROTATION, TFM_NORMAL_ROTATION, TRANSFORM_OT_rotate_normal},
     {nullptr, 0},
 };
 
@@ -125,34 +71,6 @@ const EnumPropertyItem rna_enum_transform_mode_type_items[] = {
     {ed::transform::TFM_INIT, "INIT", 0, "Init", ""},
     {ed::transform::TFM_DUMMY, "DUMMY", 0, "Dummy", ""},
     {ed::transform::TFM_TRANSLATION, "TRANSLATION", 0, "Translation", ""},
-    {ed::transform::TFM_ROTATION, "ROTATION", 0, "Rotation", ""},
-    {ed::transform::TFM_RESIZE, "RESIZE", 0, "Resize", ""},
-    {ed::transform::TFM_SKIN_RESIZE, "SKIN_RESIZE", 0, "Skin Resize", ""},
-    {ed::transform::TFM_TOSPHERE, "TOSPHERE", 0, "To Sphere", ""},
-    {ed::transform::TFM_SHEAR, "SHEAR", 0, "Shear", ""},
-    {ed::transform::TFM_BEND, "BEND", 0, "Bend", ""},
-    {ed::transform::TFM_SHRINKFATTEN, "SHRINKFATTEN", 0, "Shrink/Fatten", ""},
-    {ed::transform::TFM_TILT, "TILT", 0, "Tilt", ""},
-    {ed::transform::TFM_TRACKBALL, "TRACKBALL", 0, "Trackball", ""},
-    {ed::transform::TFM_PUSHPULL, "PUSHPULL", 0, "Push/Pull", ""},
-    {ed::transform::TFM_EDGE_CREASE, "CREASE", 0, "Crease", ""},
-    {ed::transform::TFM_VERT_CREASE, "VERTEX_CREASE", 0, "Vertex Crease", ""},
-    {ed::transform::TFM_MIRROR, "MIRROR", 0, "Mirror", ""},
-    {ed::transform::TFM_BONESIZE, "BONE_SIZE", 0, "Bone Size", ""},
-    {ed::transform::TFM_BONE_ENVELOPE, "BONE_ENVELOPE", 0, "Bone Envelope", ""},
-    {ed::transform::TFM_BONE_ENVELOPE_DIST, "BONE_ENVELOPE_DIST", 0, "Bone Envelope Distance", ""},
-    {ed::transform::TFM_CURVE_SHRINKFATTEN, "CURVE_SHRINKFATTEN", 0, "Curve Shrink/Fatten", ""},
-    {ed::transform::TFM_MASK_SHRINKFATTEN, "MASK_SHRINKFATTEN", 0, "Mask Shrink/Fatten", ""},
-    {ed::transform::TFM_BONE_ROLL, "BONE_ROLL", 0, "Bone Roll", ""},
-    {ed::transform::TFM_TIME_TRANSLATE, "TIME_TRANSLATE", 0, "Time Translate", ""},
-    {ed::transform::TFM_TIME_SLIDE, "TIME_SLIDE", 0, "Time Slide", ""},
-    {ed::transform::TFM_TIME_SCALE, "TIME_SCALE", 0, "Time Scale", ""},
-    {ed::transform::TFM_TIME_EXTEND, "TIME_EXTEND", 0, "Time Extend", ""},
-    {ed::transform::TFM_BAKE_TIME, "BAKE_TIME", 0, "Bake Time", ""},
-    {ed::transform::TFM_BWEIGHT, "BWEIGHT", 0, "Bevel Weight", ""},
-    {ed::transform::TFM_ALIGN, "ALIGN", 0, "Align", ""},
-    {ed::transform::TFM_EDGE_SLIDE, "EDGESLIDE", 0, "Edge Slide", ""},
-    {ed::transform::TFM_GPENCIL_OPACITY, "GPENCIL_OPACITY", 0, "Grease Pencil Opacity", ""},
     {0, nullptr, 0, nullptr, nullptr},
 };
 

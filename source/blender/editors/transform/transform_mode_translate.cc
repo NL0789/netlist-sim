@@ -328,28 +328,17 @@ static void ApplySnapTranslation(TransInfo *t, float vec[3])
   float point[3];
   getSnapPoint(t, point);
 
-  if (t->spacetype == SPACE_SEQ) {
-    if (t->region->regiontype == RGN_TYPE_PREVIEW) {
-      snap_sequencer_image_apply_translate(t, vec);
-    }
-    else {
-      snap_sequencer_apply_seqslide(t, vec);
+  if (t->spacetype == SPACE_VIEW3D && (t->options & CTX_PAINT_CURVE)) {
+    if (ED_view3d_project_float_global(t->region, point, point, V3D_PROJ_TEST_NOP) !=
+        V3D_PROJ_RET_OK)
+    {
+      zero_v3(point);
     }
   }
-  else {
-    if (t->spacetype == SPACE_VIEW3D) {
-      if (t->options & CTX_PAINT_CURVE) {
-        if (ED_view3d_project_float_global(t->region, point, point, V3D_PROJ_TEST_NOP) !=
-            V3D_PROJ_RET_OK)
-        {
-          zero_v3(point); /* No good answer here... */
-        }
-      }
-    }
 
-    sub_v3_v3v3(vec, point, t->tsnap.snap_source);
-  }
+  sub_v3_v3v3(vec, point, t->tsnap.snap_source);
 }
+
 static void translate_snap_increment_init(const TransInfo *t)
 {
   if (!(t->tsnap.flag & SCE_SNAP_ABS_GRID)) {
@@ -357,12 +346,7 @@ static void translate_snap_increment_init(const TransInfo *t)
   }
 
   TranslateCustomData *custom_data = static_cast<TranslateCustomData *>(t->custom.mode.data);
-  if (t->data_type == &TransConvertType_Cursor3D) {
-    /* Use a fallback when transforming the cursor.
-     * In this case the center is _not_ derived from the cursor which is being transformed. */
-    custom_data->snap_target_grid = TRANS_DATA_CONTAINER_FIRST_SINGLE(t)->data->iloc;
-  }
-  else if (t->around == V3D_AROUND_CURSOR) {
+  if (t->around == V3D_AROUND_CURSOR) {
     /* Use a fallback for cursor selection,
      * this isn't useful as a global center for absolute grid snapping
      * since its not based on the position of the selection. */

@@ -585,23 +585,7 @@ static void viewRedrawPost(bContext *C, TransInfo *t)
     BKE_workspace_status_clear(workspace);
   }
 
-  if (t->spacetype == SPACE_VIEW3D) {
-    /* If auto-keying is enabled, send notifiers that keyframes were added. */
-    if (animrig::is_autokey_on(t->scene)) {
-      WM_main_add_notifier(NC_ANIMATION | ND_KEYFRAME | NA_EDITED, nullptr);
-    }
 
-    /* Redraw UV editor. */
-    const char uvcalc_correct_flag = ELEM(t->mode, TFM_VERT_SLIDE, TFM_EDGE_SLIDE) ?
-                                         UVCALC_TRANSFORM_CORRECT_SLIDE :
-                                         UVCALC_TRANSFORM_CORRECT;
-
-    if ((t->data_type == &TransConvertType_Mesh) &&
-        (t->settings->uvcalc_flag & uvcalc_correct_flag))
-    {
-      WM_event_add_notifier(C, NC_GEOM | ND_DATA, nullptr);
-    }
-  }
 }
 
 /* ************************************************* */
@@ -695,57 +679,8 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
     case TFM_MODAL_RESIZE:
     case TFM_MODAL_VERT_EDGE_SLIDE:
     case TFM_MODAL_TRACKBALL:
-    case TFM_MODAL_ROTATE_NORMALS: {
-      if (!transform_mode_is_changeable(t->mode)) {
-        return false;
-      }
-      if (value == TFM_MODAL_TRANSLATE && t->mode == TFM_TRANSLATION) {
-        /* The tracking transform in MovieClip has an alternate translate that modifies the offset
-         * of the tracks. */
-        return t->data_type == &TransConvertType_Tracking;
-      }
-      if (value == TFM_MODAL_ROTATE && t->mode == TFM_ROTATION) {
-        return false;
-      }
-      if (value == TFM_MODAL_RESIZE && t->mode == TFM_RESIZE) {
-        /* The tracking transform in MovieClip has an alternate resize that only affects the
-         * tracker size and not the search area. */
-        return t->data_type == &TransConvertType_Tracking;
-      }
-      if (value == TFM_MODAL_VERT_EDGE_SLIDE &&
-          (!ELEM(t->data_type, &TransConvertType_Mesh, &TransConvertType_MeshUV) ||
-           /* WORKAROUND: Avoid repeated keys in status bar.
-            *
-            * Previously, `Vert/Edge Slide` and `Move` were triggered by the same modal key.
-            * But now, to fix #100129 (Status bar incorrectly shows "[G] Move"), `Vert/Edge Slide`
-            * has its own modal key. However by default it uses the same key as `Move` (G). So, to
-            * avoid displaying the same key twice (G and G), only display this modal key during the
-            * `Move` operation.
-            *
-            * Ideally we should check if it really uses the same key. */
-           t->mode != TFM_TRANSLATION))
-      {
-        return false;
-      }
-      if (value == TFM_MODAL_TRACKBALL &&
-          /* WORKAROUND: Avoid repeated keys in status bar.
-           *
-           * Previously, `Trackball` and `Rotate` were triggered by the same modal key.
-           * But to fix the status bar incorrectly showing "[R] Rotate", `Trackball` has now its
-           * own modal key. However by default it uses the same key as `Rotate` (R). So, to avoid
-           * displaying the same key twice (R and R), only display this modal key during the
-           * `Rotate` operation.
-           *
-           * Ideally we should check if it really uses the same key. */
-          t->mode != TFM_ROTATION)
-      {
-        return false;
-      }
-      if (value == TFM_MODAL_ROTATE_NORMALS) {
-        return t->mode == TFM_ROTATION && t->data_type == &TransConvertType_Mesh;
-      }
-      break;
-    }
+    case TFM_MODAL_ROTATE_NORMALS:
+      return false;
     case TFM_MODAL_EDIT_SNAP_SOURCE_OFF:
       return false;
     case TFM_MODAL_EDIT_SNAP_SOURCE_ON: {
@@ -1094,83 +1029,8 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
       case TFM_MODAL_TRACKBALL:
       case TFM_MODAL_ROTATE_NORMALS:
       case TFM_MODAL_VERT_EDGE_SLIDE:
-        /* Only switch when supported. */
-        if (!transform_mode_is_changeable(t->mode)) {
-          break;
-        }
-
-        if ((event->val == TFM_MODAL_TRANSLATE && t->mode == TFM_TRANSLATION) ||
-            (event->val == TFM_MODAL_RESIZE && t->mode == TFM_RESIZE))
-        {
-          if (t->data_type == &TransConvertType_Tracking) {
-            restoreTransObjects(t);
-
-            t->flag ^= T_ALT_TRANSFORM;
-            t->redraw |= TREDRAW_HARD;
-          }
-          break;
-        }
-
-        if ((event->val == TFM_MODAL_ROTATE && t->mode == TFM_ROTATION) ||
-            (event->val == TFM_MODAL_TRACKBALL && t->mode == TFM_TRACKBALL) ||
-            (event->val == TFM_MODAL_ROTATE_NORMALS && t->mode == TFM_NORMAL_ROTATION) ||
-            (event->val == TFM_MODAL_VERT_EDGE_SLIDE &&
-             ELEM(t->mode, TFM_VERT_SLIDE, TFM_EDGE_SLIDE)))
-        {
-          break;
-        }
-
-        if (event->val == TFM_MODAL_ROTATE_NORMALS && t->data_type != &TransConvertType_Mesh) {
-          break;
-        }
-
-        restoreTransObjects(t);
-        resetTransModal(t);
-        resetTransRestrictions(t);
-
-        if (event->val == TFM_MODAL_TRANSLATE) {
-          transform_mode_init(t, nullptr, TFM_TRANSLATION);
-        }
-        else if (event->val == TFM_MODAL_ROTATE) {
-          transform_mode_init(t, nullptr, TFM_ROTATION);
-        }
-        else if (event->val == TFM_MODAL_TRACKBALL) {
-          transform_mode_init(t, nullptr, TFM_TRACKBALL);
-        }
-        else if (event->val == TFM_MODAL_ROTATE_NORMALS) {
-          transform_mode_init(t, nullptr, TFM_NORMAL_ROTATION);
-        }
-        else if (event->val == TFM_MODAL_RESIZE) {
-          /* Scale isn't normally very useful after extrude along normals, see #39756 */
-          if ((t->con.mode & CON_APPLY) && (t->orient[t->orient_curr].type == V3D_ORIENT_NORMAL)) {
-            stopConstraint(t);
-          }
-          transform_mode_init(t, nullptr, TFM_RESIZE);
-        }
-        else {
-          /* First try Edge Slide. */
-          transform_mode_init(t, op, TFM_EDGE_SLIDE);
-          /* If that fails, try Vertex Slide. */
-          if (t->state == TRANS_CANCEL) {
-            resetTransModal(t);
-            t->state = TRANS_STARTING;
-            transform_mode_init(t, op, TFM_VERT_SLIDE);
-          }
-          /* Vert Slide can fail on unconnected vertices (rare but possible). */
-          if (t->state == TRANS_CANCEL) {
-            resetTransModal(t);
-            t->state = TRANS_STARTING;
-            resetTransRestrictions(t);
-            transform_mode_init(t, nullptr, TFM_TRANSLATION);
-          }
-        }
-
-        /* Need to reinitialize after mode change. */
-        transform_snap_reset_from_mode(t, op);
-        applyMouseInput(t, &t->mouse, t->mval, t->values);
-        t->redraw |= TREDRAW_HARD;
+        /* The Netlist editor supports translation only. */
         break;
-
       case TFM_MODAL_SNAP_INV_ON:
         if (!(t->modifiers & MOD_SNAP_INVERT)) {
           t->modifiers |= MOD_SNAP_INVERT;
@@ -1752,8 +1612,7 @@ void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
           ts->proportional_mask = use_prop_edit;
         }
         else if (object_mode == OB_MODE_OBJECT) {
-          /* No active object means #TransConvertType_Object [see #convert_type_get()],
-           * so use tool-setting for *object*. */
+          /* No active object in Object Mode: use tool settings for the object. */
           ts->proportional_objects = use_prop_edit;
         }
         else {

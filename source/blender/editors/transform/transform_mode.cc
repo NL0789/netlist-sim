@@ -55,32 +55,14 @@ eTfmMode transform_mode_really_used(bContext *C, eTfmMode mode)
   return mode;
 }
 
-bool transdata_check_local_center(const TransInfo *t, short around)
+bool transdata_check_local_center(const TransInfo * /*t*/, short /*around*/)
 {
-  return ((around == V3D_AROUND_LOCAL_ORIGINS) &&
-          ((t->options & (CTX_OBJECT | CTX_POSE_BONE)) ||
-           /* Implicit: `(t->flag & T_EDIT)`. */
-           ELEM(t->obedit_type,
-                OB_MESH,
-                OB_CURVES_LEGACY,
-                OB_CURVES,
-                OB_GREASE_PENCIL,
-                OB_MBALL,
-                OB_ARMATURE) ||
-           (t->spacetype == SPACE_GRAPH) ||
-           (t->options & (CTX_MOVIECLIP | CTX_MASK | CTX_PAINT_CURVE | CTX_SEQUENCER_IMAGE))));
+  return false;
 }
 
-bool transform_mode_is_changeable(const int mode)
+bool transform_mode_is_changeable(const int /*mode*/)
 {
-  return ELEM(mode,
-              TFM_ROTATION,
-              TFM_RESIZE,
-              TFM_TRACKBALL,
-              TFM_TRANSLATION,
-              TFM_EDGE_SLIDE,
-              TFM_VERT_SLIDE,
-              TFM_NORMAL_ROTATION);
+  return false;
 }
 
 bool transform_mode_affect_only_locations(const TransInfo *t)
@@ -1009,21 +991,7 @@ void ElementResize(const TransInfo *t,
     if (td_ext->scale) {
       float fscale[3];
 
-      if (ELEM(t->data_type,
-               &TransConvertType_Sculpt,
-               &TransConvertType_Object,
-               &TransConvertType_ObjectTexSpace,
-               &TransConvertType_Pose))
-      {
-        float ob_scale_mat[3][3];
-        /* Reorient the size mat to fit the oriented object. */
-        mul_m3_m3m3(ob_scale_mat, tmat, td->axismtx);
-        // print_m3("ob_scale_mat", ob_scale_mat);
-        TransMat3ToSize(ob_scale_mat, td->axismtx, fscale);
-        // print_v3("fscale", fscale);
-      }
-      else {
-        mat3_to_size(fscale, tmat);
+      mat3_to_size(fscale, tmat);
       }
 
       protectedScaleBits(td->protectflag, fscale);
@@ -1128,94 +1096,19 @@ void ElementResize(const TransInfo *t,
 /** \name Transform Mode Initialization
  * \{ */
 
-static TransModeInfo *mode_info_get(TransInfo *t, const int mode)
+static TransModeInfo *mode_info_get(const int mode)
 {
-  switch (mode) {
-    case TFM_TRANSLATION:
-      return &TransMode_translate;
-    case TFM_ROTATION:
-      return &TransMode_rotate;
-    case TFM_RESIZE:
-      return &TransMode_resize;
-    case TFM_SKIN_RESIZE:
-      return &TransMode_skinresize;
-    case TFM_TOSPHERE:
-      return &TransMode_tosphere;
-    case TFM_SHEAR:
-      return &TransMode_shear;
-    case TFM_BEND:
-      return &TransMode_bend;
-    case TFM_SHRINKFATTEN:
-      return &TransMode_shrinkfatten;
-    case TFM_TILT:
-      return &TransMode_tilt;
-    case TFM_CURVE_SHRINKFATTEN:
-      return &TransMode_curveshrinkfatten;
-    case TFM_MASK_SHRINKFATTEN:
-      return &TransMode_maskshrinkfatten;
-    case TFM_TRACKBALL:
-      return &TransMode_trackball;
-    case TFM_PUSHPULL:
-      return &TransMode_pushpull;
-    case TFM_EDGE_CREASE:
-      return &TransMode_edgecrease;
-    case TFM_VERT_CREASE:
-      return &TransMode_vertcrease;
-    case TFM_BONESIZE:
-      return &TransMode_bboneresize;
-    case TFM_BONE_ENVELOPE:
-    case TFM_BONE_ENVELOPE_DIST:
-      return &TransMode_boneenvelope;
-    case TFM_EDGE_SLIDE:
-      return &TransMode_edgeslide;
-    case TFM_VERT_SLIDE:
-      return &TransMode_vertslide;
-    case TFM_BONE_ROLL:
-      return &TransMode_boneroll;
-    case TFM_TIME_TRANSLATE:
-      return &TransMode_timetranslate;
-    case TFM_TIME_SLIDE:
-      return &TransMode_timeslide;
-    case TFM_TIME_SCALE:
-      return &TransMode_timescale;
-    case TFM_TIME_EXTEND:
-      /* Do TFM_TIME_TRANSLATE (for most Animation Editors because they have only 1D transforms for
-       * time values) or TFM_TRANSLATION (for Graph/NLA Editors only since they uses 'standard'
-       * transforms to get 2D movement) depending on which editor this was called from. */
-      if (ELEM(t->spacetype, SPACE_GRAPH, SPACE_NLA)) {
-        return &TransMode_translate;
-      }
-      return &TransMode_timetranslate;
-    case TFM_BAKE_TIME:
-      return &TransMode_baketime;
-    case TFM_MIRROR:
-      return &TransMode_mirror;
-    case TFM_BWEIGHT:
-      return &TransMode_bevelweight;
-    case TFM_ALIGN:
-      return &TransMode_align;
-    case TFM_NORMAL_ROTATION:
-      return &TransMode_rotatenormal;
-    case TFM_GPENCIL_OPACITY:
-      return &TransMode_gpopacity;
-  }
-  return nullptr;
+  return mode == TFM_TRANSLATION ? &TransMode_translate : nullptr;
 }
 
 void transform_mode_init(TransInfo *t, wmOperator *op, const int mode)
 {
   t->mode = eTfmMode(mode);
-  t->mode_info = mode_info_get(t, mode);
+  t->mode_info = mode_info_get(mode);
 
   if (t->mode_info) {
     t->flag |= eTFlag(t->mode_info->flags);
     t->mode_info->init_fn(t, op);
-  }
-
-  if (t->data_type == &TransConvertType_Mesh) {
-    /* Init Custom Data correction.
-     * Ideally this should be called when creating the TransData. */
-    transform_convert_mesh_customdatacorrect_init(t);
   }
 
   transform_gizmo_3d_model_from_constraint_and_mode_set(t);

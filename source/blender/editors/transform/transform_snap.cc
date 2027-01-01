@@ -797,24 +797,13 @@ static eSnapTargetOP snap_target_select_from_spacetype_and_tool_settings(TransIn
 
 static void snap_object_context_init(TransInfo *t)
 {
-  if (t->data_type == &TransConvertType_Mesh) {
-    /* Ignore elements being transformed. */
-    ed::transform::snap_object_context_set_editmesh_callbacks(
-        t->tsnap.object_context,
-        reinterpret_cast<bool (*)(BMVert *, void *)>(BM_elem_cb_check_hflag_disabled),
-        bm_edge_is_snap_target,
-        bm_face_is_snap_target,
-        POINTER_FROM_UINT(BM_ELEM_SELECT | BM_ELEM_HIDDEN));
-  }
-  else {
-    /* Ignore hidden geometry in the general case. */
-    ed::transform::snap_object_context_set_editmesh_callbacks(
-        t->tsnap.object_context,
-        reinterpret_cast<bool (*)(BMVert *, void *)>(BM_elem_cb_check_hflag_disabled),
-        reinterpret_cast<bool (*)(BMEdge *, void *)>(BM_elem_cb_check_hflag_disabled),
-        reinterpret_cast<bool (*)(BMFace *, void *)>(BM_elem_cb_check_hflag_disabled),
-        POINTER_FROM_UINT(BM_ELEM_HIDDEN));
-  }
+  /* Ignore hidden geometry in the general case. */
+  ed::transform::snap_object_context_set_editmesh_callbacks(
+      t->tsnap.object_context,
+      reinterpret_cast<bool (*)(BMVert *, void *)>(BM_elem_cb_check_hflag_disabled),
+      reinterpret_cast<bool (*)(BMEdge *, void *)>(BM_elem_cb_check_hflag_disabled),
+      reinterpret_cast<bool (*)(BMFace *, void *)>(BM_elem_cb_check_hflag_disabled),
+      POINTER_FROM_UINT(BM_ELEM_HIDDEN));
 }
 
 static void initSnappingMode(TransInfo *t)
