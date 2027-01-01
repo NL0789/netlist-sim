@@ -2523,40 +2523,6 @@ void template_path_builder(Layout *layout,
                            StringRefNull propname,
                            PointerRNA *root_ptr,
                            std::optional<StringRefNull> text);
-void template_modifiers(Layout *layout, bContext *C);
-void template_strip_modifiers(Layout *layout, bContext *C);
-/**
- * Check if the shader effect panels don't match the data and rebuild the panels if so.
- */
-void template_shader_fx(Layout *layout, bContext *C);
-/**
- * Check if the constraint panels don't match the data and rebuild the panels if so.
- */
-void template_constraints(Layout *layout, bContext *C, bool use_bone_constraints);
-
-void template_greasepencil_color_preview(Layout *layout,
-                                         bContext *C,
-                                         PointerRNA *ptr,
-                                         StringRefNull propname,
-                                         int rows,
-                                         int cols,
-                                         float scale,
-                                         int filter);
-
-void template_operator_redo_properties(Layout *layout, const bContext *C);
-
-void template_constraint_header(Layout *layout, PointerRNA *ptr);
-void template_preview(Layout *layout,
-                      bContext *C,
-                      ID *id,
-                      bool show_buttons,
-                      ID *parent,
-                      MTex *slot,
-                      const char *preview_id);
-void template_color_ramp(Layout *layout, PointerRNA *ptr, StringRefNull propname, bool expand);
-/**
- * \param icon_scale: Scale of the icon, 1x == button height.
- */
 void template_icon(Layout *layout, int icon_value, float icon_scale);
 /**
  * \param icon_scale: Scale of the icon, 1x == button height.
@@ -2567,46 +2533,6 @@ void template_icon_view(Layout *layout,
                         bool show_labels,
                         float icon_scale,
                         float icon_scale_popup);
-void template_histogram(Layout *layout, PointerRNA *ptr, StringRefNull propname);
-void template_waveform(Layout *layout, PointerRNA *ptr, StringRefNull propname);
-void template_vectorscope(Layout *layout, PointerRNA *ptr, StringRefNull propname);
-void template_curve_mapping(Layout *layout,
-                            PointerRNA *ptr,
-                            StringRefNull propname,
-                            int type,
-                            bool levels,
-                            bool brush,
-                            bool neg_slope,
-                            bool tone,
-                            bool presets);
-/**
- * Template for a path creation widget intended for custom bevel profiles.
- * This section is quite similar to #template_curve_mapping, but with reduced complexity.
- */
-void template_curve_profile(Layout *layout, PointerRNA *ptr, StringRefNull propname);
-/**
- * This template now follows User Preference for type - name is not correct anymore.
- */
-void template_color_picker(Layout *layout,
-                           PointerRNA *ptr,
-                           StringRefNull propname,
-                           bool value_slider,
-                           bool lock,
-                           bool lock_luminosity,
-                           bool cubic);
-void template_palette(Layout *layout, PointerRNA *ptr, StringRefNull propname);
-void template_crypto_picker(Layout *layout, PointerRNA *ptr, StringRefNull propname, int icon);
-/**
- * TODO: for now, grouping of layers is determined by dividing up the length of
- * the array of layer bit-flags.
- */
-void template_layers(Layout *layout,
-                     PointerRNA *ptr,
-                     StringRefNull propname,
-                     PointerRNA *used_ptr,
-                     const char *used_propname,
-                     int active_layer);
-
 }  // namespace ui
 
 void uiTemplateImage(ui::Layout *layout,
@@ -2643,62 +2569,10 @@ void uiTemplateMenuSearch(Layout *layout);
 void uiTemplateOperatorPropertyButs(
     const bContext *C, Layout *layout, wmOperator *op, eButLabelAlign label_align, short flag);
 }  // namespace ui
-void template_header3D_mode(ui::Layout *layout, bContext *C);
-void uiTemplateEditModeSelection(ui::Layout *layout, bContext *C);
 namespace ui {
 void uiTemplateReportsBanner(Layout *layout, bContext *C);
-void uiTemplateInputStatus(Layout *layout, bContext *C);
-void uiTemplateStatusInfo(Layout *layout, bContext *C);
-void uiTemplateKeymapItemProperties(Layout *layout, PointerRNA *ptr);
 
-bool template_event_from_keymap_item(Layout *layout,
-                                     StringRefNull text,
-                                     const wmKeyMapItem *kmi,
-                                     bool text_fallback);
-
-/* Draw keymap item for status bar. Returns number of items consumed,
- * as X/Y/Z items may get merged to use less space. */
-int template_status_bar_modal_item(Layout *layout,
-                                   wmOperator *op,
-                                   const wmKeyMap *keymap,
-                                   const EnumPropertyItem *item);
-
-void template_component_menu(Layout *layout,
-                             PointerRNA *ptr,
-                             StringRefNull propname,
-                             StringRef name);
 void template_node_socket(Layout *layout, bContext *C, const float color[4]);
-
-/**
- * Draw the main CacheFile properties and operators (file path, scale, etc.), that is those which
- * do not have their own dedicated template functions.
- */
-void template_cache_file(Layout *layout,
-                         const bContext *C,
-                         PointerRNA *ptr,
-                         StringRefNull propname);
-
-/**
- * Lookup the CacheFile PointerRNA of the given pointer and return it in the output parameter.
- * Returns true if `ptr` has a RNACacheFile, false otherwise. If false, the output parameter is not
- * initialized.
- */
-bool template_cache_file_pointer(PointerRNA *ptr, StringRefNull propname, PointerRNA *r_file_ptr);
-
-/**
- * Draw the velocity related properties of the CacheFile.
- */
-void template_cache_file_velocity(Layout *layout, PointerRNA *fileptr);
-
-/**
- * Draw the time related properties of the CacheFile.
- */
-void template_cache_file_time_settings(Layout *layout, PointerRNA *fileptr);
-
-/**
- * Draw the override layers related properties of the CacheFile.
- */
-void template_uilist_flags(Layout *layout, const bContext *C, PointerRNA *fileptr);
 
 /** Default UIList class name, keep in sync with its declaration in `bl_ui/__init__.py`. */
 #define UI_UL_DEFAULT_CLASS_NAME "UI_UL_list"
@@ -2756,11 +2630,6 @@ void uiTemplateMovieclipInformation(ui::Layout *layout,
                                     PointerRNA *userptr);
 namespace ui {
 
-void template_colorspace_settings(Layout *layout, PointerRNA *ptr, StringRefNull propname);
-void template_colormanaged_view_settings(Layout *layout,
-                                         bContext *C,
-                                         PointerRNA *ptr,
-                                         StringRefNull propname);
 
 int template_recent_files(Layout *layout, int rows);
 void template_file_select_path(Layout *layout, bContext *C, FileSelectParams *params);
@@ -2768,11 +2637,6 @@ void template_file_select_path(Layout *layout, bContext *C, FileSelectParams *pa
 void template_asset_shelf_popover(
     Layout &layout, const bContext &C, StringRefNull asset_shelf_id, StringRef name, int icon);
 
-void template_light_linking_collection(
-    Layout *layout, bContext *C, Layout *context_layout, PointerRNA *ptr, StringRefNull propname);
-
-void template_bone_collection_tree(Layout *layout, bContext *C);
-void template_grease_pencil_layer_tree(Layout *layout, bContext *C);
 
 void template_tree_interface(Layout *layout, const bContext *C, PointerRNA *ptr);
 /**
