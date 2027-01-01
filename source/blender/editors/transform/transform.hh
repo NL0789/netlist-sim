@@ -547,7 +547,6 @@ struct TransSnap {
   float snap_target[3];
   float snapNormal[3];
   double last;
-  void (*snap_target_fn)(TransInfo *, float *);
   void (*snap_source_fn)(TransInfo *);
 
 };

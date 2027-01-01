@@ -236,14 +236,6 @@ static void ApplySnapTranslation(TransInfo *t, float vec[3])
   float point[3];
   getSnapPoint(t, point);
 
-  if (t->spacetype == SPACE_VIEW3D && (t->options & CTX_PAINT_CURVE)) {
-    if (ED_view3d_project_float_global(t->region, point, point, V3D_PROJ_TEST_NOP) !=
-        V3D_PROJ_RET_OK)
-    {
-      zero_v3(point);
-    }
-  }
-
   sub_v3_v3v3(vec, point, t->tsnap.snap_source);
 }
 
