@@ -100,7 +100,7 @@ void transform_draw_cursor_draw(bContext *C,
   float2 cent;
   float2 tmval = t->mval;
 
-  projectFloatViewEx(t, t->center_global, cent, V3D_PROJ_TEST_CLIP_ZERO);
+  projectFloatViewEx(t, t->center_global, cent, 0);
 
   cent += offset;
   tmval += offset;
@@ -108,20 +108,10 @@ void transform_draw_cursor_draw(bContext *C,
   float viewport_size[4];
   GPU_viewport_size_get_f(viewport_size);
 
-  Scene *scene = CTX_data_scene(C);
-  View3D *v3d = CTX_wm_view3d(C);
-
   float fg_color[4];
   float bg_color[4];
-  if (v3d && scene) {
-    /* Use overlay colors for 3D Viewport. */
-    ED_view3d_text_colors_get(scene, v3d, fg_color, bg_color);
-  }
-  else {
-    /* Otherwise editor foreground and background colors. */
-    ui::theme::get_color_3fv(TH_TEXT_HI, fg_color);
-    ui::theme::get_color_3fv(TH_BACK, bg_color);
-  }
+  ui::theme::get_color_3fv(TH_TEXT_HI, fg_color);
+  ui::theme::get_color_3fv(TH_BACK, bg_color);
   fg_color[3] = 1.0f;
   bg_color[3] = 0.5f;
 

@@ -195,35 +195,8 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
       }
       break;
     }
-    case TFM_MODAL_ADD_SNAP:
-    case TFM_MODAL_REMOVE_SNAP: {
-      if (!ELEM(t->spacetype, SPACE_VIEW3D, SPACE_IMAGE)) {
-        return false;
-      }
-      if (value == TFM_MODAL_ADD_SNAP) {
-        if (!(t->tsnap.status & SNAP_TARGET_FOUND)) {
-          return false;
-        }
-      }
-      else {
-        if (!t->tsnap.selectedPoint) {
-          return false;
-        }
-      }
-      break;
-    }
-    case TFM_MODAL_AXIS_Z:
-    case TFM_MODAL_PLANE_X:
-    case TFM_MODAL_PLANE_Y:
-    case TFM_MODAL_PLANE_Z:
-    case TFM_MODAL_AUTOCONSTRAINTPLANE:
-      if (t->flag & T_2D_EDIT) {
-        return false;
-      }
-      [[fallthrough]];
     case TFM_MODAL_AXIS_X:
     case TFM_MODAL_AXIS_Y:
-    case TFM_MODAL_AUTOCONSTRAINT:
       if (t->flag & T_NO_CONSTRAINT) {
         return false;
       }
@@ -243,13 +216,6 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
       }
       break;
     }
-    case TFM_MODAL_AUTOIK_LEN_INC:
-    case TFM_MODAL_AUTOIK_LEN_DEC: {
-      if ((t->flag & T_AUTOIK) == 0) {
-        return false;
-      }
-      break;
-    }
     case TFM_MODAL_TRANSLATE:
     case TFM_MODAL_ROTATE:
     case TFM_MODAL_RESIZE:
@@ -257,15 +223,6 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
     case TFM_MODAL_TRACKBALL:
     case TFM_MODAL_ROTATE_NORMALS:
       return false;
-    case TFM_MODAL_PASSTHROUGH_NAVIGATE:
-      if (ELEM(t->mode, TFM_EDGE_SLIDE, TFM_VERT_SLIDE, TFM_SHRINKFATTEN)) {
-        /* Returning `false` will not prevent the navigation from working, it will just not display
-         * the shortcut in the header.
-         * Return `false` here to prevent this modal item from affecting the state with
-         * #T_ALT_TRANSFORM is used by the operator. */
-        return false;
-      }
-      return t->vod != nullptr;
   }
   return true;
 }
@@ -277,16 +234,10 @@ wmKeyMap *transform_modal_keymap(wmKeyConfig *keyconf)
       {TFM_MODAL_CANCEL, "CANCEL", 0, "Cancel", ""},
       {TFM_MODAL_AXIS_X, "AXIS_X", 0, "X Axis", ""},
       {TFM_MODAL_AXIS_Y, "AXIS_Y", 0, "Y Axis", ""},
-      {TFM_MODAL_AXIS_Z, "AXIS_Z", 0, "Z Axis", ""},
-      {TFM_MODAL_PLANE_X, "PLANE_X", 0, "X Plane", ""},
-      {TFM_MODAL_PLANE_Y, "PLANE_Y", 0, "Y Plane", ""},
-      {TFM_MODAL_PLANE_Z, "PLANE_Z", 0, "Z Plane", ""},
       {TFM_MODAL_CONS_OFF, "CONS_OFF", 0, "Clear Constraints", ""},
       {TFM_MODAL_SNAP_INV_ON, "SNAP_INV_ON", 0, "Snap Invert", ""},
       {TFM_MODAL_SNAP_INV_OFF, "SNAP_INV_OFF", 0, "Snap Invert (Off)", ""},
       {TFM_MODAL_SNAP_TOGGLE, "SNAP_TOGGLE", 0, "Snap Toggle", ""},
-      {TFM_MODAL_ADD_SNAP, "ADD_SNAP", 0, "Add Snap Point", ""},
-      {TFM_MODAL_REMOVE_SNAP, "REMOVE_SNAP", 0, "Remove Last Snap Point", ""},
       {NUM_MODAL_INCREMENT_UP, "INCREMENT_UP", 0, "Numinput Increment Up", ""},
       {NUM_MODAL_INCREMENT_DOWN, "INCREMENT_DOWN", 0, "Numinput Increment Down", ""},
       {TFM_MODAL_PROPSIZE_UP, "PROPORTIONAL_SIZE_UP", 0, "Increase Proportional Influence", ""},
@@ -296,12 +247,6 @@ wmKeyMap *transform_modal_keymap(wmKeyConfig *keyconf)
        "Decrease Proportional Influence",
        ""},
       {TFM_MODAL_PROPSIZE, "PROPORTIONAL_SIZE", 0, "Adjust Proportional Influence", ""},
-      {TFM_MODAL_AUTOIK_LEN_INC, "AUTOIK_CHAIN_LEN_UP", 0, "Increase Max AutoIK Chain Length", ""},
-      {TFM_MODAL_AUTOIK_LEN_DEC,
-       "AUTOIK_CHAIN_LEN_DOWN",
-       0,
-       "Decrease Max AutoIK Chain Length",
-       ""},
       {TFM_MODAL_INSERTOFS_TOGGLE_DIR,
        "INSERTOFS_TOGGLE_DIR",
        0,
@@ -309,16 +254,7 @@ wmKeyMap *transform_modal_keymap(wmKeyConfig *keyconf)
        ""},
       {TFM_MODAL_NODE_ATTACH_ON, "NODE_ATTACH_ON", 0, "Node Attachment", ""},
       {TFM_MODAL_NODE_ATTACH_OFF, "NODE_ATTACH_OFF", 0, "Node Attachment (Off)", ""},
-      {TFM_MODAL_TRANSLATE, "TRANSLATE", 0, "Move", ""},
-      {TFM_MODAL_VERT_EDGE_SLIDE, "VERT_EDGE_SLIDE", 0, "Vert/Edge Slide", ""},
-      {TFM_MODAL_ROTATE, "ROTATE", 0, "Rotate", ""},
-      {TFM_MODAL_TRACKBALL, "TRACKBALL", 0, "Trackball", ""},
-      {TFM_MODAL_RESIZE, "RESIZE", 0, "Resize", ""},
-      {TFM_MODAL_ROTATE_NORMALS, "ROTATE_NORMALS", 0, "Rotate Normals", ""},
-      {TFM_MODAL_AUTOCONSTRAINT, "AUTOCONSTRAIN", 0, "Automatic Constraint", ""},
-      {TFM_MODAL_AUTOCONSTRAINTPLANE, "AUTOCONSTRAINPLANE", 0, "Automatic Constraint Plane", ""},
       {TFM_MODAL_PRECISION, "PRECISION", 0, "Precision Mode", ""},
-      {TFM_MODAL_PASSTHROUGH_NAVIGATE, "PASSTHROUGH_NAVIGATE", 0, "Navigate", ""},
       {TFM_MODAL_NODE_FRAME, "NODE_FRAME", 0, "Attach/Detach Frame", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
@@ -409,107 +345,30 @@ wmKeyMap *transform_modal_keymap(wmKeyConfig *keyconf)
 
 static bool transform_event_modal_constraint(TransInfo *t, short modal_type)
 {
-  if (t->flag & T_NO_CONSTRAINT) {
+  if ((t->flag & T_NO_CONSTRAINT) || !(t->flag & T_2D_EDIT)) {
     return false;
-  }
-
-  if (t->flag & T_2D_EDIT && ELEM(modal_type, TFM_MODAL_AXIS_Z, TFM_MODAL_PLANE_Z)) {
-    return false;
-  }
-
-  int constraint_curr = -1;
-
-  if (t->modifiers & (MOD_CONSTRAINT_SELECT_AXIS | MOD_CONSTRAINT_SELECT_PLANE)) {
-    t->modifiers &= ~(MOD_CONSTRAINT_SELECT_AXIS | MOD_CONSTRAINT_SELECT_PLANE);
-
-    /* Avoid changing orientation in this case. */
-    constraint_curr = -2;
-  }
-  else if (t->con.mode & CON_APPLY) {
-    constraint_curr = t->con.mode & (CON_AXIS0 | CON_AXIS1 | CON_AXIS2);
   }
 
   int constraint_new;
-  const char *msg_2d = "", *msg_3d = "";
-
-  /* Initialize. */
+  const char *message;
   switch (modal_type) {
     case TFM_MODAL_AXIS_X:
-      msg_2d = IFACE_("along X");
-      msg_3d = IFACE_("along %s X");
       constraint_new = CON_AXIS0;
+      message = IFACE_("along X");
       break;
     case TFM_MODAL_AXIS_Y:
-      msg_2d = IFACE_("along Y");
-      msg_3d = IFACE_("along %s Y");
       constraint_new = CON_AXIS1;
-      break;
-    case TFM_MODAL_AXIS_Z:
-      msg_2d = IFACE_("along Z");
-      msg_3d = IFACE_("along %s Z");
-      constraint_new = CON_AXIS2;
-      break;
-    case TFM_MODAL_PLANE_X:
-      msg_3d = IFACE_("locking %s X");
-      constraint_new = CON_AXIS1 | CON_AXIS2;
-      break;
-    case TFM_MODAL_PLANE_Y:
-      msg_3d = IFACE_("locking %s Y");
-      constraint_new = CON_AXIS0 | CON_AXIS2;
-      break;
-    case TFM_MODAL_PLANE_Z:
-      msg_3d = IFACE_("locking %s Z");
-      constraint_new = CON_AXIS0 | CON_AXIS1;
+      message = IFACE_("along Y");
       break;
     default:
-      /* Invalid key. */
       return false;
   }
 
-  if (t->flag & T_2D_EDIT) {
-    BLI_assert(modal_type < TFM_MODAL_PLANE_X);
-    if (constraint_new == CON_AXIS2) {
-      return false;
-    }
-
-    msg_2d = msg_3d;
-
-      short orient_index = 1;
-      if (t->orient_curr == O_DEFAULT || ELEM(constraint_curr, -1, constraint_new)) {
-        /* Successive presses on existing axis, cycle orientation modes. */
-        orient_index = short((t->orient_curr + 1) % int(ARRAY_SIZE(t->orient)));
-      }
-
-      transform_orientations_current_set(t, orient_index);
-      if (orient_index != 0) {
-        /* Make sure that we don't stop the constraint unless we are looped back around to
-         * "no constraint". */
-        constraint_curr = -1;
-      }
-    }
-
-    if (constraint_curr == constraint_new) {
-      stopConstraint(t);
-    }
-    else {
-      setUserConstraint(t, constraint_new, msg_2d);
-    }
+  if ((t->con.mode & CON_APPLY) && (t->con.mode & (CON_AXIS0 | CON_AXIS1)) == constraint_new) {
+    stopConstraint(t);
   }
   else {
-    short orient_index = 1;
-    if (t->orient_curr == O_DEFAULT || ELEM(constraint_curr, -1, constraint_new)) {
-      /* Successive presses on existing axis, cycle orientation modes. */
-      orient_index = short((t->orient_curr + 1) % int(ARRAY_SIZE(t->orient)));
-    }
-
-    transform_orientations_current_set(t, orient_index);
-    if (orient_index == 0) {
-      stopConstraint(t);
-    }
-    else {
-      setUserConstraint(t, constraint_new, msg_3d);
-    }
-
+    setUserConstraint(t, constraint_new, message);
   }
   return true;
 }
@@ -532,22 +391,13 @@ static void tool_settings_update_snap_toggle(TransInfo *t)
 
 wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *event)
 {
-  bool is_navigating = t->vod ? ((static_cast<RegionView3D *>(t->region->regiondata))->rflag &
-                                 RV3D_NAVIGATING) != 0 :
-                                false;
-
   /* Handle modal numinput events first, if already activated. */
-  if (!is_navigating && ((event->val == KM_PRESS) || (event->type == EVT_MODAL_MAP)) &&
+  if (((event->val == KM_PRESS) || (event->type == EVT_MODAL_MAP)) &&
       hasNumInput(&t->num) && handleNumInput(t->context, &(t->num), event))
   {
     t->redraw |= TREDRAW_HARD;
   }
-  else if (event->type == TIMER) {
-    if (ED_uvedit_live_unwrap_timer_check(static_cast<const wmTimer *>(event->customdata))) {
-      t->redraw |= TREDRAW_HARD;
-    }
-  }
-  else if (!is_navigating && event->type == MOUSEMOVE) {
+  else if (event->type == MOUSEMOVE) {
     t->mval = float2(event->mval);
 
     /* Use this for soft redraw. Might cause flicker in object mode. */
@@ -601,10 +451,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
         break;
       case TFM_MODAL_AXIS_X:
       case TFM_MODAL_AXIS_Y:
-      case TFM_MODAL_AXIS_Z:
-      case TFM_MODAL_PLANE_X:
-      case TFM_MODAL_PLANE_Y:
-      case TFM_MODAL_PLANE_Z:
         if (transform_event_modal_constraint(t, event->val)) {
           t->redraw |= TREDRAW_HARD;
         }
@@ -620,13 +466,7 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
         if (t->flag & T_PROP_EDIT) {
           float fac = 1.0f + 0.005f * (event->xy[1] - event->prev_xy[1]);
           t->prop_size *= fac;
-          if (t->spacetype == SPACE_VIEW3D && t->persp != RV3D_ORTHO) {
-            t->prop_size = max_ff(min_ff(t->prop_size, (static_cast<View3D *>(t->view))->clip_end),
-                                  T_PROP_SIZE_MIN);
-          }
-          else {
-            t->prop_size = max_ff(min_ff(t->prop_size, T_PROP_SIZE_MAX), T_PROP_SIZE_MIN);
-          }
+          t->prop_size = max_ff(min_ff(t->prop_size, T_PROP_SIZE_MAX), T_PROP_SIZE_MIN);
           calculatePropRatio(t);
           t->redraw |= TREDRAW_HARD;
         }
@@ -634,12 +474,7 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
       case TFM_MODAL_PROPSIZE_UP:
         if (t->flag & T_PROP_EDIT) {
           t->prop_size *= (t->modifiers & MOD_PRECISION) ? 1.01f : 1.1f;
-          if (t->spacetype == SPACE_VIEW3D && t->persp != RV3D_ORTHO) {
-            t->prop_size = min_ff(t->prop_size, (static_cast<View3D *>(t->view))->clip_end);
-          }
-          else {
-            t->prop_size = min_ff(t->prop_size, T_PROP_SIZE_MAX);
-          }
+          t->prop_size = min_ff(t->prop_size, T_PROP_SIZE_MAX);
           calculatePropRatio(t);
           t->redraw |= TREDRAW_HARD;
         }
@@ -649,18 +484,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
           t->prop_size /= (t->modifiers & MOD_PRECISION) ? 1.01f : 1.1f;
           t->prop_size = max_ff(t->prop_size, T_PROP_SIZE_MIN);
           calculatePropRatio(t);
-          t->redraw |= TREDRAW_HARD;
-        }
-        break;
-      case TFM_MODAL_AUTOIK_LEN_INC:
-        if (t->flag & T_AUTOIK) {
-          transform_autoik_update(t, 1);
-          t->redraw |= TREDRAW_HARD;
-        }
-        break;
-      case TFM_MODAL_AUTOIK_LEN_DEC:
-        if (t->flag & T_AUTOIK) {
-          transform_autoik_update(t, -1);
           t->redraw |= TREDRAW_HARD;
         }
         break;
@@ -696,63 +519,8 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
         t->redraw |= TREDRAW_HARD;
         break;
 
-      case TFM_MODAL_AUTOCONSTRAINT:
-      case TFM_MODAL_AUTOCONSTRAINTPLANE:
-        if ((t->flag & T_RELEASE_CONFIRM) && (event->prev_val == KM_RELEASE) &&
-            event->prev_type == t->launch_event)
-        {
-          /* Confirm transform if launch key is released after mouse move. */
-          t->state = TRANS_CONFIRM;
-        }
-        else if ((t->flag & T_NO_CONSTRAINT) == 0) {
-          if (t->modifiers & (MOD_CONSTRAINT_SELECT_AXIS | MOD_CONSTRAINT_SELECT_PLANE)) {
-            /* Confirm. */
-            postSelectConstraint(t);
-            t->modifiers &= ~(MOD_CONSTRAINT_SELECT_AXIS | MOD_CONSTRAINT_SELECT_PLANE);
-            t->redraw = TREDRAW_HARD;
-          }
-          else {
-            if (t->options & CTX_CAMERA) {
-              /* Exception for switching to dolly, or trackball, in camera view. */
-              if (t->mode == TFM_TRANSLATION) {
-                setLocalConstraint(t, (CON_AXIS2), IFACE_("along local Z"));
-              }
-              else if (t->mode == TFM_ROTATION) {
-                restoreTransObjects(t);
-                transform_mode_init(t, nullptr, TFM_TRACKBALL);
-              }
-              t->redraw = TREDRAW_HARD;
-            }
-            else {
-              t->modifiers |= (event->val == TFM_MODAL_AUTOCONSTRAINT) ?
-                                  MOD_CONSTRAINT_SELECT_AXIS :
-                                  MOD_CONSTRAINT_SELECT_PLANE;
-              if (t->con.mode & CON_APPLY) {
-                stopConstraint(t);
-                initSelectConstraint(t);
-
-                /* In this case we might just want to remove the constraint,
-                 * so set #TREDRAW_SOFT to only select the constraint on the next mouse move event.
-                 * This way we can kind of "cancel" due to confirmation without constraint. */
-                t->redraw = TREDRAW_SOFT;
-              }
-              else {
-                initSelectConstraint(t);
-
-                /* When first called, set #TREDRAW_HARD to select constraint immediately in
-                 * #selectConstraint. */
-                BLI_assert(t->redraw == TREDRAW_HARD);
-              }
-            }
-          }
-        }
-        break;
       case TFM_MODAL_PRECISION:
-        if (is_navigating) {
-          /* WORKAROUND: During navigation, due to key conflicts, precision may be unintentionally
-           * enabled. */
-        }
-        else if (event->prev_val == KM_PRESS) {
+        if (event->prev_val == KM_PRESS) {
           t->modifiers |= MOD_PRECISION;
           /* Mouse position during Snap to Grid is not affected by precision. */
           if (!(transform_snap_is_active(t) && validSnap(t) &&
@@ -802,9 +570,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
       case EVT_PADPLUSKEY:
         if ((event->modifier & KM_ALT) && (t->flag & T_PROP_EDIT)) {
           t->prop_size *= (t->modifiers & MOD_PRECISION) ? 1.01f : 1.1f;
-          if (t->spacetype == SPACE_VIEW3D && t->persp != RV3D_ORTHO) {
-            t->prop_size = min_ff(t->prop_size, (static_cast<View3D *>(t->view))->clip_end);
-          }
           calculatePropRatio(t);
           t->redraw = TREDRAW_HARD;
         }
@@ -816,27 +581,12 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
           t->redraw = TREDRAW_HARD;
         }
         break;
-      case EVT_LEFTALTKEY:
-      case EVT_RIGHTALTKEY:
-        if (ELEM(t->spacetype, SPACE_VIEW3D, SPACE_IMAGE)) {
-          t->flag |= T_ALT_TRANSFORM;
-          t->redraw |= TREDRAW_HARD;
-        }
-        break;
       default:
         break;
     }
   }
   else if (event->val == KM_RELEASE) {
     switch (event->type) {
-      case EVT_LEFTALTKEY:
-      case EVT_RIGHTALTKEY:
-        /* TODO: Modal Map */
-        if (ELEM(t->spacetype, SPACE_VIEW3D, SPACE_IMAGE)) {
-          t->flag &= ~T_ALT_TRANSFORM;
-          t->redraw |= TREDRAW_HARD;
-        }
-        break;
       default: {
         break;
       }
@@ -959,90 +709,12 @@ static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg
  */
 void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
 {
-  ToolSettings *ts = CTX_data_tool_settings(C);
   PropertyRNA *prop;
-
-  bool use_prop_edit = false;
-  int prop_edit_flag = 0;
-
-  /* Save proportional edit settings.
-   * Skip saving proportional edit if it was not actually used.
-   * Note that this value is being saved even if the operation is canceled. This is to maintain a
-   * behavior already used by users. */
-  if (!(t->options & CTX_NO_PET)) {
-    if (t->flag & T_PROP_EDIT_ALL) {
-      if (t->flag & T_PROP_EDIT) {
-        use_prop_edit = true;
-      }
-      if (t->flag & T_PROP_CONNECTED) {
-        prop_edit_flag |= PROP_EDIT_CONNECTED;
-      }
-      if (t->flag & T_PROP_PROJECTED) {
-        prop_edit_flag |= PROP_EDIT_PROJECTED;
-      }
-    }
-
-    /* If modal, save settings back in scene if not set as operator argument. */
-    if ((t->flag & T_MODAL) || (op->flag & OP_IS_REPEAT)) {
-      /* Save settings if not set in operator. */
-      if ((prop = RNA_struct_find_property(op->ptr, "use_proportional_edit")) &&
-          !RNA_property_is_set(op->ptr, prop))
-      {
-        BKE_view_layer_synced_ensure(*t->bmain, t->scene, t->view_layer);
-        const Object *obact = BKE_view_layer_active_object_get(t->view_layer);
-        const eObjectMode object_mode = obact ? obact->mode : OB_MODE_OBJECT;
-
-        if (t->spacetype == SPACE_GRAPH) {
-          ts->proportional_fcurve = use_prop_edit;
-        }
-        else if (t->spacetype == SPACE_ACTION) {
-          ts->proportional_action = use_prop_edit;
-        }
-        else if (t->options & CTX_MASK) {
-          ts->proportional_mask = use_prop_edit;
-        }
-        else if (object_mode == OB_MODE_OBJECT) {
-          /* No active object in Object Mode: use tool settings for the object. */
-          ts->proportional_objects = use_prop_edit;
-        }
-        else {
-          if (use_prop_edit) {
-            ts->proportional_edit |= PROP_EDIT_USE;
-          }
-          else {
-            ts->proportional_edit &= ~PROP_EDIT_USE;
-          }
-        }
-      }
-
-      if ((prop = RNA_struct_find_property(op->ptr, "proportional_size"))) {
-        ts->proportional_size = RNA_property_is_set(op->ptr, prop) ?
-                                    RNA_property_float_get(op->ptr, prop) :
-                                    t->prop_size;
-      }
-
-      if ((prop = RNA_struct_find_property(op->ptr, "proportional_edit_falloff")) &&
-          !RNA_property_is_set(op->ptr, prop))
-      {
-        ts->prop_mode = t->prop_mode;
-      }
-    }
-  }
 
   if (t->state == TRANS_CANCEL) {
     /* No need to edit operator properties or tool settings if we are canceling the operation.
      * These properties must match the original ones. */
     return;
-  }
-
-  if (!(t->options & CTX_NO_PET)) {
-    if ((prop = RNA_struct_find_property(op->ptr, "use_proportional_edit"))) {
-      RNA_property_boolean_set(op->ptr, prop, use_prop_edit);
-      RNA_boolean_set(op->ptr, "use_proportional_connected", prop_edit_flag & PROP_EDIT_CONNECTED);
-      RNA_boolean_set(op->ptr, "use_proportional_projected", prop_edit_flag & PROP_EDIT_PROJECTED);
-      RNA_enum_set(op->ptr, "proportional_edit_falloff", t->prop_mode);
-      RNA_float_set(op->ptr, "proportional_size", t->prop_size);
-    }
   }
 
   /* Save back mode in case we're in the generic operator. */
@@ -1088,21 +760,7 @@ void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
 
     if ((prop = RNA_struct_find_property(op->ptr, "snap_elements"))) {
       RNA_property_enum_set(op->ptr, prop, t->tsnap.mode);
-      RNA_boolean_set(
-          op->ptr, "use_snap_project", (t->tsnap.mode & SCE_SNAP_INDIVIDUAL_PROJECT) != 0);
-      RNA_enum_set(op->ptr, "snap_target", t->tsnap.source_operation);
-
-      eSnapTargetOP target = t->tsnap.target_operation;
-      RNA_boolean_set(op->ptr, "use_snap_self", (target & SCE_SNAP_TARGET_NOT_ACTIVE) == 0);
-      RNA_boolean_set(op->ptr, "use_snap_edit", (target & SCE_SNAP_TARGET_NOT_EDITED) == 0);
-      RNA_boolean_set(op->ptr, "use_snap_nonedit", (target & SCE_SNAP_TARGET_NOT_NONEDITED) == 0);
-      RNA_boolean_set(
-          op->ptr, "use_snap_selectable", (target & SCE_SNAP_TARGET_ONLY_SELECTABLE) != 0);
     }
-  }
-
-  if ((prop = RNA_struct_find_property(op->ptr, "mirror"))) {
-    RNA_property_boolean_set(op->ptr, prop, (t->flag & T_NO_MIRROR) == 0);
   }
 
   if ((prop = RNA_struct_find_property(op->ptr, "orient_axis"))) {
@@ -1163,28 +821,11 @@ void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
     }
   }
 
-  {
-    const char *prop_id = nullptr;
-    bool prop_state = true;
-    if (t->mode == TFM_SHRINKFATTEN) {
-      prop_id = "use_even_offset";
-      prop_state = false;
-    }
-
-    if (prop_id && (prop = RNA_struct_find_property(op->ptr, prop_id))) {
-      RNA_property_boolean_set(op->ptr, prop, ((t->flag & T_ALT_TRANSFORM) == 0) == prop_state);
-    }
-  }
-
-  if ((prop = RNA_struct_find_property(op->ptr, "correct_uv"))) {
-    RNA_property_boolean_set(
-        op->ptr, prop, (t->settings->uvcalc_flag & UVCALC_TRANSFORM_CORRECT_SLIDE) != 0);
-  }
 }
 
 bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *event, int mode)
 {
-  int options = 0;
+  int options = CTX_NO_PET;
   PropertyRNA *prop;
 
 
@@ -1193,30 +834,6 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   /* Added initialize, for external calls to set stuff in TransInfo, like undo string. */
 
   t->state = TRANS_STARTING;
-
-  if ((prop = RNA_struct_find_property(op->ptr, "cursor_transform")) &&
-      RNA_property_is_set(op->ptr, prop))
-  {
-    if (RNA_property_boolean_get(op->ptr, prop)) {
-      options |= CTX_CURSOR;
-    }
-  }
-
-  if ((prop = RNA_struct_find_property(op->ptr, "texture_space")) &&
-      RNA_property_is_set(op->ptr, prop))
-  {
-    if (RNA_property_boolean_get(op->ptr, prop)) {
-      options |= CTX_TEXTURE_SPACE;
-    }
-  }
-
-  if ((prop = RNA_struct_find_property(op->ptr, "gpencil_strokes")) &&
-      RNA_property_is_set(op->ptr, prop))
-  {
-    if (RNA_property_boolean_get(op->ptr, prop)) {
-      options |= CTX_GPENCIL_STROKES;
-    }
-  }
 
   if ((prop = RNA_struct_find_property(op->ptr, "view2d_edge_pan")) &&
       RNA_property_is_set(op->ptr, prop))
@@ -1296,7 +913,7 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
      * modes are available from gizmo and doing such check could
      * lead to keymap conflicts for other modes (see #31584)
      */
-    if (ELEM(mode, TFM_TRANSLATION, TFM_ROTATION, TFM_RESIZE)) {
+    if (mode == TFM_TRANSLATION) {
       for (const wmKeyMapItem &kmi : t->keymap->items) {
         if (kmi.flag & KMI_INACTIVE) {
           continue;

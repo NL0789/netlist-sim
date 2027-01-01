@@ -14,7 +14,6 @@
 
 #include "ED_numinput.hh"
 #include "ED_transform.hh"
-#include "ED_view3d.hh"
 
 #include "DNA_curve_enums.h"
 #include "DNA_listBase.h"
@@ -167,7 +166,6 @@ enum eTFlag {
 
   T_MODAL_CURSOR_SET = 1 << 18,
 
-  T_CLNOR_REBUILD = 1 << 19,
 
   /** Merges unselected into selected after transforming (runs after transforming). */
   T_AUTOMERGE = 1 << 20,
@@ -989,9 +987,9 @@ void convertViewVec(TransInfo *t, float r_vec[3], double dx, double dy);
  * If viewport projection fails, calculate a usable fallback.
  */
 void projectFloatViewCenterFallback(TransInfo *t, float adr[2]);
-void projectIntViewEx(TransInfo *t, const float vec[3], int adr[2], eV3DProjTest flag);
+void projectIntViewEx(TransInfo *t, const float vec[3], int adr[2], int flag);
 void projectIntView(TransInfo *t, const float vec[3], int adr[2]);
-void projectFloatViewEx(TransInfo *t, const float vec[3], float adr[2], eV3DProjTest flag);
+void projectFloatViewEx(TransInfo *t, const float vec[3], float adr[2], int flag);
 void projectFloatView(TransInfo *t, const float vec[3], float adr[2]);
 
 void applyAspectRatio(TransInfo *t, float vec[2]);
