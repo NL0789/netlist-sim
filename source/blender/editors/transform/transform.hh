@@ -94,7 +94,6 @@ struct TransConvertTypeInfo;
 struct TransDataContainer;
 struct TransInfo;
 struct TransModeInfo;
-struct TransSeqSnapData;
 struct SnapObjectContext;
 
 /** #TransInfo.options */
@@ -568,10 +567,7 @@ struct TransSnap {
   /**
    * Re-usable snap context data.
    */
-  union {
-    SnapObjectContext *object_context;
-    TransSeqSnapData *seq_context;
-  };
+  SnapObjectContext *object_context;
 };
 
 struct TransCon {

@@ -37,7 +37,6 @@
 #include "UI_resources.hh"
 #include "UI_view2d.hh"
 
-#include "SEQ_sequencer.hh"
 
 #include "transform.hh"
 #include "transform_constraints.hh"
@@ -57,7 +56,6 @@ static void setSnappingCallback(TransInfo *t);
 
 static void snap_target_view3d_fn(TransInfo *t, float *vec);
 static void snap_target_uv_fn(TransInfo *t, float *vec);
-static void snap_target_sequencer_fn(TransInfo *t, float *vec);
 static void snap_target_nla_fn(TransInfo *t, float *vec);
 
 static void snap_source_median_fn(TransInfo *t);
@@ -161,14 +159,6 @@ bool transformModeUseSnap(const TransInfo *t)
     return true;
   }
 
-  /* In the VSE preview, for rotate/scale, we want snap disabled by default, with increment snap on
-   * `ctrl`. Do this by returning `false` here, which sets/unsets the necessary flags elsewhere. */
-  if (t->spacetype == SPACE_SEQ && t->region->regiontype == RGN_TYPE_PREVIEW &&
-      ELEM(t->mode, TFM_ROTATION, TFM_RESIZE))
-  {
-    return false;
-  }
-
   ToolSettings *ts = t->settings;
   if (t->mode == TFM_TRANSLATION) {
     return (ts->snap_transform_mode_flag & SCE_SNAP_TRANSFORM_MODE_TRANSLATE) != 0;
@@ -182,7 +172,6 @@ bool transformModeUseSnap(const TransInfo *t)
   if (ELEM(t->mode,
            TFM_VERT_SLIDE,
            TFM_EDGE_SLIDE,
-           TFM_SEQ_SLIDE,
            TFM_TIME_TRANSLATE,
            TFM_TIME_EXTEND))
   {
@@ -221,11 +210,7 @@ void drawSnapping(TransInfo *t)
     return;
   }
 
-  if (t->spacetype == SPACE_SEQ) {
-    ui::theme::get_color_3ubv(TH_SEQ_ACTIVE, col);
-    col[3] = 128;
-  }
-  else {
+  {
     ui::theme::get_color_3ubv(TH_TRANSFORM, col);
     col[3] = 128;
 
@@ -340,51 +325,7 @@ void drawSnapping(TransInfo *t)
     GPU_blend(GPU_BLEND_NONE);
     GPU_matrix_pop_projection();
   }
-  else if (t->spacetype == SPACE_SEQ) {
-    const ARegion *region = t->region;
-    GPU_blend(GPU_BLEND_ALPHA);
-    uint pos = GPU_vertformat_attr_add(immVertexFormat(), "pos", gpu::VertAttrType::SFLOAT_32_32);
-    immBindBuiltinProgram(GPU_SHADER_3D_UNIFORM_COLOR);
-    float pixelx = BLI_rctf_size_x(&region->v2d.cur) / BLI_rcti_size_x(&region->v2d.mask);
 
-    const float target_x = t->tsnap.snap_target[0];
-    const float target_y = t->tsnap.snap_target[1];
-
-    auto draw_vline = [&](float ymin, float ymax, uchar alpha) {
-      immUniformColor4ub(col[0], col[1], col[2], alpha);
-      immRectf(pos, target_x - pixelx, ymin, target_x + pixelx, ymax);
-    };
-
-    auto draw_hline = [&](float xmin, float xmax, uchar alpha) {
-      immUniformColor4ub(col[0], col[1], col[2], alpha);
-      immRectf(pos, xmin, target_y - pixelx, xmax, target_y + pixelx);
-    };
-
-    if (region->regiontype == RGN_TYPE_PREVIEW) {
-      if (t->tsnap.direction & DIR_GLOBAL_X) {
-        draw_vline(region->v2d.cur.ymin, region->v2d.cur.ymax, col[3]);
-      }
-      if (t->tsnap.direction & DIR_GLOBAL_Y) {
-        draw_hline(region->v2d.cur.xmin, region->v2d.cur.xmax, col[3]);
-      }
-    }
-    else {
-      const short snap_flag = seq::tool_settings_snap_flag_get(t->scene);
-      if ((snap_flag & SEQ_SNAP_TO_ALL_CHANNEL_STRIPS) || target_y == 0) {
-        draw_vline(region->v2d.cur.ymin, region->v2d.cur.ymax, col[3]);
-      }
-      else {
-        /* Extend fully opaque line a half-channel below,
-         * through current channel, and a half-channel above. */
-        draw_vline(target_y - 0.5, target_y + 1.5, col[3]);
-        /* Draw more transparent line from top to bottom. */
-        draw_vline(region->v2d.cur.ymin, region->v2d.cur.ymax, col[3] / 8);
-      }
-    }
-
-    immUnbindProgram();
-    GPU_blend(GPU_BLEND_NONE);
-  }
 }
 
 eRedrawFlag handleSnapping(TransInfo *t, const wmEvent *event)
@@ -700,11 +641,6 @@ eSnapFlag *transform_snap_flag_from_spacetype_ptr(TransInfo *t,
         *r_prop = &rna_ToolSettings_use_snap_uv;
       }
       return &ts->snap_uv_flag;
-    case SPACE_SEQ:
-      if (r_prop) {
-        *r_prop = &rna_ToolSettings_use_snap_sequencer;
-      }
-      return &ts->snap_flag_seq;
     case SPACE_ACTION:
     case SPACE_NLA:
       if (r_prop) {
@@ -757,10 +693,6 @@ static eSnapMode snap_mode_from_spacetype(TransInfo *t)
 
   if (t->spacetype == SPACE_IMAGE) {
     return eSnapMode(ts->snap_uv_mode);
-  }
-
-  if (t->spacetype == SPACE_SEQ) {
-    return eSnapMode(seq::tool_settings_snap_mode_get(t->scene));
   }
 
   if (t->spacetype == SPACE_VIEW3D) {
@@ -840,7 +772,7 @@ static eSnapTargetOP snap_target_select_from_spacetype_and_tool_settings(TransIn
       target_operation |= SCE_SNAP_TARGET_NOT_SELECTED | SCE_SNAP_TARGET_NOT_ACTIVE;
     }
   }
-  else if (ELEM(t->spacetype, SPACE_NODE, SPACE_SEQ)) {
+  else if (t->spacetype == SPACE_NODE) {
     target_operation |= SCE_SNAP_TARGET_NOT_SELECTED;
   }
 
@@ -902,7 +834,7 @@ static void initSnappingMode(TransInfo *t)
     t->tsnap.mode = SCE_SNAP_TO_INCREMENT;
   }
 
-  if (!ELEM(t->spacetype, SPACE_VIEW3D, SPACE_SEQ) || (t->flag & T_NO_PROJECT)) {
+  if (t->spacetype != SPACE_VIEW3D || (t->flag & T_NO_PROJECT)) {
     /* Force project off when not supported. */
     t->tsnap.mode &= ~(SCE_SNAP_INDIVIDUAL_PROJECT | SCE_SNAP_INDIVIDUAL_NEAREST);
   }
@@ -1066,11 +998,6 @@ void initSnapping(TransInfo *t, wmOperator *op)
       snap_object_context_init(t);
     }
   }
-  else if (t->spacetype == SPACE_SEQ) {
-    if (t->tsnap.seq_context == nullptr) {
-      t->tsnap.seq_context = snap_sequencer_data_build(t);
-    }
-  }
 
   /* Default increment values. */
   t->increment = float3(1.0f);
@@ -1079,11 +1006,7 @@ void initSnapping(TransInfo *t, wmOperator *op)
 
 void freeSnapping(TransInfo *t)
 {
-  if ((t->spacetype == SPACE_SEQ) && t->tsnap.seq_context) {
-    snap_sequencer_data_free(t->tsnap.seq_context);
-    t->tsnap.seq_context = nullptr;
-  }
-  else if (t->tsnap.object_context) {
+  if (t->tsnap.object_context) {
     ed::transform::snap_object_context_destroy(t->tsnap.object_context);
     t->tsnap.object_context = nullptr;
 
@@ -1138,11 +1061,6 @@ static void setSnappingCallback(TransInfo *t)
   }
   else if (t->spacetype == SPACE_NODE) {
     /* Pass. */
-  }
-  else if (t->spacetype == SPACE_SEQ) {
-    t->tsnap.snap_target_fn = snap_target_sequencer_fn;
-    /* The target is calculated along with the snap point. */
-    return;
   }
   else if (t->spacetype == SPACE_NLA) {
     t->tsnap.snap_target_fn = snap_target_nla_fn;
@@ -1416,17 +1334,6 @@ static void snap_target_uv_fn(TransInfo *t, float * /*vec*/)
   }
 
   SET_FLAG_FROM_TEST(t->tsnap.status, found, SNAP_TARGET_FOUND);
-}
-
-static void snap_target_sequencer_fn(TransInfo *t, float * /*vec*/)
-{
-  BLI_assert(t->spacetype == SPACE_SEQ);
-  if (snap_sequencer_calc(t)) {
-    t->tsnap.status |= (SNAP_TARGET_FOUND | SNAP_SOURCE_FOUND);
-  }
-  else {
-    t->tsnap.status &= ~(SNAP_TARGET_FOUND | SNAP_SOURCE_FOUND);
-  }
 }
 
 static void snap_target_nla_fn(TransInfo *t, float *vec)

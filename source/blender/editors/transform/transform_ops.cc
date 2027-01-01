@@ -74,7 +74,6 @@ static const char OP_VERT_SLIDE[] = "TRANSFORM_OT_vert_slide";
 static const char OP_EDGE_CREASE[] = "TRANSFORM_OT_edge_crease";
 static const char OP_VERT_CREASE[] = "TRANSFORM_OT_vert_crease";
 static const char OP_EDGE_BWEIGHT[] = "TRANSFORM_OT_edge_bevelweight";
-static const char OP_SEQ_SLIDE[] = "TRANSFORM_OT_seq_slide";
 static const char OP_NORMAL_ROTATION[] = "TRANSFORM_OT_rotate_normal";
 
 static void TRANSFORM_OT_translate(wmOperatorType *ot);
@@ -95,7 +94,6 @@ static void TRANSFORM_OT_vert_slide(wmOperatorType *ot);
 static void TRANSFORM_OT_edge_crease(wmOperatorType *ot);
 static void TRANSFORM_OT_vert_crease(wmOperatorType *ot);
 static void TRANSFORM_OT_edge_bevelweight(wmOperatorType *ot);
-static void TRANSFORM_OT_seq_slide(wmOperatorType *ot);
 static void TRANSFORM_OT_rotate_normal(wmOperatorType *ot);
 
 static TransformModeItem transform_modes[] = {
@@ -117,7 +115,6 @@ static TransformModeItem transform_modes[] = {
     {OP_EDGE_CREASE, TFM_EDGE_CREASE, TRANSFORM_OT_edge_crease},
     {OP_VERT_CREASE, TFM_VERT_CREASE, TRANSFORM_OT_vert_crease},
     {OP_EDGE_BWEIGHT, TFM_BWEIGHT, TRANSFORM_OT_edge_bevelweight},
-    {OP_SEQ_SLIDE, TFM_SEQ_SLIDE, TRANSFORM_OT_seq_slide},
     {OP_NORMAL_ROTATION, TFM_NORMAL_ROTATION, TRANSFORM_OT_rotate_normal},
     {nullptr, 0},
 };
@@ -155,7 +152,6 @@ const EnumPropertyItem rna_enum_transform_mode_type_items[] = {
     {ed::transform::TFM_BWEIGHT, "BWEIGHT", 0, "Bevel Weight", ""},
     {ed::transform::TFM_ALIGN, "ALIGN", 0, "Align", ""},
     {ed::transform::TFM_EDGE_SLIDE, "EDGESLIDE", 0, "Edge Slide", ""},
-    {ed::transform::TFM_SEQ_SLIDE, "SEQSLIDE", 0, "Sequence Slide", ""},
     {ed::transform::TFM_GPENCIL_OPACITY, "GPENCIL_OPACITY", 0, "Grease Pencil Opacity", ""},
     {0, nullptr, 0, nullptr, nullptr},
 };
@@ -1366,40 +1362,6 @@ static void TRANSFORM_OT_edge_bevelweight(wmOperatorType *ot)
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot, P_SNAP);
-}
-
-static void TRANSFORM_OT_seq_slide(wmOperatorType *ot)
-{
-  /* Identifiers. */
-  ot->name = "Sequence Slide";
-  ot->description = "Slide a sequence strip in time";
-  ot->idname = OP_SEQ_SLIDE;
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO | OPTYPE_BLOCKING;
-
-  /* API callbacks. */
-  ot->invoke = transform_invoke;
-  ot->exec = transform_exec;
-  ot->modal = transform_modal;
-  ot->cancel = transform_cancel;
-  ot->poll = ED_operator_sequencer_active;
-
-  /* Properties. */
-  PropertyRNA *prop;
-
-  prop = RNA_def_float_vector(
-      ot->srna, "value", 2, nullptr, -FLT_MAX, FLT_MAX, "Offset", "", -FLT_MAX, FLT_MAX);
-  RNA_def_property_ui_range(prop, -FLT_MAX, FLT_MAX, 100, 0);
-
-  prop = RNA_def_boolean(ot->srna,
-                         "use_restore_handle_selection",
-                         false,
-                         "Restore Handle Selection",
-                         "Restore handle selection after tweaking");
-  RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
-
-  WM_operatortype_props_advanced_begin(ot);
-
-  properties_register(ot, P_OPTIONS | P_SNAP | P_VIEW2D_EDGE_PAN);
 }
 
 static void TRANSFORM_OT_rotate_normal(wmOperatorType *ot)

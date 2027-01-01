@@ -160,9 +160,6 @@ void recalc_data(TransInfo *t);
 
 void transform_convert_mesh_customdatacorrect_init(TransInfo *t);
 
-/* `transform_convert_sequencer.cc` */
-
-bool transform_convert_sequencer_clamp(const TransInfo *t, float r_val[2]);
 
 /********************* intern **********************/
 
@@ -258,7 +255,6 @@ void transform_convert_pose_transflags_update(Object *ob, int mode, short around
 /* `transform_convert_cursor.cc` */
 
 extern TransConvertTypeInfo TransConvertType_CursorImage;
-extern TransConvertTypeInfo TransConvertType_CursorSequencer;
 extern TransConvertTypeInfo TransConvertType_Cursor3D;
 
 /* `transform_convert_curve.cc` */
@@ -417,40 +413,6 @@ extern TransConvertTypeInfo TransConvertType_Particle;
 /* `transform_convert_sculpt.cc` */
 
 extern TransConvertTypeInfo TransConvertType_Sculpt;
-
-/* `transform_convert_sequencer.cc` */
-
-extern TransConvertTypeInfo TransConvertType_Sequencer;
-
-/**
- * Sequencer transform customdata (stored in #TransCustomDataContainer).
- */
-struct TransSeq {
-  /* An array of TransDataSeq for either retiming or normal transform. */
-  void *tdseq;
-  /* Maximum delta allowed along x and y before clamping selected strips/handles. Always active. */
-  rcti offset_clamp;
-  /* Maximum delta before clamping handles to the bounds of underlying content. May be disabled. */
-  int hold_clamp_min = INT_MIN;
-  int hold_clamp_max = INT_MAX;
-
-  /* Initial rect of the view2d, used for computing offset during edge panning. */
-  rctf initial_v2d_cur;
-  ui::View2DEdgePanData edge_pan;
-
-  /* Strips that aren't selected, but their position entirely depends on transformed strips. */
-  VectorSet<Strip *> time_dependent_strips;
-};
-
-bool seq_transform_check_overlap(Span<Strip *> transformed_strips);
-
-/* `transform_convert_sequencer_image.cc` */
-
-extern TransConvertTypeInfo TransConvertType_SequencerImage;
-
-/* `transform_convert_sequencer_retiming.cc` */
-
-extern TransConvertTypeInfo TransConvertType_SequencerRetiming;
 
 /* `transform_convert_tracking.cc` */
 

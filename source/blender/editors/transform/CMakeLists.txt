@@ -39,9 +39,6 @@ set(SRC
   transform_convert_particle.cc
   transform_convert_pointcloud.cc
   transform_convert_sculpt.cc
-  transform_convert_sequencer.cc
-  transform_convert_sequencer_image.cc
-  transform_convert_sequencer_retiming.cc
   transform_convert_tracking.cc
   transform_convert_tracking_curves.cc
   transform_draw_cursors.cc
@@ -62,7 +59,6 @@ set(SRC
   transform_mode_curveshrinkfatten.cc
   transform_mode_customdata.cc
   transform_mode_edge_rotate_normal.cc
-  transform_mode_edge_seq_slide.cc
   transform_mode_edge_slide.cc
   transform_mode_gpopacity.cc
   transform_mode_maskshrinkfatten.cc
@@ -95,7 +91,6 @@ set(SRC
   transform_snap_object_editmesh.cc
   transform_snap_object_lattice.cc
   transform_snap_object_mesh.cc
-  transform_snap_sequencer.cc
 
   transform.hh
   transform_constraints.hh
@@ -123,7 +118,6 @@ set(LIB
   PRIVATE bf::intern::guardedalloc
   PRIVATE bf::nodes
   PRIVATE bf::render
-  PRIVATE bf::sequencer
   PRIVATE bf::windowmanager
 )
 

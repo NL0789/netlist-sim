@@ -38,7 +38,6 @@
 #include "ANIM_keyframing.hh"
 #include "ANIM_nla.hh"
 
-#include "SEQ_retiming.hh"
 
 #include "UI_view2d.hh"
 
@@ -633,10 +632,6 @@ bool constraints_list_needinv(TransInfo *t, ListBaseT<bConstraint> *list)
 
 void special_aftertrans_update(bContext *C, TransInfo *t)
 {
-  /* NOTE: Sequencer freeing has its own function now because of a conflict
-   * with transform's order of freeing (campbell).
-   * Order changed, the sequencer stuff should go back in here. */
-
   /* Early out when nothing happened. */
   if (t->data_len_all == 0 || t->mode == TFM_DUMMY) {
     return;
@@ -654,9 +649,6 @@ int special_transform_moving(TransInfo *t)
 {
   if (t->options & CTX_CURSOR) {
     return G_TRANSFORM_CURSOR;
-  }
-  if (t->spacetype == SPACE_SEQ) {
-    return G_TRANSFORM_SEQ;
   }
   if (t->spacetype == SPACE_GRAPH) {
     return G_TRANSFORM_FCURVES;
@@ -898,10 +890,6 @@ static TransConvertTypeInfo *convert_type_get(const TransInfo *t, Object **r_obj
       return &TransConvertType_CursorImage;
     }
 
-    if (t->spacetype == SPACE_SEQ) {
-      return &TransConvertType_CursorSequencer;
-    }
-
     return &TransConvertType_Cursor3D;
   }
   if (!(t->options & CTX_PAINT_CURVE) && (t->spacetype == SPACE_VIEW3D) && ob &&
@@ -940,15 +928,6 @@ static TransConvertTypeInfo *convert_type_get(const TransInfo *t, Object **r_obj
   }
   if (t->spacetype == SPACE_NLA) {
     return &TransConvertType_NLA;
-  }
-  if (t->spacetype == SPACE_SEQ) {
-    if (t->options & CTX_SEQUENCER_IMAGE) {
-      return &TransConvertType_SequencerImage;
-    }
-    if (seq::retiming_keys_are_selected(t->scene)) {
-      return &TransConvertType_SequencerRetiming;
-    }
-    return &TransConvertType_Sequencer;
   }
   if (t->spacetype == SPACE_GRAPH) {
     return &TransConvertType_Graph;
@@ -1089,13 +1068,6 @@ void create_trans_data(bContext *C, TransInfo *t)
   else {
     if (t->data_type == &TransConvertType_Pose) {
       t->options |= CTX_POSE_BONE;
-    }
-    else if (t->data_type == &TransConvertType_Sequencer) {
-      /* Sequencer has no use for floating point transform. */
-      t->num.flag |= NUM_NO_FRACTION;
-    }
-    else if (t->data_type == &TransConvertType_SequencerImage) {
-      t->obedit_type = -1;
     }
     else if (t->data_type == &TransConvertType_NLA) {
       t->obedit_type = -1;
