@@ -29,7 +29,6 @@
 
 #include "ANIM_keyframing.hh"
 
-#include "SEQ_transform.hh"
 
 #include "WM_api.hh"
 #include "WM_message.hh"
@@ -125,13 +124,6 @@ void setTransformViewAspect(TransInfo *t, float r_aspect[3])
       ED_space_image_get_uv_aspect(sima, &r_aspect[0], &r_aspect[1]);
     }
   }
-  else if (t->spacetype == SPACE_SEQ) {
-    if (t->options & CTX_CURSOR) {
-      Scene *scene = CTX_data_sequencer_scene(t->context);
-      const float2 aspect = seq::image_preview_unit_to_px(scene, r_aspect);
-      copy_v2_v2(r_aspect, aspect);
-    }
-  }
   else if (t->spacetype == SPACE_CLIP) {
     SpaceClip *sclip = static_cast<SpaceClip *>(t->area->spacedata.first);
 
@@ -212,7 +204,7 @@ void convertViewVec(TransInfo *t, float r_vec[3], double dx, double dy)
   else if (ELEM(t->spacetype, SPACE_GRAPH, SPACE_NLA)) {
     convertViewVec2D(static_cast<View2D *>(t->view), r_vec, dx, dy);
   }
-  else if (ELEM(t->spacetype, SPACE_NODE, SPACE_SEQ)) {
+  else if (t->spacetype == SPACE_NODE) {
     convertViewVec2D(&t->region->v2d, r_vec, dx, dy);
   }
   else if (t->spacetype == SPACE_CLIP) {
@@ -348,14 +340,6 @@ void projectIntViewEx(TransInfo *t, const float vec[3], int adr[2], const eV3DPr
     adr[1] = out[1];
   }
   else if (ELEM(t->spacetype, SPACE_GRAPH, SPACE_NLA)) {
-    int out[2] = {0, 0};
-    if (t->view) {
-      ui::view2d_view_to_region(static_cast<View2D *>(t->view), vec[0], vec[1], &out[0], &out[1]);
-    }
-    adr[0] = out[0];
-    adr[1] = out[1];
-  }
-  else if (t->spacetype == SPACE_SEQ) { /* XXX not tested yet, but should work. */
     int out[2] = {0, 0};
     if (t->view) {
       ui::view2d_view_to_region(static_cast<View2D *>(t->view), vec[0], vec[1], &out[0], &out[1]);
@@ -544,11 +528,6 @@ static void viewRedrawForce(const bContext *C, TransInfo *t)
   else if (t->spacetype == SPACE_NODE) {
     // ED_area_tag_redraw(t->area);
     WM_event_add_notifier(C, NC_SPACE | ND_SPACE_NODE_VIEW, nullptr);
-  }
-  else if (t->spacetype == SPACE_SEQ) {
-    WM_event_add_notifier(C, NC_SCENE | ND_SEQUENCER, nullptr);
-    /* Key-frames on strips has been moved, so make sure related editors are informed. */
-    WM_event_add_notifier(C, NC_ANIMATION, nullptr);
   }
   else if (t->spacetype == SPACE_IMAGE) {
     if (t->options & CTX_MASK) {
@@ -794,14 +773,6 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
         return false;
       }
       return t->vod != nullptr;
-    case TFM_MODAL_STRIP_CLAMP:
-      if (t->spacetype != SPACE_SEQ) {
-        return false;
-      }
-      if (t->data_type == &TransConvertType_SequencerRetiming) {
-        return false;
-      }
-      break;
   }
   return true;
 }
@@ -858,7 +829,6 @@ wmKeyMap *transform_modal_keymap(wmKeyConfig *keyconf)
       {TFM_MODAL_PRECISION, "PRECISION", 0, "Precision Mode", ""},
       {TFM_MODAL_PASSTHROUGH_NAVIGATE, "PASSTHROUGH_NAVIGATE", 0, "Navigate", ""},
       {TFM_MODAL_NODE_FRAME, "NODE_FRAME", 0, "Attach/Detach Frame", ""},
-      {TFM_MODAL_STRIP_CLAMP, "STRIP_CLAMP_TOGGLE", 0, "Clamp Strips", ""},
       {0, nullptr, 0, nullptr, nullptr},
   };
 
@@ -1011,9 +981,7 @@ static bool transform_event_modal_constraint(TransInfo *t, short modal_type)
       return false;
     }
 
-    if (t->data_type == &TransConvertType_SequencerImage) {
-      /* Setup the 2d msg string so it writes out the transform space. */
-      msg_2d = msg_3d;
+    msg_2d = msg_3d;
 
       short orient_index = 1;
       if (t->orient_curr == O_DEFAULT || ELEM(constraint_curr, -1, constraint_new)) {
@@ -1407,10 +1375,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
           t->redraw |= TREDRAW_HARD;
         }
         break;
-      case TFM_MODAL_STRIP_CLAMP:
-        t->modifiers ^= MOD_STRIP_CLAMP_HOLDS;
-        t->redraw |= TREDRAW_HARD;
-        break;
       default:
         break;
     }
@@ -1460,7 +1424,7 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
         break;
       case EVT_LEFTALTKEY:
       case EVT_RIGHTALTKEY:
-        if (ELEM(t->spacetype, SPACE_SEQ, SPACE_VIEW3D, SPACE_IMAGE)) {
+        if (ELEM(t->spacetype, SPACE_VIEW3D, SPACE_IMAGE)) {
           t->flag |= T_ALT_TRANSFORM;
           t->redraw |= TREDRAW_HARD;
         }
@@ -1474,7 +1438,7 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
       case EVT_LEFTALTKEY:
       case EVT_RIGHTALTKEY:
         /* TODO: Modal Map */
-        if (ELEM(t->spacetype, SPACE_SEQ, SPACE_VIEW3D, SPACE_IMAGE)) {
+        if (ELEM(t->spacetype, SPACE_VIEW3D, SPACE_IMAGE)) {
           t->flag &= ~T_ALT_TRANSFORM;
           t->redraw |= TREDRAW_HARD;
         }
@@ -1585,10 +1549,6 @@ static bool transinfo_show_overlay(TransInfo *t, ARegion *region)
     case SPACE_IMAGE: {
       const SpaceImage *sima = static_cast<const SpaceImage *>(t->area->spacedata.first);
       return (sima->overlay.flag & SI_OVERLAY_SHOW_OVERLAYS) != 0;
-    }
-    case SPACE_SEQ: {
-      const SpaceSeq *sseq = static_cast<const SpaceSeq *>(t->area->spacedata.first);
-      return (sseq->flag & SEQ_SHOW_OVERLAY) != 0;
     }
     case SPACE_ACTION: {
       const SpaceAction *sact = static_cast<const SpaceAction *>(t->area->spacedata.first);
@@ -2044,8 +2004,7 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
                   SPACE_CLIP,
                   SPACE_NODE,
                   SPACE_GRAPH,
-                  SPACE_ACTION,
-                  SPACE_SEQ))
+                  SPACE_ACTION))
     {
       t->draw_handle_view = ED_region_draw_cb_activate(
           t->region->runtime->type, drawTransformView, t, REGION_DRAW_POST_VIEW);

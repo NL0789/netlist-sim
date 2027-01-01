@@ -31,7 +31,6 @@
 #include "BKE_paint.hh"
 #include "BKE_screen.hh"
 
-#include "SEQ_transform.hh"
 
 #include "ED_clip.hh"
 #include "ED_image.hh"
@@ -44,7 +43,6 @@
 
 #include "UI_view2d.hh"
 
-#include "SEQ_sequencer.hh"
 
 #include "transform.hh"
 #include "transform_convert.hh"
@@ -106,12 +104,6 @@ static int t_around_get(TransInfo *t)
       SpaceClip *sclip = static_cast<SpaceClip *>(area->spacedata.first);
       return sclip->around;
     }
-    case SPACE_SEQ: {
-      if (t->region->regiontype == RGN_TYPE_PREVIEW) {
-        return seq::tool_settings_pivot_point_get(t->scene);
-      }
-      break;
-    }
     default:
       break;
   }
@@ -130,15 +122,8 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   ToolSettings *ts = CTX_data_tool_settings(C);
   ARegion *region = CTX_wm_region(C);
   ScrArea *area = CTX_wm_area(C);
-  const bool is_sequencer = CTX_wm_space_seq(C) != nullptr;
-  if (!is_sequencer) {
-    t->scene = sce;
-    t->view_layer = view_layer;
-  }
-  else {
-    t->scene = CTX_data_sequencer_scene(C);
-    t->view_layer = t->scene ? BKE_view_layer_default_render(t->scene) : nullptr;
-  }
+  t->scene = sce;
+  t->view_layer = view_layer;
 
   PropertyRNA *prop;
 
@@ -326,13 +311,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     else if (ED_space_clip_check_show_maskedit(sclip)) {
       t->options |= CTX_MASK;
     }
-  }
-  else if (t->spacetype == SPACE_SEQ && region->regiontype == RGN_TYPE_PREVIEW) {
-    t->options |= CTX_SEQUENCER_IMAGE;
-
-    /* Needed for auto-keying transforms in preview during playback. */
-    bScreen *animscreen = ED_screen_animation_playing(CTX_wm_manager(C));
-    t->animtimer = (animscreen) ? animscreen->animtimer : nullptr;
   }
 
   setTransformViewAspect(t, t->aspect);
@@ -966,12 +944,6 @@ void calculateCenterCursor2D(TransInfo *t, float r_center[2])
     SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
     cursor = sima->cursor;
   }
-  if (t->spacetype == SPACE_SEQ) {
-    SpaceSeq *sseq = static_cast<SpaceSeq *>(t->area->spacedata.first);
-    const float2 cursor_pixel = seq::image_preview_unit_to_px(t->scene, sseq->cursor);
-    copy_v2_v2(cursor_local_buf, cursor_pixel);
-    cursor = cursor_local_buf;
-  }
   else if (t->spacetype == SPACE_CLIP) {
     SpaceClip *space_clip = static_cast<SpaceClip *>(t->area->spacedata.first);
     cursor = space_clip->cursor;
@@ -1157,7 +1129,7 @@ static void calculateCenter_FromAround(TransInfo *t, int around, float r_center[
       calculateCenterMedian(t, r_center);
       break;
     case V3D_AROUND_CURSOR:
-      if (ELEM(t->spacetype, SPACE_IMAGE, SPACE_SEQ, SPACE_CLIP)) {
+      if (ELEM(t->spacetype, SPACE_IMAGE, SPACE_CLIP)) {
         calculateCenterCursor2D(t, r_center);
       }
       else if (t->spacetype == SPACE_GRAPH) {
