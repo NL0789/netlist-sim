@@ -2424,8 +2424,6 @@ void template_id(Layout *layout,
                  int filter = TEMPLATE_ID_FILTER_ALL,
                  bool live_icon = false,
                  std::optional<StringRef> text = std::nullopt);
-void template_ID_session_uid(
-    Layout &layout, bContext *C, PointerRNA *ptr, StringRefNull propname, short idcode);
 void template_id_browse(Layout *layout,
                         bContext *C,
                         PointerRNA *ptr,
@@ -2445,36 +2443,6 @@ void template_id_tabs(Layout *layout,
                       const char *newop,
                       const char *menu,
                       int filter = TEMPLATE_ID_FILTER_ALL);
-/**
- * This is for selecting the type of ID-block to use,
- * and then from the relevant type choosing the block to use.
- *
- * \param propname: property identifier for property that ID-pointer gets stored to.
- * \param proptypename: property identifier for property
- * used to determine the type of ID-pointer that can be used.
- */
-void template_any_id(Layout *layout,
-                     PointerRNA *ptr,
-                     StringRefNull propname,
-                     StringRefNull proptypename,
-                     std::optional<StringRef> text);
-
-/**
- * Action selector.
- *
- * This is a specialization of #template_id, hard-coded to assign Actions to the given ID.
- * Such a specialization is necessary, as the RNA property (`id.animation_data.action`) does not
- * exist when the ID's `adt` pointer is `nullptr`. In that case template_id will not be able
- * to find the RNA type of that property, which in turn it needs to determine the type of IDs to
- * show.
- */
-void template_action(Layout *layout,
-                     const bContext *C,
-                     ID *id,
-                     const char *newop,
-                     const char *unlinkop,
-                     std::optional<StringRef> text);
-
 /**
  * Search menu to pick an item from a collection.
  * A version of template_id that works for non-ID types.

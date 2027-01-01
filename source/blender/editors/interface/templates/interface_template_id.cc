@@ -1588,62 +1588,6 @@ static void template_id(Layout &layout,
   }
 }
 
-void template_ID_session_uid(
-    Layout &layout, bContext *C, PointerRNA *ptr, const StringRefNull propname, short idcode)
-{
-  PropertyRNA *prop = RNA_struct_find_property(ptr, propname.c_str());
-
-  if (!prop || RNA_property_type(prop) != PROP_INT) {
-    RNA_warning(
-        "int property not found: %s.%s", RNA_struct_identifier(ptr->type), propname.c_str());
-    return;
-  }
-  ListBaseT<ID> *lb = which_libbase(CTX_data_main(C), idcode);
-  if (!lb) {
-    RNA_warning("idcode is not an ID type: %d.", idcode);
-    return;
-  }
-  StructRNA *type = ID_code_to_RNA_type(idcode);
-  TemplateID template_ui = {};
-  template_ui.ptr = *ptr;
-  template_ui.prop = prop;
-  template_ui.scale = 1.0f;
-
-  Block *block = layout.block();
-
-  template_ui.idcode = idcode;
-  template_ui.idlb = lb;
-
-  Layout &row = layout.row(true);
-  if (layout.use_property_split()) {
-    PropertySplitWrapper split = uiItemPropertySplitWrapperCreate(&row);
-    split.label_column->label(RNA_property_ui_name(prop), 0);
-    block_layout_set_current(block, split.property_row);
-  }
-  const uint32_t session_uid = RNA_property_int_get(ptr, prop);
-  const ID *id = BKE_libblock_find_session_uid(CTX_data_main(C), template_ui.idcode, session_uid);
-
-  const uiFontStyle *fstyle = UI_FSTYLE_WIDGET;
-  const int margin = UI_UNIT_X * 0.75f;
-  const int estimated_width = id ? (fontstyle_string_width(fstyle, id->name + 2) + margin) : 0;
-  const int width = std::clamp(
-      estimated_width, TEMPLATE_SEARCH_TEXTBUT_MIN_WIDTH, TEMPLATE_SEARCH_TEXTBUT_MIN_WIDTH * 4);
-
-  Button *but = uiDefBlockButN(block,
-                               id_search_menu_session_uid,
-                               MEM_new<TemplateID>(__func__, template_ui),
-                               id ? id->name + 2 : nullptr,
-                               0,
-                               0,
-                               width,
-                               UI_UNIT_Y,
-                               nullptr,
-                               but_func_argN_free<TemplateID>,
-                               but_func_argN_copy<TemplateID>);
-
-  def_but_icon(but, RNA_struct_ui_icon(type), UI_HAS_ICON);
-}
-
 void template_id(Layout *layout,
                  const bContext *C,
                  PointerRNA *ptr,
@@ -1672,53 +1616,6 @@ void template_id(Layout *layout,
               1.0f,
               live_icon,
               false);
-}
-
-void template_action(Layout *layout,
-                     const bContext *C,
-                     ID *id,
-                     const char *newop,
-                     const char *unlinkop,
-                     const std::optional<StringRef> text)
-{
-  if (!id_can_have_animdata(id)) {
-    RNA_warning("Cannot show Action selector for non-animatable ID: %s", id->name + 2);
-    return;
-  }
-
-  PropertyRNA *adt_action_prop = RNA_struct_type_find_property(RNA_AnimData, "action");
-  BLI_assert(adt_action_prop);
-  BLI_assert(RNA_property_type(adt_action_prop) == PROP_POINTER);
-
-  /* Construct a pointer with the animated ID as owner, even when `adt` may be `nullptr`.
-   * This way it is possible to use this RNA pointer to get/set `adt->action`, as that RNA property
-   * has a `getter` & `setter` that only need the owner ID and are null-safe regarding the `adt`
-   * itself.
-   * FIXME: This is a very dirty hack, would be good to find a way to not rely on typed-but-null
-   * PointerRNA.
-   */
-  AnimData *adt = BKE_animdata_from_id(id);
-  PointerRNA adt_ptr = PointerRNA{id, RNA_AnimData, adt, RNA_id_pointer_create(id)};
-
-  TemplateID template_ui = {};
-  template_ui.ptr = adt_ptr;
-  template_ui.prop = adt_action_prop;
-  template_ui.prv_rows = 0;
-  template_ui.prv_cols = 0;
-  template_ui.scale = 1.0f;
-  template_ui.filter = TEMPLATE_ID_FILTER_ALL;
-
-  int flag = UI_ID_BROWSE | UI_ID_RENAME | UI_ID_DELETE;
-  if (newop) {
-    flag |= UI_ID_ADD_NEW;
-  }
-
-  template_ui.idcode = ID_AC;
-  template_ui.idlb = which_libbase(CTX_data_main(C), ID_AC);
-  BLI_assert(template_ui.idlb);
-
-  Layout &row = layout->row(true);
-  template_ID(C, row, template_ui, RNA_Action, flag, newop, nullptr, unlinkop, text, false, false);
 }
 
 void template_id_browse(Layout *layout,
@@ -1775,68 +1672,6 @@ void template_id_tabs(Layout *layout,
               1.0f,
               false,
               false);
-}
-
-void template_any_id(Layout *layout,
-                     PointerRNA *ptr,
-                     const StringRefNull propname,
-                     const StringRefNull proptypename,
-                     const std::optional<StringRef> text)
-{
-  /* get properties... */
-  PropertyRNA *propID = RNA_struct_find_property(ptr, propname.c_str());
-  PropertyRNA *propType = RNA_struct_find_property(ptr, proptypename.c_str());
-
-  if (!propID || RNA_property_type(propID) != PROP_POINTER) {
-    RNA_warning(
-        "pointer property not found: %s.%s", RNA_struct_identifier(ptr->type), propname.c_str());
-    return;
-  }
-  if (!propType || RNA_property_type(propType) != PROP_ENUM) {
-    RNA_warning("pointer-type property not found: %s.%s",
-                RNA_struct_identifier(ptr->type),
-                proptypename.c_str());
-    return;
-  }
-
-  /* Start drawing UI Elements using standard defines */
-
-  /* NOTE: split amount here needs to be synced with normal labels */
-  Layout &split = layout->split(0.33f, false);
-
-  /* FIRST PART ................................................ */
-  Layout *row = &split.row(false);
-
-  /* Label - either use the provided text, or will become "ID-Block:" */
-  if (text) {
-    if (!text->is_empty()) {
-      row->label(*text, ICON_NONE);
-    }
-  }
-  else {
-    row->label(IFACE_("ID-Block:"), ICON_NONE);
-  }
-
-  /* SECOND PART ................................................ */
-  row = &split.row(true);
-
-  /* ID-Type Selector - just have a menu of icons */
-
-  /* HACK: special group just for the enum,
-   * otherwise we get ugly layout with text included too... */
-  Layout *sub = &row->row(true);
-  sub->alignment_set(LayoutAlign::Left);
-
-  sub->prop(ptr, propType, 0, 0, ITEM_R_ICON_ONLY, "", ICON_NONE);
-
-  /* ID-Block Selector - just use pointer widget... */
-
-  /* HACK: special group to counteract the effects of the previous enum,
-   * which now pushes everything too far right. */
-  sub = &row->row(true);
-  sub->alignment_set(LayoutAlign::Expand);
-
-  sub->prop(ptr, propID, 0, 0, UI_ITEM_NONE, "", ICON_NONE);
 }
 
 }  // namespace blender::ui
