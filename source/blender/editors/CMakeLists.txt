@@ -8,7 +8,6 @@ if(WITH_BLENDER)
 
   add_subdirectory(id_management)
   add_subdirectory(interface)
-  add_subdirectory(mask) # Required by the generic transform editor library.
   add_subdirectory(space_api)
   add_subdirectory(space_file)
   add_subdirectory(space_node)
