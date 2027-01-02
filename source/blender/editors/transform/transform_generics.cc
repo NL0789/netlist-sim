@@ -14,7 +14,6 @@
 #include "BLI_math_matrix.hh"
 #include "BLI_math_rotation.h"
 #include "BLI_math_vector.h"
-#include "BLI_rand.h"
 #include "BLI_string_utf8.h"
 #include "BLI_time.h"
 
@@ -113,7 +112,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
   zero_v3(t->center_global);
 
-  unit_m3(t->mat);
 
   /* If there's an event, we're modal. */
   if (event) {
@@ -232,7 +230,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   }
 
   calculateCenter2D(t);
-  calculateCenterLocal(t, t->center_global);
   initNumInput(&t->num);
 
 }
@@ -293,8 +290,6 @@ void postTrans(bContext *C, TransInfo *t)
       /* Free data malloced per trans-data. */
       MEM_delete(tc->data);
 
-      MEM_SAFE_DELETE(tc->data_mirror);
-      MEM_SAFE_DELETE(tc->data_ext);
       MEM_SAFE_DELETE(tc->data_2d);
     }
   }
@@ -305,10 +300,6 @@ void postTrans(bContext *C, TransInfo *t)
 
   if (t->mouse.data) {
     MEM_delete_void(t->mouse.data);
-  }
-
-  if (t->rng != nullptr) {
-    BLI_rng_free(t->rng);
   }
 
   freeSnapping(t);
@@ -338,57 +329,11 @@ static void restoreElement(TransData *td)
 void restoreTransObjects(TransInfo *t)
 {
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-
-    TransData *td;
-    TransData2D *td2d;
-    TransDataMirror *tdm;
-
-    for (td = tc->data; td < tc->data + tc->data_len; td++) {
-      restoreElement(td);
-    }
-
-    for (tdm = tc->data_mirror; tdm < tc->data_mirror + tc->data_mirror_len; tdm++) {
-      transdata_restore_basic(static_cast<TransDataBasic *>(tdm));
-    }
-
-    if (tc->data_ext) {
-      for (int i = 0; i < tc->data_len; i++) {
-        if (tc->data[i].flag & TD_NO_EXT) {
-          continue;
-        }
-
-        TransDataExtension *td_ext = &tc->data_ext[i];
-        if (td_ext->rot) {
-          copy_v3_v3(td_ext->rot, td_ext->irot);
-        }
-        if (td_ext->rotAngle) {
-          *td_ext->rotAngle = td_ext->irotAngle;
-        }
-        if (td_ext->rotAxis) {
-          copy_v3_v3(td_ext->rotAxis, td_ext->irotAxis);
-        }
-        /* XXX, `drotAngle` & `drotAxis` not used yet. */
-        if (td_ext->scale) {
-          copy_v3_v3(td_ext->scale, td_ext->iscale);
-        }
-        if (td_ext->quat) {
-          copy_qt_qt(td_ext->quat, td_ext->iquat);
-        }
+    for (int i = 0; i < tc->data_len; i++) {
+      if (tc->data[i].loc) {
+        copy_v3_v3(tc->data[i].loc, tc->data[i].iloc);
       }
     }
-
-    for (td2d = tc->data_2d; tc->data_2d && td2d < tc->data_2d + tc->data_len; td2d++) {
-      if (td2d->h1) {
-        td2d->h1[0] = td2d->ih1[0];
-        td2d->h1[1] = td2d->ih1[1];
-      }
-      if (td2d->h2) {
-        td2d->h2[0] = td2d->ih2[0];
-        td2d->h2[1] = td2d->ih2[1];
-      }
-    }
-
-    unit_m3(t->mat);
   }
 
   recalc_data(t);
@@ -400,36 +345,13 @@ void calculateCenter2D(TransInfo *t)
   projectFloatView(t, t->center_global, t->center2d);
 }
 
-void calculateCenterLocal(TransInfo *t, const float center_global[3])
+static bool transdata_center_global_get(const TransDataBasic *td_basic, float r_vec[3])
 {
-  /* Setting constraint center. */
-  /* NOTE: init functions may over-ride `t->center`. */
-  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-    if (tc->use_local_mat) {
-      mul_v3_m4v3(tc->center_local, tc->imat, center_global);
-    }
-    else {
-      copy_v3_v3(tc->center_local, center_global);
-    }
+  if (!(td_basic->flag & TD_SELECTED)) {
+    return false;
   }
-}
-
-static bool transdata_center_global_get(const TransDataContainer *tc,
-                                        const TransDataBasic *td_basic,
-                                        float r_vec[3])
-{
-  if (td_basic->flag & TD_SELECTED) {
-    if (!(td_basic->flag & TD_NOCENTER)) {
-      if (tc->use_local_mat) {
-        mul_v3_m4v3(r_vec, tc->mat, td_basic->center);
-      }
-      else {
-        copy_v3_v3(r_vec, td_basic->center);
-      }
-      return true;
-    }
-  }
-  return false;
+  copy_v3_v3(r_vec, td_basic->center);
+  return true;
 }
 
 void calculateCenterBound(TransInfo *t, float r_center[3])
@@ -438,17 +360,9 @@ void calculateCenterBound(TransInfo *t, float r_center[3])
   bool changed = false;
   INIT_MINMAX(min, max);
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-    float center[3];
     for (int i = 0; i < tc->data_len; i++) {
-      if (transdata_center_global_get(tc, static_cast<TransDataBasic *>(&tc->data[i]), center)) {
-        minmax_v3v3_v3(min, max, center);
-        changed = true;
-      }
-    }
-    for (int i = 0; i < tc->data_mirror_len; i++) {
-      if (transdata_center_global_get(
-              tc, static_cast<TransDataBasic *>(&tc->data_mirror[i]), center))
-      {
+      float center[3];
+      if (transdata_center_global_get(static_cast<TransDataBasic *>(&tc->data[i]), center)) {
         minmax_v3v3_v3(min, max, center);
         changed = true;
       }

@@ -64,8 +64,6 @@ static void transdata_elem_translate(const TransInfo *t,
     copy_v3_v3(tvec, vec);
   }
 
-  mul_m3_v3(td->smtx, tvec);
-
   if (td->loc) {
     add_v3_v3v3(td->loc, td->iloc, tvec);
   }

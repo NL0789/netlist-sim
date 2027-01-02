@@ -254,36 +254,19 @@ void getSnapPoint(const TransInfo *t, float vec[3])
 
 void tranform_snap_target_median_calc(const TransInfo *t, float r_median[3])
 {
-  int i_accum = 0;
-
   zero_v3(r_median);
 
+  int total = 0;
   FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-    float v[3];
-    zero_v3(v);
-
-    int num_selected = 0;
     tc->foreach_index_selected([&](const int i) {
-      add_v3_v3(v, tc->data[i].center);
-      num_selected++;
+      add_v3_v3(r_median, tc->data[i].center);
+      total++;
     });
-
-    if (num_selected == 0) {
-      /* Is this possible? */
-      continue;
-    }
-
-    mul_v3_fl(v, 1.0 / num_selected);
-
-    if (tc->use_local_mat) {
-      mul_m4_v3(tc->mat, v);
-    }
-
-    add_v3_v3(r_median, v);
-    i_accum++;
   }
 
-  mul_v3_fl(r_median, 1.0 / i_accum);
+  if (total > 0) {
+    mul_v3_fl(r_median, 1.0f / float(total));
+  }
 }
 
 static void snap_source_center_fn(TransInfo *t)

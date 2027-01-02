@@ -254,160 +254,35 @@ enum {
 /** #TransData.flag */
 enum {
   TD_SELECTED = 1 << 0,
-  TD_USEQUAT = 1 << 1,
-  /* TD_NOTCONNECTED = 1 << 2, */
-  /** Used for scaling of #MetaElem.rad. */
-  TD_SINGLE_SCALE = 1 << 3,
-  /** Scale relative to individual element center. */
-  TD_INDIVIDUAL_SCALE = 1 << 4,
-  TD_NOCENTER = 1 << 5,
-  /** #TransData.ext abused for particle key timing. */
-  TD_NO_EXT = 1 << 6,
-  /** Don't transform this data. */
   TD_SKIP = 1 << 7,
-  /** When this is set, don't apply translation changes to this element. */
-  TD_NO_LOC = 1 << 9,
-  /** For Graph Editor auto-snap, indicates that point should not undergo auto-snapping. */
-  TD_NOTIMESNAP = 1 << 10,
-  /**
-   * For Graph Editor - curves that can only have int-values
-   * need their keyframes tagged with this.
-   */
-  TD_INTVALUES = 1 << 11,
-  /** For edit-mode mirror. */
-  TD_MIRROR_X = 1 << 12,
-  TD_MIRROR_Y = 1 << 13,
-  TD_MIRROR_Z = 1 << 14,
-#define TD_MIRROR_EDGE_AXIS_SHIFT 12
-  /** For edit-mode mirror, clamp axis to 0. */
-  TD_MIRROR_EDGE_X = 1 << 12,
-  TD_MIRROR_EDGE_Y = 1 << 13,
-  TD_MIRROR_EDGE_Z = 1 << 14,
-  /** For F-curve handles, move them along with their keyframes. */
-  TD_MOVEHANDLE1 = 1 << 15,
-  TD_MOVEHANDLE2 = 1 << 16,
-  /**
-   * Exceptional case with pose bone rotating when a parent bone has 'Local Location'
-   * option enabled and rotating also transforms it.
-   */
-  TD_PBONE_LOCAL_MTX_P = 1 << 17,
-  /** Same as #TD_PBONE_LOCAL_MTX_P but for a child bone. */
-  TD_PBONE_LOCAL_MTX_C = 1 << 18,
-  /* Grease pencil layer frames. */
-  TD_GREASE_PENCIL_FRAME = 1 << 19,
 };
 
 struct TransDataBasic {
-  /** Extra data (mirrored element pointer, in edit-mode mesh to #BMVert) \
-   * (edit-bone for roll fixing) (...). */
+  /** Netlist node associated with this transform element. */
   void *extra;
   /** Location of the data to transform. */
   float *loc;
   /** Initial location. */
   float iloc[3];
-  /** Individual data center. */
+  /** Center used for the transform pivot. */
   float center[3];
-  /** Value pointer for special transforms. */
-  float *val;
-  /** Old value. */
-  float ival;
-  /** Various flags. */
+  /** Selection and per-element transform flags. */
   int flag;
 };
 
-struct TransDataMirror : public TransDataBasic {
-  /** Location of the data to transform. */
-  float *loc_src;
-};
+
 
 /** For objects, poses. 1 single allocation per #TransInfo! */
-struct TransDataExtension {
-  /** Initial object drot. */
-  float drot[3];
-#if 0 /* TODO: not yet implemented. */
-  /* Initial object `drotAngle`. */
-  float drotAngle;
-  /* Initial object `drotAxis`. */
-  float drotAxis[3];
-#endif
-  /** Initial object delta quat. */
-  float dquat[4];
-  /** Initial object delta scale. */
-  float dscale[3];
-  /** Rotation of the data to transform. */
-  float *rot;
-  /** Initial rotation. */
-  float irot[3];
-  /** Rotation quaternion of the data to transform. */
-  float *quat;
-  /** Initial rotation quaternion. */
-  float iquat[4];
-  /** Rotation angle of the data to transform. */
-  float *rotAngle;
-  /** Initial rotation angle. */
-  float irotAngle;
-  /** Rotation axis of the data to transform. */
-  float *rotAxis;
-  /** Initial rotation axis. */
-  float irotAxis[4];
-  /**
-   * Scale of the data to transform.
-   * Note that in some cases this is used for "size" (meta-balls & texture-space for example).
-   */
-  float *scale;
-  /** Initial scale / size. */
-  float iscale[3];
-  /** Object matrix. */
-  float obmat[4][4];
-  /** Use for #V3D_ORIENT_GIMBAL orientation. */
-  float axismtx_gimbal[3][3];
-  /** Use instead of #TransData.smtx,
-   * It is the same but without the #Bone.bone_mat, see #TD_PBONE_LOCAL_MTX_C. */
-  float l_smtx[3][3];
-  /**
-   * The rotation & scale matrix of pose bone, to allow using snap-align in translation mode,
-   * when #TransData.mtx is the location pose bone matrix (and hence can't be used to apply
-   * rotation in some cases, namely when a bone is in "No-Local" or "Hinge" mode).
-   */
-  float r_mtx[3][3];
-  /** Inverse of previous one. */
-  float r_smtx[3][3];
-  /** Rotation mode, as defined in #eRotationModes (DNA_action_types.h). */
-  int rotOrder;
-  /** Original object transformation used for rigid bodies. */
-  float oloc[3], orot[3], oquat[4], orotAxis[3], orotAngle;
 
-  /**
-   * Use when #TransDataBasic::center has been overridden but the real center is still needed
-   * for internal calculations.
-   */
-  float center_no_override[3];
-};
 
 struct TransData2D {
-  /** Location of data used to transform (x,y,0). */
+  /** Position in the Netlist editor's 2D coordinate space. */
   float loc[3];
-  union {
-    /** Pointer to real 2d location of data. */
-    float *loc2d;
-    int *loc2d_i;
-  };
-  /** Pointer to handle locations, if handles aren't being moved independently. */
-  float *h1, *h2;
-  float ih1[2], ih2[2];
+  /** Pointer to the node's stored 2D location. */
+  float *loc2d;
 };
 
 struct TransData : public TransDataBasic {
-  /** Transformation matrix from data space to global space. */
-  float mtx[3][3];
-  /** Transformation matrix from global space to data space. */
-  float smtx[3][3];
-  /** Axis orientation matrix of the data. */
-  float axismtx[3][3];
-  /** For objects/bones, the first constraint in its constraint stack. */
-  bConstraint *con;
-  /** If set, copy of Object or #bPoseChannel protection. */
-  short protectflag;
 };
 
 /** \} */
@@ -523,94 +398,16 @@ struct TransCustomDataContainer {
  * as is already done for curve-objects, f-curves. etc.
  */
 struct TransDataContainer {
-  /** Transformed data (array). */
+  /** Transformed Netlist node elements. */
   TransData *data;
-  /** Transformed data extension (array). */
-  TransDataExtension *data_ext;
-  /** Transformed data for 2d (array). */
+  /** 2D coordinate data for the corresponding node elements. */
   TransData2D *data_2d;
-  /** Transformed data for mirror elements (array). */
-  TransDataMirror *data_mirror;
-
-  /** Total number of transformed data, data_ext, data_2d. */
   int data_len;
-  /** Total number of transformed data_mirror. */
-  int data_mirror_len;
-  /** Total number of transformed gp-frames. */
-  int data_gpf_len;
 
-  Object *obedit;
-
-  float mat[4][4];
-  float imat[4][4];
-  /** 3x3 copies of matrices above. */
-  float mat3[3][3];
-  float imat3[3][3];
-
-  /** Normalized #mat3. */
-  float mat3_unit[3][3];
-
-  /** If `t->flag & T_POSE`, this denotes pose object. */
-  Object *poseobj;
-
-  /** Center of transformation (in local-space), Calculated from #TransInfo.center_global. */
-  float center_local[3];
-
-  /**
-   * Use for cases we care about the active, eg: active vert of active mesh.
-   * if set this will _always_ be the first item in the array.
-   */
-  bool is_active;
-
-  /**
-   * Store matrix, this avoids having to have duplicate check all over
-   * Typically: 'obedit->object_to_world().ptr()' or 'poseobj->object_to_world().ptr()', but may be
-   * used elsewhere too.
-   */
-  bool use_local_mat;
-
-  /** Mirror option. */
-  union {
-    struct {
-      uint use_mirror_axis_x : 1;
-      uint use_mirror_axis_y : 1;
-      uint use_mirror_axis_z : 1;
-    };
-    /* For easy checking. */
-    char use_mirror_axis_any;
-  };
-
+  /** Custom state owned by the active transform mode. */
   TransCustomDataContainer custom;
 
-  /**
-   * Call the given function for each index in the data. This index can then be
-   * used to access the `data`, `data_ext`, and `data_2d` arrays.
-   *
-   * Items are always iterated in their natural array order.
-   *
-   * \param fn: function that's called for each index. The function should
-   * return whether to keep looping (true) or break out of the loop (false).
-   *
-   * \return whether the end of the loop was reached.
-   */
-  bool foreach_index(FunctionRef<bool(int)> fn) const
-  {
-    for (const int i : IndexRange(this->data_len)) {
-      if (!fn(i)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /**
-   * Call \a fn only for indices of selected items.
-   * Apart from that, this is the same as `index_map()` above.
-   *
-   * \param fn: function that's called for each index. Contrary to the `index_map()` function, it
-   * is assumed that all selected items should be visited, and so for simplicity there is no `bool`
-   * to return.
-   */
+  /** Call the given function for each selected element. */
   void foreach_index_selected(FunctionRef<void(int)> fn) const
   {
     for (const int i : IndexRange(this->data_len)) {
@@ -683,16 +480,10 @@ struct TransInfo {
    * modifier is enabled for snap to grid.
    */
   float snap_spatial_precision;
-  /** Mouse side of the current frame, 'L', 'R' or 'B'. */
-  char frame_side;
 
   /** Space-type where transforming is. */
   char spacetype;
 
-  /** Translation, to show for widget. */
-  float vec[3];
-  /** Rotate/re-scale, to show for widget. */
-  float mat[3][3];
 
   /** Orientation matrix of the current space. */
   float spacemtx[3][3];
@@ -719,8 +510,6 @@ struct TransInfo {
    * value of the input parameter, except when a constrain is entered. */
   float values_final[4];
 
-  /** Cache safe value for constraints that require iteration or are slow to calculate. */
-  float values_inside_constraints[4];
 
   /** Remove elements if operator is canceled. */
   bool remove_on_cancel;
@@ -746,8 +535,6 @@ struct TransInfo {
   float zfac;
   void *draw_handle_cursor;
 
-  /** Currently only used for random curve of proportional editing. */
-  RNG *rng;
 
 
   /** Typically for mode settings. */
@@ -897,10 +684,7 @@ void calculateCenterBound(TransInfo *t, float r_center[3]);
  * (use for objects or pose-bones)
  * Similar to #ElementRotation.
  */
-void transform_data_ext_rotate(TransData *td,
-                               TransDataExtension *td_ext,
-                               float mat[3][3],
-                               bool use_drot);
+
 
 
 void freeCustomNormalArray(TransInfo *t, TransDataContainer *tc, TransCustomData *custom_data);
