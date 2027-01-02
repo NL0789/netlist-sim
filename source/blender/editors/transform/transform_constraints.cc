@@ -64,7 +64,6 @@ void setUserConstraint(TransInfo *t, int mode, const char text_[])
   char text[256];
   SNPRINTF_UTF8(text, text_, IFACE_("Global"));
   setConstraint(t, mode, text);
-  t->con.mode |= CON_USER;
 }
 
 void startConstraint(TransInfo *t)
