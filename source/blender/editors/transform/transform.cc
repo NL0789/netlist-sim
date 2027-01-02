@@ -544,19 +544,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
   /* Else do non-mapped events. */
   else if (event->val == KM_PRESS) {
     switch (event->type) {
-      case EVT_CKEY:
-        if (event->flag & WM_EVENT_IS_REPEAT) {
-          break;
-        }
-        if (event->modifier & KM_ALT) {
-          if (!(t->options & CTX_NO_PET)) {
-            t->flag ^= T_PROP_CONNECTED;
-            sort_trans_data_dist(t);
-            calculatePropRatio(t);
-            t->redraw = TREDRAW_HARD;
-          }
-        }
-        break;
       case EVT_OKEY:
         if (event->flag & WM_EVENT_IS_REPEAT) {
           break;
