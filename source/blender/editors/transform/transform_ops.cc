@@ -346,43 +346,6 @@ static wmOperatorStatus transform_modal(bContext *C, wmOperator *op, const wmEve
   exit_code = transformEvent(t, op, event);
   t->context = nullptr;
 
-  /* Allow navigation while transforming. */
-  if (t->vod && (exit_code & OPERATOR_PASS_THROUGH)) {
-    RegionView3D *rv3d = static_cast<RegionView3D *>(t->region->regiondata);
-    const bool is_navigating = (rv3d->rflag & RV3D_NAVIGATING) != 0;
-    if (ED_view3d_navigation_do(C, t->vod, event, t->center_global)) {
-      if (!is_navigating) {
-        /* Navigation has started. */
-
-        if (t->modifiers & MOD_PRECISION) {
-          /* WORKAROUND: Remove precision modification, it may have be unintentionally enabled. */
-          t->modifiers &= ~MOD_PRECISION;
-          t->mouse.precision = false;
-          transform_input_virtual_mval_reset(t);
-        }
-      }
-
-      if (rv3d->rflag & RV3D_NAVIGATING) {
-        /* Navigation is running. */
-
-        /* Do not update transform while navigating. This can be distracting. */
-        return OPERATOR_RUNNING_MODAL;
-      }
-
-      {
-        /* Navigation has ended. */
-
-        /* Call before #applyMouseInput. */
-        transformViewUpdate(t);
-
-        /* Mouse input is outdated. */
-        t->mval = float2(event->mval);
-        applyMouseInput(t, &t->mouse, t->mval, t->values);
-        t->redraw |= TREDRAW_HARD;
-      }
-    }
-  }
-
   transformApply(C, t);
 
   exit_code |= transformEnd(C, t);

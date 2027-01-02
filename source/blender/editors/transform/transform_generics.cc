@@ -663,31 +663,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     t->flag |= T_NO_CURSOR_WRAP;
   }
 
-  if (op && (t->flag & T_MODAL) &&
-      ELEM(t->mode,
-           TFM_TRANSLATION,
-           TFM_RESIZE,
-           TFM_ROTATION,
-           TFM_SHRINKFATTEN,
-           TFM_EDGE_SLIDE,
-           TFM_VERT_SLIDE))
-  {
-    wmWindowManager *wm = CTX_wm_manager(C);
-    wmKeyMap *keymap = WM_keymap_active(wm, op->type->modalkeymap);
-    const wmKeyMapItem *kmi_passthrough = nullptr;
-    for (const wmKeyMapItem &kmi : keymap->items) {
-      if (kmi.flag & KMI_INACTIVE) {
-        continue;
-      }
-
-      if (kmi.propvalue == TFM_MODAL_PASSTHROUGH_NAVIGATE) {
-        kmi_passthrough = &kmi;
-        break;
-      }
-    }
-    t->vod = ED_view3d_navigation_init(C, kmi_passthrough);
-  }
-
   if (t->mode == TFM_TRANSLATION) {
     if ((prop = RNA_struct_find_property(op->ptr, "translate_origin")) &&
         RNA_property_is_set(op->ptr, prop))
@@ -785,7 +760,6 @@ void postTrans(bContext *C, TransInfo *t)
   MEM_SAFE_DELETE(t->data_container);
   t->data_container = nullptr;
 
-  t->tsnap.points.free_no_destruct();
 
   if (t->spacetype == SPACE_IMAGE) {
     if (t->options & (CTX_MASK | CTX_PAINT_CURVE)) {
@@ -809,9 +783,6 @@ void postTrans(bContext *C, TransInfo *t)
 
   freeSnapping(t);
 
-  if (t->vod) {
-    ED_view3d_navigation_free(C, t->vod);
-  }
 }
 
 static void transdata_restore_basic(TransDataBasic *td_basic)

@@ -71,14 +71,12 @@ struct ReportList;
 struct Scene;
 struct ScrArea;
 struct ViewLayer;
-struct ViewOpsData;
 struct bContext;
 struct wmEvent;
 struct wmKeyConfig;
 struct wmKeyMap;
 struct wmMsgBus;
 struct wmOperator;
-struct wmTimer;
 
 /** \} */
 
@@ -935,7 +933,6 @@ struct TransInfo {
   Scene *scene;
   ViewLayer *view_layer;
   ToolSettings *settings;
-  wmTimer *animtimer;
   /** Needed so we can perform a look up for header text. */
   wmKeyMap *keymap;
   /** Assign from the operator, or can be NULL. */
@@ -951,7 +948,6 @@ struct TransInfo {
   /** Currently only used for random curve of proportional editing. */
   RNG *rng;
 
-  ViewOpsData *vod;
 
   /** Typically for mode settings. */
   TransCustomDataContainer custom;
