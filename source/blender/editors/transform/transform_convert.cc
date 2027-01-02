@@ -88,8 +88,6 @@ void create_trans_data(bContext *C, TransInfo *t)
   countAndCleanTransDataContainer(t);
 
   /* Node transforms do not support proportional editing. */
-  t->options |= CTX_NO_PET;
-  t->flag &= ~T_PROP_EDIT_ALL;
 }
 
 void recalc_data(TransInfo *t)

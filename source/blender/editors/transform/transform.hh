@@ -29,7 +29,6 @@ struct Depsgraph;
  * \{ */
 
 #define T_ALL_RESTRICTIONS (T_NO_CONSTRAINT | T_NULL_ONE)
-#define T_PROP_EDIT_ALL (T_PROP_EDIT | T_PROP_CONNECTED | T_PROP_PROJECTED)
 
 /* Hard min/max for proportional size. */
 #define T_PROP_SIZE_MIN 1e-6f
@@ -97,7 +96,6 @@ enum eTContext {
 
   /* These are similar to TransInfo::data_type. */
 
-  CTX_NO_PET = (1 << 11),
   CTX_AUTOCONFIRM = (1 << 12),
   /** Enable edge scrolling in 2D views. */
   CTX_VIEW2D_EDGE_PAN = (1 << 15),
@@ -106,28 +104,17 @@ ENUM_OPERATORS(eTContext)
 
 /** #TransInfo.flag */
 enum eTFlag {
-  /** Transform data is in edit mode. */
-  T_EDIT = 1 << 0,
   /** Transform points, having no rotation/scale. */
   T_POINTS = 1 << 1,
   /** Restrictions flags. */
   T_NO_CONSTRAINT = 1 << 2,
   T_NULL_ONE = 1 << 3,
 
-  T_PROP_EDIT = 1 << 4,
-  T_PROP_CONNECTED = 1 << 5,
-  T_PROP_PROJECTED = 1 << 6,
 
-  T_V3D_ALIGN = 1 << 7,
   /** For 2D views such as UV or f-curve. */
   T_2D_EDIT = 1 << 8,
-  T_CLIP_UV = 1 << 9,
 
-  /** Auto-IK is on. */
-  T_AUTOIK = 1 << 10,
 
-  /** Don't use mirror even if the data-block option is set. */
-  T_NO_MIRROR = 1 << 11,
 
   /** To indicate that the value set in the `value` parameter is the final
    * value of the transformation, modified only by the constrain. */
@@ -147,10 +134,6 @@ enum eTFlag {
   T_MODAL_CURSOR_SET = 1 << 18,
 
 
-  /** Merges unselected into selected after transforming (runs after transforming). */
-  T_AUTOMERGE = 1 << 20,
-  /** Runs auto-merge & splits. */
-  T_AUTOSPLIT = 1 << 21,
 
   /** Use drag-start position of the event, otherwise use the cursor coordinates (unmodified). */
 
@@ -162,8 +145,6 @@ enum eTFlag {
 
   T_DRAW_SNAP_SOURCE = 1 << 25,
 
-  /** Special flag for when the transform code is called after keys have been duplicated. */
-  T_DUPLICATED_KEYFRAMES = 1 << 26,
 
   /** Transform origin. */
   T_ORIGIN = 1 << 27,
@@ -271,8 +252,6 @@ enum {
   // NUM_MODAL_INCREMENT_UP = 18,
   // NUM_MODAL_INCREMENT_DOWN = 19,
 
-  TFM_MODAL_PROPSIZE_UP = 20,
-  TFM_MODAL_PROPSIZE_DOWN = 21,
   TFM_MODAL_AUTOIK_LEN_INC = 22,
   TFM_MODAL_AUTOIK_LEN_DEC = 23,
 
@@ -280,7 +259,6 @@ enum {
   TFM_MODAL_NODE_ATTACH_OFF = 25,
 
   /** For analog input, like trackpad. */
-  TFM_MODAL_PROPSIZE = 26,
   /** Node editor insert offset (also called auto-offset) direction toggle. */
   TFM_MODAL_INSERTOFS_TOGGLE_DIR = 27,
 
@@ -454,12 +432,6 @@ struct TransData2D {
 };
 
 struct TransData : public TransDataBasic {
-  /** Distance needed to affect element (for Proportional Editing). */
-  float dist;
-  /** Distance to the nearest element (for Proportional Editing). */
-  float rdist;
-  /** Factor of the transformation (for Proportional Editing). */
-  float factor;
   /** Transformation matrix from data space to global space. */
   float mtx[3][3];
   /** Transformation matrix from global space to data space. */
@@ -724,10 +696,6 @@ struct TransInfo {
   /** Mouse input. */
   MouseInput mouse;
 
-  /** Proportional circle radius. */
-  float prop_size;
-  /** Proportional falloff text. */
-  char proptext[20];
   /**
    * Spaces using non 1:1 aspect, (UV's, F-curve, movie-clip... etc).
    * use for conversion and snapping.
@@ -773,7 +741,6 @@ struct TransInfo {
    */
   bool is_launch_event_drag;
 
-  short prop_mode;
 
   /** Value taken as input, either through mouse coordinates or entered as a parameter. */
   float values[4];
@@ -958,7 +925,6 @@ void transformViewUpdate(TransInfo *t);
 /* API functions for getting center points. */
 void calculateCenterBound(TransInfo *t, float r_center[3]);
 
-void calculatePropRatio(TransInfo *t);
 
 /**
  * Rotate an element, low level code, ignore protected channels.

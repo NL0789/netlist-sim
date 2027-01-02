@@ -65,7 +65,6 @@ static void transdata_elem_translate(const TransInfo *t,
   }
 
   mul_m3_v3(td->smtx, tvec);
-  mul_v3_fl(tvec, td->factor);
 
   if (td->loc) {
     add_v3_v3v3(td->loc, td->iloc, tvec);
@@ -140,19 +139,6 @@ static void headerTranslation(TransInfo *t, const float vec[3], char str[UI_MAX_
   }
 
   translate_dist_to_str(dist_str, sizeof(dist_str), dist, unit, t->modifiers & MOD_PRECISION);
-
-  if (t->flag & T_PROP_EDIT_ALL) {
-    char prop_str[NUM_STR_REP_LEN];
-    translate_dist_to_str(
-        prop_str, sizeof(prop_str), t->prop_size, unit, t->modifiers & MOD_PRECISION);
-
-    ofs += BLI_snprintf_utf8_rlen(str + ofs,
-                                  UI_MAX_DRAW_STR - ofs,
-                                  "%s %s: %s   ",
-                                  IFACE_("Proportional Size"),
-                                  t->proptext,
-                                  prop_str);
-  }
 
   if (t->flag & T_AUTOIK) {
     short chainlen = t->settings->autoik_chainlen;

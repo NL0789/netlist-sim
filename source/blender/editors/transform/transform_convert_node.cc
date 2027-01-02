@@ -77,7 +77,6 @@ static void create_transform_data_for_node(TransData &td,
   td.val = nullptr;
 
   td.flag = TD_SELECTED;
-  td.dist = 0.0f;
 
   unit_m3(td.mtx);
   unit_m3(td.smtx);
@@ -181,9 +180,6 @@ static void createTransNodeData(bContext * /*C*/, TransInfo *t)
 
   TransDataContainer *tc = TRANS_DATA_CONTAINER_FIRST_SINGLE(t);
 
-  /* Nodes don't support proportional editing and probably never will. */
-  t->flag = t->flag & ~T_PROP_EDIT_ALL;
-
   VectorSet<bNode *> nodes = get_transformed_nodes(*node_tree);
   if (nodes.is_empty()) {
     return;
@@ -226,10 +222,6 @@ static void node_snap_grid_apply(TransInfo *t)
     for (const int i : IndexRange(tc->data_len)) {
       TransData &td = tc->data[i];
       if (td.flag & TD_SKIP) {
-        continue;
-      }
-
-      if ((t->flag & T_PROP_EDIT) && (td.factor == 0.0f)) {
         continue;
       }
 

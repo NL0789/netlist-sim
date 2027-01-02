@@ -158,14 +158,6 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
        * Therefore, this item should not appear in the status bar. */
       break;
     }
-    case TFM_MODAL_PROPSIZE:
-    case TFM_MODAL_PROPSIZE_UP:
-    case TFM_MODAL_PROPSIZE_DOWN: {
-      if ((t->flag & T_PROP_EDIT) == 0) {
-        return false;
-      }
-      break;
-    }
     case TFM_MODAL_AXIS_X:
     case TFM_MODAL_AXIS_Y:
       if (t->flag & T_NO_CONSTRAINT) {
@@ -211,13 +203,6 @@ wmKeyMap *transform_modal_keymap(wmKeyConfig *keyconf)
       {TFM_MODAL_SNAP_TOGGLE, "SNAP_TOGGLE", 0, "Snap Toggle", ""},
       {NUM_MODAL_INCREMENT_UP, "INCREMENT_UP", 0, "Numinput Increment Up", ""},
       {NUM_MODAL_INCREMENT_DOWN, "INCREMENT_DOWN", 0, "Numinput Increment Down", ""},
-      {TFM_MODAL_PROPSIZE_UP, "PROPORTIONAL_SIZE_UP", 0, "Increase Proportional Influence", ""},
-      {TFM_MODAL_PROPSIZE_DOWN,
-       "PROPORTIONAL_SIZE_DOWN",
-       0,
-       "Decrease Proportional Influence",
-       ""},
-      {TFM_MODAL_PROPSIZE, "PROPORTIONAL_SIZE", 0, "Adjust Proportional Influence", ""},
       {TFM_MODAL_INSERTOFS_TOGGLE_DIR,
        "INSERTOFS_TOGGLE_DIR",
        0,
@@ -432,32 +417,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
           t->redraw |= TREDRAW_HARD;
         }
         break;
-      case TFM_MODAL_PROPSIZE:
-        /* MOUSEPAN usage... */
-        if (t->flag & T_PROP_EDIT) {
-          float fac = 1.0f + 0.005f * (event->xy[1] - event->prev_xy[1]);
-          t->prop_size *= fac;
-          t->prop_size = max_ff(min_ff(t->prop_size, T_PROP_SIZE_MAX), T_PROP_SIZE_MIN);
-          calculatePropRatio(t);
-          t->redraw |= TREDRAW_HARD;
-        }
-        break;
-      case TFM_MODAL_PROPSIZE_UP:
-        if (t->flag & T_PROP_EDIT) {
-          t->prop_size *= (t->modifiers & MOD_PRECISION) ? 1.01f : 1.1f;
-          t->prop_size = min_ff(t->prop_size, T_PROP_SIZE_MAX);
-          calculatePropRatio(t);
-          t->redraw |= TREDRAW_HARD;
-        }
-        break;
-      case TFM_MODAL_PROPSIZE_DOWN:
-        if (t->flag & T_PROP_EDIT) {
-          t->prop_size /= (t->modifiers & MOD_PRECISION) ? 1.01f : 1.1f;
-          t->prop_size = max_ff(t->prop_size, T_PROP_SIZE_MIN);
-          calculatePropRatio(t);
-          t->redraw |= TREDRAW_HARD;
-        }
-        break;
       case TFM_MODAL_INSERTOFS_TOGGLE_DIR:
         if (t->spacetype == SPACE_NODE) {
           SpaceNode *snode = static_cast<SpaceNode *>(t->area->spacedata.first);
@@ -515,30 +474,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
   /* Else do non-mapped events. */
   else if (event->val == KM_PRESS) {
     switch (event->type) {
-      case EVT_OKEY:
-        if (event->flag & WM_EVENT_IS_REPEAT) {
-          break;
-        }
-        if ((t->flag & T_PROP_EDIT) && (event->modifier & KM_SHIFT)) {
-          t->prop_mode = (t->prop_mode + 1) % PROP_MODE_MAX;
-          calculatePropRatio(t);
-          t->redraw |= TREDRAW_HARD;
-        }
-        break;
-      case EVT_PADPLUSKEY:
-        if ((event->modifier & KM_ALT) && (t->flag & T_PROP_EDIT)) {
-          t->prop_size *= (t->modifiers & MOD_PRECISION) ? 1.01f : 1.1f;
-          calculatePropRatio(t);
-          t->redraw = TREDRAW_HARD;
-        }
-        break;
-      case EVT_PADMINUS:
-        if ((event->modifier & KM_ALT) && (t->flag & T_PROP_EDIT)) {
-          t->prop_size /= (t->modifiers & MOD_PRECISION) ? 1.01f : 1.1f;
-          calculatePropRatio(t);
-          t->redraw = TREDRAW_HARD;
-        }
-        break;
       default:
         break;
     }
@@ -595,7 +530,7 @@ bool calculateTransformCenter(bContext *C, int /*centerMode*/, float cent3d[3], 
   t->state = TRANS_RUNNING;
 
   /* Avoid calculating proportional editing. */
-  t->options = CTX_NO_PET;
+  t->options = CTX_NONE;
 
   t->mode = TFM_DUMMY;
 
@@ -715,7 +650,7 @@ void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
 
 bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *event, int mode)
 {
-  int options = CTX_NO_PET;
+  int options = CTX_NONE;
   PropertyRNA *prop;
 
 
@@ -822,7 +757,6 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
    * but is best way to avoid duplicate code. */
   mode = t->mode;
 
-  calculatePropRatio(t);
   calculateCenter(t);
 
   if (event) {
