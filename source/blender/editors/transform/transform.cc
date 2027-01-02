@@ -964,21 +964,6 @@ wmOperatorStatus transformEnd(bContext *C, TransInfo *t)
   return exit_code;
 }
 
-bool checkUseAxisMatrix(TransInfo *t)
-{
-  /* Currently only checks for editmode. */
-  if (t->flag & T_EDIT) {
-    if ((t->around == V3D_AROUND_LOCAL_ORIGINS) &&
-        ELEM(t->obedit_type, OB_MESH, OB_CURVES_LEGACY, OB_MBALL, OB_ARMATURE))
-    {
-      /* Not all editmode supports axis-matrix. */
-      return true;
-    }
-  }
-
-  return false;
-}
-
 bool transform_apply_matrix(TransInfo *t, float mat[4][4])
 {
   if (t->mode_info && t->mode_info->transform_matrix_fn) {

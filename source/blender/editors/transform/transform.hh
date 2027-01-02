@@ -15,7 +15,6 @@
 #include "ED_numinput.hh"
 #include "ED_transform.hh"
 
-#include "DNA_curve_enums.h"
 #include "DNA_listBase.h"
 #include "DNA_windowmanager_enums.h"
 
@@ -118,7 +117,7 @@ ENUM_OPERATORS(eTContext)
 
 /** #TransInfo.flag */
 enum eTFlag {
-  /** \note We could remove 'T_EDIT' and use 'obedit_type', for now ensure they're in sync. */
+  /** Transform data is in edit mode. */
   T_EDIT = 1 << 0,
   /** Transform points, having no rotation/scale. */
   T_POINTS = 1 << 1,
@@ -335,11 +334,6 @@ enum {
   TD_NO_EXT = 1 << 6,
   /** Don't transform this data. */
   TD_SKIP = 1 << 7,
-  /**
-   * If this is a bezier triple, we need to restore the handles,
-   * if this is set #TransData.hdata needs freeing.
-   */
-  TD_BEZTRIPLE = 1 << 8,
   /** When this is set, don't apply translation changes to this element. */
   TD_NO_LOC = 1 << 9,
   /** For Graph Editor auto-snap, indicates that point should not undergo auto-snapping. */
@@ -472,15 +466,6 @@ struct TransData2D {
   float ih1[2], ih2[2];
 };
 
-/**
- * Used to store 2 handles for each #TransData in case the other handle wasn't selected.
- * Also to unset temporary flags.
- */
-struct TransDataCurveHandleFlags {
-  eBezTriple_Handle ih1, ih2;
-  eBezTriple_Handle *h1, *h2;
-};
-
 struct TransData : public TransDataBasic {
   /** Distance needed to affect element (for Proportional Editing). */
   float dist;
@@ -496,8 +481,6 @@ struct TransData : public TransDataBasic {
   float axismtx[3][3];
   /** For objects/bones, the first constraint in its constraint stack. */
   bConstraint *con;
-  /** For curves, stores handle flags for modification/cancel. */
-  TransDataCurveHandleFlags *hdata;
   /** If set, copy of Object or #bPoseChannel protection. */
   short protectflag;
 };
@@ -810,8 +793,6 @@ struct TransInfo {
   short around;
   /** Space-type where transforming is. */
   char spacetype;
-  /** Type of active object being edited. */
-  short obedit_type;
 
   /** Translation, to show for widget. */
   float vec[3];
@@ -1034,12 +1015,10 @@ void transform_data_ext_rotate(TransData *td,
                                float mat[3][3],
                                bool use_drot);
 
-Object *transform_object_deform_pose_armature_get(const TransInfo *t, Object *ob);
 
 void freeCustomNormalArray(TransInfo *t, TransDataContainer *tc, TransCustomData *custom_data);
 
 /* TODO: move to: `transform_query.c`. */
-bool checkUseAxisMatrix(TransInfo *t);
 
 /** Converts 2D mouse movement to a normalized 3D direction in world space. */
 

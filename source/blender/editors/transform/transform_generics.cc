@@ -23,9 +23,6 @@
 #include "RNA_access.hh"
 
 #include "BKE_context.hh"
-#include "BKE_layer.hh"
-#include "BKE_modifier.hh"
-#include "BKE_screen.hh"
 
 
 #include "ED_screen.hh"
@@ -92,7 +89,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
   t->flag = eTFlag(0);
 
-  t->obedit_type = -1;
 
   /* Many kinds of transform only use a single handle. */
   if (t->data_container == nullptr) {
@@ -239,15 +235,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
       t->flag |= T_AUTOMERGE | T_AUTOSPLIT;
     }
   }
-  else if (t->obedit_type == OB_MESH) {
-    char automerge = t->scene->toolsettings->automerge;
-    if (automerge & AUTO_MERGE) {
-      t->flag |= T_AUTOMERGE;
-      if (automerge & AUTO_MERGE_AND_SPLIT) {
-        t->flag |= T_AUTOSPLIT;
-      }
-    }
-  }
 
   if (op && (prop = RNA_struct_find_property(op->ptr, "use_duplicated_keyframes")) &&
       RNA_property_is_set(op->ptr, prop))
@@ -346,14 +333,6 @@ void postTrans(bContext *C, TransInfo *t)
   if (t->data_len_all != 0) {
     FOREACH_TRANS_DATA_CONTAINER (t, tc) {
       /* Free data malloced per trans-data. */
-      if (ELEM(t->obedit_type, OB_CURVES_LEGACY, OB_SURF) || (t->spacetype == SPACE_GRAPH)) {
-        TransData *td = tc->data;
-        for (int a = 0; a < tc->data_len; a++, td++) {
-          if (td->flag & TD_BEZTRIPLE) {
-            MEM_delete(td->hdata);
-          }
-        }
-      }
       MEM_delete(tc->data);
 
       MEM_SAFE_DELETE(tc->data_mirror);
@@ -396,10 +375,6 @@ static void restoreElement(TransData *td)
 {
   transdata_restore_basic(static_cast<TransDataBasic *>(td));
 
-  if (td->flag & TD_BEZTRIPLE) {
-    *(td->hdata->h1) = td->hdata->ih1;
-    *(td->hdata->h2) = td->hdata->ih2;
-  }
 }
 
 void restoreTransObjects(TransInfo *t)
@@ -779,25 +754,5 @@ void transform_data_ext_rotate(TransData *td,
   }
 }
 
-Object *transform_object_deform_pose_armature_get(const TransInfo *t, Object *ob)
-{
-  if (!(ob->mode & OB_MODE_ALL_WEIGHT_PAINT)) {
-    return nullptr;
-  }
-  /* Important that ob_armature can be set even when its not selected #23412.
-   * Lines below just check is also visible. */
-  Object *ob_armature = BKE_modifiers_is_deformed_by_armature(ob);
-  if (ob_armature && ob_armature->mode & OB_MODE_POSE) {
-    BKE_view_layer_synced_ensure(*t->bmain, t->scene, t->view_layer);
-    Base *base_arm = BKE_view_layer_base_find(t->view_layer, ob_armature);
-    if (base_arm) {
-      View3D *v3d = static_cast<View3D *>(t->view);
-      if (BASE_VISIBLE(v3d, base_arm)) {
-        return ob_armature;
-      }
-    }
-  }
-  return nullptr;
-}
 
 }  // namespace blender::ed::transform
