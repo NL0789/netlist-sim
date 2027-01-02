@@ -76,167 +76,6 @@ const EnumPropertyItem rna_enum_transform_mode_type_items[] = {
 
 namespace ed::transform {
 
-static wmOperatorStatus select_orientation_exec(bContext *C, wmOperator *op)
-{
-  Scene *scene = CTX_data_scene(C);
-
-  int orientation = RNA_enum_get(op->ptr, "orientation");
-
-  BKE_scene_orientation_slot_set_index(&scene->orientation_slots[SCE_ORIENT_DEFAULT], orientation);
-
-  WM_event_add_notifier(C, NC_SCENE | ND_TOOLSETTINGS, nullptr);
-  WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
-
-  wmMsgBus *mbus = CTX_wm_message_bus(C);
-  WM_msg_publish_rna_prop(mbus, &scene->id, scene, TransformOrientationSlot, type);
-
-  return OPERATOR_FINISHED;
-}
-
-static wmOperatorStatus select_orientation_invoke(bContext *C,
-                                                  wmOperator * /*op*/,
-                                                  const wmEvent * /*event*/)
-{
-  ui::PopupMenu *pup = ui::popup_menu_begin(C, IFACE_("Orientation"), ICON_NONE);
-  ui::Layout &layout = *ui::popup_menu_layout(pup);
-  layout.op_enum("TRANSFORM_OT_select_orientation", "orientation");
-  popup_menu_end(C, pup);
-
-  return OPERATOR_INTERFACE;
-}
-
-static void TRANSFORM_OT_select_orientation(wmOperatorType *ot)
-{
-  PropertyRNA *prop;
-
-  /* Identifiers. */
-  ot->name = "Select Orientation";
-  ot->description = "Select transformation orientation";
-  ot->idname = "TRANSFORM_OT_select_orientation";
-  ot->flag = OPTYPE_UNDO;
-
-  /* API callbacks. */
-  ot->invoke = select_orientation_invoke;
-  ot->exec = select_orientation_exec;
-  ot->poll = ED_operator_view3d_active;
-
-  prop = RNA_def_property(ot->srna, "orientation", PROP_ENUM, PROP_NONE);
-  RNA_def_property_ui_text(prop, "Orientation", "Transformation orientation");
-  RNA_def_enum_funcs(prop, rna_TransformOrientation_itemf);
-}
-
-static wmOperatorStatus delete_orientation_exec(bContext *C, wmOperator * /*op*/)
-{
-  Scene *scene = CTX_data_scene(C);
-  BIF_removeTransformOrientationIndex(C,
-                                      scene->orientation_slots[SCE_ORIENT_DEFAULT].index_custom);
-
-  WM_event_add_notifier(C, NC_SCENE | NA_EDITED, scene);
-
-  wmMsgBus *mbus = CTX_wm_message_bus(C);
-  WM_msg_publish_rna_prop(mbus, &scene->id, scene, Scene, transform_orientation_slots);
-
-  return OPERATOR_FINISHED;
-}
-
-static wmOperatorStatus delete_orientation_invoke(bContext *C,
-                                                  wmOperator *op,
-                                                  const wmEvent * /*event*/)
-{
-  return delete_orientation_exec(C, op);
-}
-
-static bool delete_orientation_poll(bContext *C)
-{
-  if (ED_operator_areaactive(C) == 0) {
-    return false;
-  }
-
-  Scene *scene = CTX_data_scene(C);
-  return ((scene->orientation_slots[SCE_ORIENT_DEFAULT].type >= V3D_ORIENT_CUSTOM) &&
-          (scene->orientation_slots[SCE_ORIENT_DEFAULT].index_custom != -1));
-}
-
-static void TRANSFORM_OT_delete_orientation(wmOperatorType *ot)
-{
-  /* Identifiers. */
-  ot->name = "Delete Orientation";
-  ot->description = "Delete transformation orientation";
-  ot->idname = "TRANSFORM_OT_delete_orientation";
-  ot->flag = OPTYPE_UNDO;
-
-  /* API callbacks. */
-  ot->invoke = delete_orientation_invoke;
-  ot->exec = delete_orientation_exec;
-  ot->poll = delete_orientation_poll;
-}
-
-static wmOperatorStatus create_orientation_exec(bContext *C, wmOperator *op)
-{
-  char name[MAX_NAME];
-  const bool use = RNA_boolean_get(op->ptr, "use");
-  const bool overwrite = RNA_boolean_get(op->ptr, "overwrite");
-  const bool use_view = RNA_boolean_get(op->ptr, "use_view");
-  View3D *v3d = CTX_wm_view3d(C);
-  Scene *scene = CTX_data_scene(C);
-
-  RNA_string_get(op->ptr, "name", name);
-
-  if (use && !v3d) {
-    BKE_report(op->reports,
-               RPT_ERROR,
-               "Create Orientation's 'use' parameter only valid in a 3DView context");
-    return OPERATOR_CANCELLED;
-  }
-
-  if (!BIF_createTransformOrientation(C, op->reports, name, use_view, use, overwrite)) {
-    BKE_report(op->reports, RPT_ERROR, "Unable to create orientation");
-    return OPERATOR_CANCELLED;
-  }
-
-  if (use) {
-    wmMsgBus *mbus = CTX_wm_message_bus(C);
-    WM_msg_publish_rna_prop(mbus, &scene->id, scene, Scene, transform_orientation_slots);
-    WM_event_add_notifier(C, NC_SCENE | NA_EDITED, scene);
-  }
-
-  WM_event_add_notifier(C, NC_SPACE | ND_SPACE_VIEW3D, nullptr);
-
-  return OPERATOR_FINISHED;
-}
-
-static void TRANSFORM_OT_create_orientation(wmOperatorType *ot)
-{
-  /* Identifiers. */
-  ot->name = "Create Orientation";
-  ot->description = "Create transformation orientation from selection";
-  ot->idname = "TRANSFORM_OT_create_orientation";
-  ot->flag = OPTYPE_REGISTER | OPTYPE_UNDO;
-
-  /* API callbacks. */
-  ot->exec = create_orientation_exec;
-  ot->poll = ED_operator_areaactive;
-
-  RNA_def_string(
-      ot->srna, "name", nullptr, MAX_NAME, "Name", "Name of the new custom orientation");
-  RNA_def_boolean(
-      ot->srna,
-      "use_view",
-      false,
-      "Use View",
-      "Use the current view instead of the active object to create the new orientation");
-
-  WM_operatortype_props_advanced_begin(ot);
-
-  RNA_def_boolean(
-      ot->srna, "use", false, "Use After Creation", "Select orientation after its creation");
-  RNA_def_boolean(ot->srna,
-                  "overwrite",
-                  false,
-                  "Overwrite Previous",
-                  "Overwrite previously created orientation with same name");
-}
-
 #ifdef USE_LOOPSLIDE_HACK
 /**
  * Special hack for #MESH_OT_loopcut_slide so we get back to the selection mode
@@ -444,31 +283,6 @@ static bool transform_poll_property(const bContext *C, wmOperator *op, const Pro
 {
   const char *prop_id = RNA_property_identifier(prop);
 
-  /* Orientation/Constraints. */
-  if (STRPREFIX(prop_id, "constraint")) {
-    /* Hide orientation axis if no constraints are set, since it won't be used. */
-    PropertyRNA *prop_con = RNA_struct_find_property(op->ptr, "orient_type");
-    if (!ELEM(prop_con, nullptr, prop)) {
-
-      /* Special case: show constraint axis if we don't have values,
-       * needed for mirror operator. */
-      if (STREQ(prop_id, "constraint_axis") &&
-          (RNA_struct_find_property(op->ptr, "value") == nullptr))
-      {
-        return true;
-      }
-
-      return false;
-    }
-    return true;
-  }
-
-  /* Orientation Axis. */
-  if (STREQ(prop_id, "orient_axis")) {
-    eTfmMode mode = eTfmMode(transformops_mode(op));
-    return mode != TFM_ALIGN;
-  }
-
   /* Proportional Editing. */
   if (STRPREFIX(prop_id, "proportional") || STRPREFIX(prop_id, "use_proportional")) {
     ScrArea *area = CTX_wm_area(C);
@@ -514,40 +328,6 @@ static bool transform_poll_property(const bContext *C, wmOperator *op, const Pro
 void properties_register(wmOperatorType *ot, int flags)
 {
   PropertyRNA *prop;
-
-  if (flags & P_ORIENT_AXIS) {
-    prop = RNA_def_property(ot->srna, "orient_axis", PROP_ENUM, PROP_NONE);
-    RNA_def_property_ui_text(prop, "Axis", "");
-    RNA_def_property_enum_default(prop, 2);
-    RNA_def_property_enum_items(prop, rna_enum_axis_xyz_items);
-    RNA_def_property_flag(prop, PROP_SKIP_SAVE);
-  }
-  if (flags & P_ORIENT_AXIS_ORTHO) {
-    prop = RNA_def_property(ot->srna, "orient_axis_ortho", PROP_ENUM, PROP_NONE);
-    RNA_def_property_ui_text(prop, "Axis Ortho", "");
-    RNA_def_property_enum_default(prop, 0);
-    RNA_def_property_enum_items(prop, rna_enum_axis_xyz_items);
-    RNA_def_property_flag(prop, PROP_SKIP_SAVE);
-  }
-
-  if (flags & P_ORIENT_MATRIX) {
-    prop = RNA_def_property(ot->srna, "orient_type", PROP_ENUM, PROP_NONE);
-    RNA_def_property_ui_text(prop, "Orientation", "Transformation orientation");
-    RNA_def_enum_funcs(prop, rna_TransformOrientation_itemf);
-
-    /* Set by 'orient_type' or gizmo which acts on non-standard orientation. */
-    prop = RNA_def_float_matrix(
-        ot->srna, "orient_matrix", 3, 3, nullptr, 0.0f, 0.0f, "Matrix", "", 0.0f, 0.0f);
-    RNA_def_property_flag(prop, PROP_HIDDEN | PROP_SKIP_SAVE);
-
-    /* Only use 'orient_matrix' when 'orient_matrix_type == orient_type',
-     * this allows us to reuse the orientation set by a gizmo for eg, without disabling the ability
-     * to switch over to other orientations. */
-    prop = RNA_def_property(ot->srna, "orient_matrix_type", PROP_ENUM, PROP_NONE);
-    RNA_def_property_ui_text(prop, "Matrix Orientation", "");
-    RNA_def_enum_funcs(prop, rna_TransformOrientation_itemf);
-    RNA_def_property_flag(prop, PROP_HIDDEN);
-  }
 
   if (flags & P_CONSTRAINT) {
     RNA_def_boolean_vector(ot->srna, "constraint_axis", 3, nullptr, "Constraint Axis", "");
@@ -746,7 +526,7 @@ static void TRANSFORM_OT_translate(wmOperatorType *ot)
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot,
-                      P_ORIENT_MATRIX | P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR | P_ALIGN_SNAP |
+                      P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR | P_ALIGN_SNAP |
                           P_OPTIONS | P_GPENCIL_EDIT | P_CURSOR_EDIT | P_VIEW2D_EDGE_PAN |
                           P_POST_TRANSFORM | P_TRANSLATE_ORIGIN);
 }
@@ -786,7 +566,7 @@ static void TRANSFORM_OT_resize(wmOperatorType *ot)
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot,
-                      P_ORIENT_MATRIX | P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR | P_GEO_SNAP |
+                      P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR | P_GEO_SNAP |
                           P_OPTIONS | P_GPENCIL_EDIT | P_CENTER);
 }
 
@@ -812,7 +592,7 @@ static void TRANSFORM_OT_skin_resize(wmOperatorType *ot)
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot,
-                      P_ORIENT_MATRIX | P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR | P_GEO_SNAP |
+                      P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR | P_GEO_SNAP |
                           P_OPTIONS | P_NO_TEXSPACE);
 }
 
@@ -863,7 +643,7 @@ static void TRANSFORM_OT_rotate(wmOperatorType *ot)
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot,
-                      P_ORIENT_AXIS | P_ORIENT_MATRIX | P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR |
+                      P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR |
                           P_GEO_SNAP | P_GPENCIL_EDIT | P_CENTER);
 }
 
@@ -967,7 +747,7 @@ static void TRANSFORM_OT_shear(wmOperatorType *ot)
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot,
-                      P_ORIENT_AXIS | P_ORIENT_AXIS_ORTHO | P_ORIENT_MATRIX | P_PROPORTIONAL |
+                      P_PROPORTIONAL |
                           P_MIRROR | P_SNAP | P_GPENCIL_EDIT);
 }
 
@@ -1062,7 +842,7 @@ static void TRANSFORM_OT_mirror(wmOperatorType *ot)
   ot->poll = ED_operator_active_screen_and_scene;
   ot->poll_property = transform_poll_property;
 
-  properties_register(ot, P_ORIENT_MATRIX | P_CONSTRAINT | P_GPENCIL_EDIT | P_CENTER);
+  properties_register(ot, P_CONSTRAINT | P_GPENCIL_EDIT | P_CENTER);
 }
 
 static void TRANSFORM_OT_bbone_resize(wmOperatorType *ot)
@@ -1086,7 +866,7 @@ static void TRANSFORM_OT_bbone_resize(wmOperatorType *ot)
 
   WM_operatortype_props_advanced_begin(ot);
 
-  properties_register(ot, P_ORIENT_MATRIX | P_CONSTRAINT | P_MIRROR);
+  properties_register(ot, P_CONSTRAINT | P_MIRROR);
 }
 
 static void TRANSFORM_OT_edge_slide(wmOperatorType *ot)
@@ -1264,7 +1044,7 @@ static void TRANSFORM_OT_rotate_normal(wmOperatorType *ot)
   RNA_def_float_rotation(
       ot->srna, "value", 0, nullptr, -FLT_MAX, FLT_MAX, "Angle", "", -M_PI * 2, M_PI * 2);
 
-  properties_register(ot, P_ORIENT_AXIS | P_ORIENT_MATRIX | P_CONSTRAINT | P_MIRROR);
+  properties_register(ot, P_CONSTRAINT | P_MIRROR);
 }
 
 static void TRANSFORM_OT_transform(wmOperatorType *ot)
@@ -1295,7 +1075,7 @@ static void TRANSFORM_OT_transform(wmOperatorType *ot)
   WM_operatortype_props_advanced_begin(ot);
 
   properties_register(ot,
-                      P_ORIENT_AXIS | P_ORIENT_MATRIX | P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR |
+                      P_CONSTRAINT | P_PROPORTIONAL | P_MIRROR |
                           P_ALIGN_SNAP | P_GPENCIL_EDIT | P_CENTER | P_POST_TRANSFORM | P_OPTIONS);
 }
 
@@ -1309,9 +1089,6 @@ void transform_operatortypes()
 
   WM_operatortype_append(TRANSFORM_OT_transform);
 
-  WM_operatortype_append(TRANSFORM_OT_select_orientation);
-  WM_operatortype_append(TRANSFORM_OT_create_orientation);
-  WM_operatortype_append(TRANSFORM_OT_delete_orientation);
 
 }
 
