@@ -20,7 +20,6 @@ set(SRC
   transform_draw_cursors.cc
   transform_generics.cc
   transform_input.cc
-  transform_mode.cc
   transform_mode_translate.cc
   transform_ops.cc
   transform_snap.cc

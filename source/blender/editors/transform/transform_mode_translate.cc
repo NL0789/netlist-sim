@@ -386,4 +386,15 @@ TransModeInfo TransMode_translate = {
     /*snap_apply_fn*/ ApplySnapTranslation,
 };
 
+void transform_mode_init(TransInfo *t, wmOperator *op, const int mode)
+{
+  t->mode = eTfmMode(mode);
+  t->mode_info = mode == TFM_TRANSLATION ? &TransMode_translate : nullptr;
+
+  if (t->mode_info) {
+    t->flag |= eTFlag(t->mode_info->flags);
+    t->mode_info->init_fn(t, op);
+  }
+}
+
 }  // namespace blender::ed::transform

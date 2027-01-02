@@ -37,7 +37,7 @@ struct TransModeInfo {
 
 };
 
-/* `transform_mode.cc` */
+/* Mode initialization. */
 
 void transform_mode_init(TransInfo *t, wmOperator *op, int mode);
 

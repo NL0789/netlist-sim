@@ -232,51 +232,17 @@ enum eTHelpline {
 enum {
   TFM_MODAL_CANCEL = 1,
   TFM_MODAL_CONFIRM = 2,
-  TFM_MODAL_TRANSLATE = 3,
-  TFM_MODAL_ROTATE = 4,
-  TFM_MODAL_RESIZE = 5,
   TFM_MODAL_SNAP_INV_ON = 6,
   TFM_MODAL_SNAP_INV_OFF = 7,
   TFM_MODAL_SNAP_TOGGLE = 8,
   TFM_MODAL_AXIS_X = 9,
   TFM_MODAL_AXIS_Y = 10,
-  TFM_MODAL_AXIS_Z = 11,
-  TFM_MODAL_PLANE_X = 12,
-  TFM_MODAL_PLANE_Y = 13,
-  TFM_MODAL_PLANE_Z = 14,
   TFM_MODAL_CONS_OFF = 15,
-  TFM_MODAL_ADD_SNAP = 16,
-  TFM_MODAL_REMOVE_SNAP = 17,
-
-  /* 18 and 19 used by number-input, defined in `ED_numinput.hh`. */
-  // NUM_MODAL_INCREMENT_UP = 18,
-  // NUM_MODAL_INCREMENT_DOWN = 19,
-
-  TFM_MODAL_AUTOIK_LEN_INC = 22,
-  TFM_MODAL_AUTOIK_LEN_DEC = 23,
-
   TFM_MODAL_NODE_ATTACH_ON = 24,
   TFM_MODAL_NODE_ATTACH_OFF = 25,
-
-  /** For analog input, like trackpad. */
-  /** Node editor insert offset (also called auto-offset) direction toggle. */
   TFM_MODAL_INSERTOFS_TOGGLE_DIR = 27,
-
-  TFM_MODAL_AUTOCONSTRAINT = 28,
-  TFM_MODAL_AUTOCONSTRAINTPLANE = 29,
-
   TFM_MODAL_PRECISION = 30,
-
-  TFM_MODAL_VERT_EDGE_SLIDE = 31,
-  TFM_MODAL_TRACKBALL = 32,
-  TFM_MODAL_ROTATE_NORMALS = 33,
-
-  /* 34 and 35 reserved: the Netlist profile removes edit snap-source mode. */
-
-  TFM_MODAL_PASSTHROUGH_NAVIGATE = 36,
-
   TFM_MODAL_NODE_FRAME = 37,
-
 };
 
 /** \} */

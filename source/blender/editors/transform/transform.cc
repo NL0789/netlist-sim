@@ -179,13 +179,6 @@ static bool transform_modal_item_poll(const wmOperator *op, int value)
       }
       break;
     }
-    case TFM_MODAL_TRANSLATE:
-    case TFM_MODAL_ROTATE:
-    case TFM_MODAL_RESIZE:
-    case TFM_MODAL_VERT_EDGE_SLIDE:
-    case TFM_MODAL_TRACKBALL:
-    case TFM_MODAL_ROTATE_NORMALS:
-      return false;
   }
   return true;
 }
@@ -218,83 +211,6 @@ wmKeyMap *transform_modal_keymap(wmKeyConfig *keyconf)
   wmKeyMap *keymap = WM_modalkeymap_ensure(keyconf, "Transform Modal Map", modal_items);
   keymap->poll_modal_item = transform_modal_item_poll;
 
-  /* Default modal map values:
-   *
-   * \code{.c}
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = EVT_RETKEY,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_ANY,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_CONFIRM);
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = EVT_ESCKEY,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_ANY,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_CANCEL);
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = EVT_PAGEUPKEY,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_ANY,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_AUTOIK_LEN_INC);
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = EVT_PAGEDOWNKEY,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_ANY,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_AUTOIK_LEN_DEC);
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = EVT_GKEY,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_ANY,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_TRANSLATE);
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = EVT_RKEY,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_ANY,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_ROTATE);
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = EVT_SKEY,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_ANY,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_RESIZE);
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = MIDDLEMOUSE,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_ANY,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_AUTOCONSTRAINT);
-   * WM_modalkeymap_add_item(keymap,
-   *                         &(const KeyMapItem_Params){
-   *                             .type = MIDDLEMOUSE,
-   *                             .value = KM_PRESS,
-   *                             .modifier = KM_SHIFT,
-   *                             .direction = KM_ANY,
-   *                         },
-   *                         TFM_MODAL_AUTOCONSTRAINTPLANE);
-   * \endcode
-   */
 
   return keymap;
 }
@@ -376,14 +292,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
         break;
       case TFM_MODAL_CONFIRM:
         t->state = TRANS_CONFIRM;
-        break;
-      case TFM_MODAL_TRANSLATE:
-      case TFM_MODAL_ROTATE:
-      case TFM_MODAL_RESIZE:
-      case TFM_MODAL_TRACKBALL:
-      case TFM_MODAL_ROTATE_NORMALS:
-      case TFM_MODAL_VERT_EDGE_SLIDE:
-        /* The Netlist editor supports translation only. */
         break;
       case TFM_MODAL_SNAP_INV_ON:
         if (!(t->modifiers & MOD_SNAP_INVERT)) {
