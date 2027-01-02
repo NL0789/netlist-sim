@@ -52,8 +52,6 @@ struct TransModeInfo {
   float (*snap_distance_fn)(TransInfo *t, const float p1[3], const float p2[3]);
   void (*snap_apply_fn)(TransInfo *, float *);
 
-  /** Custom drawing. */
-  void (*draw_fn)(TransInfo *);
 };
 
 /* Header of #TransDataEdgeSlideVert, #TransDataEdgeSlideEdge. */

@@ -246,15 +246,7 @@ static void translate_snap_increment_init(const TransInfo *t)
   }
 
   TranslateCustomData *custom_data = static_cast<TranslateCustomData *>(t->custom.mode.data);
-  if (t->around == V3D_AROUND_CURSOR) {
-    /* Use a fallback for cursor selection,
-     * this isn't useful as a global center for absolute grid snapping
-     * since its not based on the position of the selection. */
-    tranform_snap_target_median_calc(t, custom_data->snap_target_grid);
-  }
-  else {
-    custom_data->snap_target_grid = t->center_global;
-  }
+  custom_data->snap_target_grid = t->center_global;
 }
 
 static bool translate_snap_increment(const TransInfo *t, float *r_val)
@@ -408,7 +400,6 @@ TransModeInfo TransMode_translate = {
     /*handle_event_fn*/ nullptr,
     /*snap_distance_fn*/ transform_snap_distance_len_squared_fn,
     /*snap_apply_fn*/ ApplySnapTranslation,
-    /*draw_fn*/ nullptr,
 };
 
 }  // namespace blender::ed::transform

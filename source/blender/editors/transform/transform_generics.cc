@@ -59,11 +59,6 @@ static void *t_view_get(TransInfo *t)
   return nullptr;
 }
 
-static int t_around_get(TransInfo * /*t*/)
-{
-  return V3D_AROUND_CENTER_BOUNDS;
-}
-
 void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *event)
 {
   Main *bmain = CTX_data_main(C);
@@ -149,7 +144,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   }
 
   t->view = t_view_get(t);
-  t->around = t_around_get(t);
 
   bool t_values_set_is_array = false;
 
@@ -266,7 +260,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     }
   }
 
-  setTransformViewMatrices(t);
   calculateCenter2D(t);
   calculateCenterLocal(t, t->center_global);
   initNumInput(&t->num);
@@ -309,12 +302,6 @@ void freeTransCustomDataForMode(TransInfo *t)
 
 void postTrans(bContext *C, TransInfo *t)
 {
-  if (t->draw_handle_view) {
-    ED_region_draw_cb_exit(t->region->runtime->type, t->draw_handle_view);
-  }
-  if (t->draw_handle_pixel) {
-    ED_region_draw_cb_exit(t->region->runtime->type, t->draw_handle_pixel);
-  }
   if (t->draw_handle_cursor) {
     WM_paint_cursor_end(static_cast<wmPaintCursor *>(t->draw_handle_cursor));
   }

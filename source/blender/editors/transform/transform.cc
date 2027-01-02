@@ -55,15 +55,6 @@ namespace blender::ed::transform {
 
 /* ************************** SPACE DEPENDENT CODE **************************** */
 
-void setTransformViewMatrices(TransInfo * /*t*/)
-{
-  unit_m4(t->viewmat);
-  unit_m4(t->viewinv);
-  unit_m4(t->persmat);
-  unit_m4(t->persinv);
-  t->persp = RV3D_ORTHO;
-}
-
 void setTransformViewAspect(TransInfo * /*t*/, float r_aspect[3])
 {
   copy_v3_fl(r_aspect, 1.0f);
@@ -103,7 +94,7 @@ void projectFloatViewCenterFallback(TransInfo *t, float adr[2])
 void projectIntViewEx(TransInfo *t,
                       const float vec[3],
                       int adr[2],
-                      const eV3DProjTest /*flag*/)
+                      const int /*flag*/)
 {
   if (t->spacetype == SPACE_NODE && t->view) {
     ui::view2d_view_to_region(
@@ -116,13 +107,13 @@ void projectIntViewEx(TransInfo *t,
 
 void projectIntView(TransInfo *t, const float vec[3], int adr[2])
 {
-  projectIntViewEx(t, vec, adr, V3D_PROJ_TEST_NOP);
+  projectIntViewEx(t, vec, adr, 0);
 }
 
 void projectFloatViewEx(TransInfo *t,
                         const float vec[3],
                         float adr[2],
-                        const eV3DProjTest flag)
+                        const int flag)
 {
   int int_adr[2];
   projectIntViewEx(t, vec, int_adr, flag);
@@ -132,7 +123,7 @@ void projectFloatViewEx(TransInfo *t,
 
 void projectFloatView(TransInfo *t, const float vec[3], float adr[2])
 {
-  projectFloatViewEx(t, vec, adr, V3D_PROJ_TEST_NOP);
+  projectFloatViewEx(t, vec, adr, 0);
 }
 
 void applyAspectRatio(TransInfo * /*t*/, float /*vec*/[2]) {}
@@ -594,7 +585,7 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
   return OPERATOR_PASS_THROUGH;
 }
 
-bool calculateTransformCenter(bContext *C, int centerMode, float cent3d[3], float cent2d[2])
+bool calculateTransformCenter(bContext *C, int /*centerMode*/, float cent3d[3], float cent2d[2])
 {
   TransInfo *t = MEM_new_zeroed<TransInfo>("TransInfo data");
   bool success;
@@ -610,12 +601,8 @@ bool calculateTransformCenter(bContext *C, int centerMode, float cent3d[3], floa
 
   initTransInfo(C, t, nullptr, nullptr);
 
-  /* Avoid doing connectivity lookups (when V3D_AROUND_LOCAL_ORIGINS is set). */
-  t->around = V3D_AROUND_CENTER_BOUNDS;
-
   create_trans_data(C, t); /* Make TransData structs from selection. */
 
-  t->around = centerMode; /* Override user-defined mode. */
 
   if (t->data_len_all == 0) {
     success = false;
@@ -643,24 +630,6 @@ bool calculateTransformCenter(bContext *C, int centerMode, float cent3d[3], floa
   MEM_delete(t);
 
   return success;
-}
-
-static bool transinfo_show_overlay(TransInfo *t, ARegion *region)
-{
-  return t->spacetype == SPACE_NODE && region == t->region;
-}
-
-static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg)
-{
-  TransInfo *t = static_cast<TransInfo *>(arg);
-
-  if (!transinfo_show_overlay(t, region)) {
-    return;
-  }
-
-  if (region == t->region && t->mode_info && t->mode_info->draw_fn) {
-    t->mode_info->draw_fn(t);
-  }
 }
 
 /**
@@ -777,8 +746,6 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   initTransInfo(C, t, op, event);
 
   if (!G.background && t->spacetype == SPACE_NODE) {
-    t->draw_handle_view = ED_region_draw_cb_activate(
-        t->region->runtime->type, drawTransformView, t, REGION_DRAW_POST_VIEW);
     t->draw_handle_cursor = WM_paint_cursor_activate(
         SPACE_TYPE_ANY, RGN_TYPE_ANY, transform_draw_cursor_poll, transform_draw_cursor_draw, t);
   }
@@ -970,15 +937,5 @@ void transform_final_value_get(const TransInfo *t, float *value, const int value
   memcpy(value, t->values_final, sizeof(float) * value_num);
 }
 
-void view_vector_calc(const TransInfo *t, const float focus[3], float r_vec[3])
-{
-  if (t->persp != RV3D_ORTHO) {
-    sub_v3_v3v3(r_vec, t->viewinv[3], focus);
-  }
-  else {
-    copy_v3_v3(r_vec, t->viewinv[2]);
-  }
-  normalize_v3(r_vec);
-}
 
 }  // namespace blender::ed::transform

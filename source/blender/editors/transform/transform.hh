@@ -763,15 +763,6 @@ struct TransInfo {
   /** Mouse side of the current frame, 'L', 'R' or 'B'. */
   char frame_side;
 
-  /** Copy from #RegionView3D, prevents feedback. */
-  float viewmat[4][4];
-  /** And to make sure we don't have to. */
-  float viewinv[4][4];
-  /** Access #RegionView3D from other space types. */
-  float persmat[4][4];
-  float persinv[4][4];
-  short persp;
-  short around;
   /** Space-type where transforming is. */
   char spacetype;
 
@@ -783,8 +774,6 @@ struct TransInfo {
   /** Orientation matrix of the current space. */
   float spacemtx[3][3];
   float spacemtx_inv[3][3];
-  /** Name of the current space. */
-  char spacename[/*MAX_NAME*/ 64];
 
   /*************** NEW STUFF *********************/
   /** Event type used to launch transform. */
@@ -831,10 +820,8 @@ struct TransInfo {
   ReportList *reports;
   /** Current mouse position. */
   float2 mval;
-  /** Use for 3d view. */
+  /** Current View2D zoom factor. */
   float zfac;
-  void *draw_handle_view;
-  void *draw_handle_pixel;
   void *draw_handle_cursor;
 
   /** Currently only used for random curve of proportional editing. */
@@ -868,7 +855,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
 void transformApply(bContext *C, TransInfo *t);
 wmOperatorStatus transformEnd(bContext *C, TransInfo *t);
 
-void setTransformViewMatrices(TransInfo *t);
 void setTransformViewAspect(TransInfo *t, float r_aspect[3]);
 void convertViewVec(TransInfo *t, float r_vec[3], double dx, double dy);
 /**
@@ -893,7 +879,6 @@ wmKeyMap *transform_modal_keymap(wmKeyConfig *keyconf);
  */
 bool transform_apply_matrix(TransInfo *t, float mat[4][4]);
 void transform_final_value_get(const TransInfo *t, float *value, int value_num);
-void view_vector_calc(const TransInfo *t, const float focus[3], float r_vec[3]);
 
 /** \} */
 
