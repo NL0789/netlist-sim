@@ -77,28 +77,7 @@ enum eTfmMode {
  */
 bool calculateTransformCenter(bContext *C, int centerMode, float cent3d[3], float cent2d[2]);
 
-/* to be able to add operator properties to other operators */
-
-#define P_MIRROR (1 << 0)
-#define P_MIRROR_DUMMY (P_MIRROR | (1 << 1))
-#define P_PROPORTIONAL (1 << 2)
-#define P_SNAP (1 << 6)
-#define P_GEO_SNAP (P_SNAP | (1 << 7))
-#define P_ALIGN_SNAP (P_GEO_SNAP | (1 << 8))
-#define P_CONSTRAINT (1 << 9)
-#define P_OPTIONS (1 << 10)
-#define P_CORRECT_UV (1 << 11)
-#define P_NO_DEFAULTS (1 << 12)
-#define P_NO_TEXSPACE (1 << 13)
-#define P_CENTER (1 << 14)
-#define P_GPENCIL_EDIT (1 << 15)
-#define P_CURSOR_EDIT (1 << 16)
-#define P_VIEW2D_EDGE_PAN (1 << 17)
-/* For properties performed when confirming the transformation. */
-#define P_POST_TRANSFORM (1 << 18)
-#define P_TRANSLATE_ORIGIN (1 << 19)
-
-void properties_register(wmOperatorType *ot, int flags);
+/* transform gizmos */
 
 /* transform gizmos */
 
