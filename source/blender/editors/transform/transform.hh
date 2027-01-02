@@ -1093,14 +1093,6 @@ void transformViewUpdate(TransInfo *t);
 
 /* API functions for getting center points. */
 void calculateCenterBound(TransInfo *t, float r_center[3]);
-void calculateCenterMedian(TransInfo *t, float r_center[3]);
-void calculateCenterCursor(TransInfo *t, float r_center[3]);
-void calculateCenterCursor2D(TransInfo *t, float r_center[2]);
-void calculateCenterCursorGraph2D(TransInfo *t, float r_center[2]);
-/**
- * \param select_only: only get active center from data being transformed.
- */
-bool calculateCenterActive(TransInfo *t, bool select_only, float r_center[3]);
 
 void calculatePropRatio(TransInfo *t);
 

@@ -8,7 +8,6 @@
 
 #include <algorithm>
 
-#include "DNA_brush_types.h"
 
 #include "BLI_listbase.h"
 #include "BLI_math_matrix.h"
@@ -23,21 +22,14 @@
 
 #include "RNA_access.hh"
 
-#include "BKE_brush.hh"
 #include "BKE_context.hh"
 #include "BKE_layer.hh"
-#include "BKE_mask.hh"
 #include "BKE_modifier.hh"
-#include "BKE_paint.hh"
 #include "BKE_screen.hh"
 
 
-#include "ED_clip.hh"
-#include "ED_image.hh"
-#include "ED_object.hh"
 #include "ED_screen.hh"
 #include "ED_space_api.hh"
-#include "ED_uvedit.hh"
 
 #include "WM_api.hh"
 
@@ -65,48 +57,14 @@ void resetTransRestrictions(TransInfo *t)
 
 static void *t_view_get(TransInfo *t)
 {
-  if (t->spacetype == SPACE_VIEW3D) {
-    View3D *v3d = static_cast<View3D *>(t->area->spacedata.first);
-    return static_cast<void *>(v3d);
-  }
   if (t->region) {
     return static_cast<void *>(&t->region->v2d);
   }
   return nullptr;
 }
 
-static int t_around_get(TransInfo *t)
+static int t_around_get(TransInfo * /*t*/)
 {
-  if (t->flag & T_OVERRIDE_CENTER) {
-    /* Avoid initialization of individual origins (#V3D_AROUND_LOCAL_ORIGINS). */
-    return V3D_AROUND_CENTER_BOUNDS;
-  }
-
-  ScrArea *area = t->area;
-  switch (t->spacetype) {
-    case SPACE_VIEW3D: {
-      if (t->mode == TFM_BEND) {
-        /* Bend always uses the cursor. */
-        return V3D_AROUND_CURSOR;
-      }
-      return t->settings->transform_pivot_point;
-    }
-    case SPACE_IMAGE: {
-      SpaceImage *sima = static_cast<SpaceImage *>(area->spacedata.first);
-      return sima->around;
-    }
-    case SPACE_GRAPH: {
-      SpaceGraph *sipo = static_cast<SpaceGraph *>(area->spacedata.first);
-      return sipo->around;
-    }
-    case SPACE_CLIP: {
-      SpaceClip *sclip = static_cast<SpaceClip *>(area->spacedata.first);
-      return sclip->around;
-    }
-    default:
-      break;
-  }
-
   return V3D_AROUND_CENTER_BOUNDS;
 }
 
@@ -246,69 +204,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
     if (prop_id && (prop = RNA_struct_find_property(op->ptr, prop_id))) {
       SET_FLAG_FROM_TEST(t->flag, RNA_property_boolean_get(op->ptr, prop), T_ALT_TRANSFORM);
-    }
-  }
-
-  if (t->spacetype == SPACE_VIEW3D) {
-    bScreen *animscreen = ED_screen_animation_playing(CTX_wm_manager(C));
-
-    t->animtimer = (animscreen) ? animscreen->animtimer : nullptr;
-
-    if (t->scene->toolsettings->transform_flag & SCE_XFORM_AXIS_ALIGN) {
-      t->flag |= T_V3D_ALIGN;
-    }
-
-    if ((object_mode & OB_MODE_ALL_PAINT) ||
-        (object_mode & (OB_MODE_SCULPT_CURVES | OB_MODE_SCULPT_GREASE_PENCIL)))
-    {
-      Paint *paint = BKE_paint_get_active_from_context(C);
-      Brush *brush = (paint) ? BKE_paint_brush(paint) : nullptr;
-      if (brush && (brush->stroke_method == BRUSH_STROKE_CURVE)) {
-        t->options |= CTX_PAINT_CURVE;
-      }
-    }
-
-    /* Initialize UV transform from. */
-    if (op && (prop = RNA_struct_find_property(op->ptr, "correct_uv"))) {
-      if (RNA_property_is_set(op->ptr, prop)) {
-        if (RNA_property_boolean_get(op->ptr, prop)) {
-          t->settings->uvcalc_flag |= UVCALC_TRANSFORM_CORRECT_SLIDE;
-        }
-        else {
-          t->settings->uvcalc_flag &= ~UVCALC_TRANSFORM_CORRECT_SLIDE;
-        }
-      }
-      else {
-        RNA_property_boolean_set(
-            op->ptr, prop, (t->settings->uvcalc_flag & UVCALC_TRANSFORM_CORRECT_SLIDE) != 0);
-      }
-    }
-  }
-  else if (t->spacetype == SPACE_IMAGE) {
-    SpaceImage *sima = static_cast<SpaceImage *>(area->spacedata.first);
-    BKE_view_layer_synced_ensure(*t->bmain, t->scene, t->view_layer);
-    if (ED_space_image_show_uvedit(sima, BKE_view_layer_active_object_get(t->view_layer))) {
-      /* UV transform. */
-    }
-    else if (sima->mode == SI_MODE_MASK) {
-      t->options |= CTX_MASK;
-    }
-    else if (sima->mode == SI_MODE_PAINT) {
-      Paint *paint = &sce->toolsettings->imapaint.paint;
-      Brush *brush = (paint) ? BKE_paint_brush(paint) : nullptr;
-      if (brush && (brush->stroke_method == BRUSH_STROKE_CURVE)) {
-        t->options |= CTX_PAINT_CURVE;
-      }
-    }
-    /* Image not in UV edit, nor in mask mode, can happen for some tools. */
-  }
-  else if (t->spacetype == SPACE_CLIP) {
-    SpaceClip *sclip = static_cast<SpaceClip *>(area->spacedata.first);
-    if (ED_space_clip_check_show_trackedit(sclip)) {
-      t->options |= CTX_MOVIECLIP;
-    }
-    else if (ED_space_clip_check_show_maskedit(sclip)) {
-      t->options |= CTX_MASK;
     }
   }
 
@@ -573,9 +468,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
           else if (t->spacetype == SPACE_ACTION) {
             use_prop_edit = ts->proportional_action;
           }
-          else if (t->options & CTX_MASK) {
-            use_prop_edit = ts->proportional_mask;
-          }
           else if (object_mode == OB_MODE_OBJECT) {
             /* No active object means #TransConvertType_Object [see #convert_type_get()], so use
              * tool-setting for *object*. */
@@ -761,18 +653,6 @@ void postTrans(bContext *C, TransInfo *t)
   t->data_container = nullptr;
 
 
-  if (t->spacetype == SPACE_IMAGE) {
-    if (t->options & (CTX_MASK | CTX_PAINT_CURVE)) {
-      /* Pass. */
-    }
-    else {
-      SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-      if (sima->flag & SI_LIVE_UNWRAP) {
-        ED_uvedit_live_unwrap_end(t->state == TRANS_CANCEL);
-      }
-    }
-  }
-
   if (t->mouse.data) {
     MEM_delete_void(t->mouse.data);
   }
@@ -888,84 +768,6 @@ void calculateCenterLocal(TransInfo *t, const float center_global[3])
   }
 }
 
-void calculateCenterCursor(TransInfo *t, float r_center[3])
-{
-  const float *cursor = t->scene->cursor.location;
-  copy_v3_v3(r_center, cursor);
-
-  /* If edit or pose mode, move cursor in local space. */
-  if (t->options & CTX_PAINT_CURVE) {
-    if (ED_view3d_project_float_global(t->region, cursor, r_center, V3D_PROJ_TEST_NOP) !=
-        V3D_PROJ_RET_OK)
-    {
-      projectFloatViewCenterFallback(t, r_center);
-    }
-    r_center[2] = 0.0f;
-  }
-}
-
-void calculateCenterCursor2D(TransInfo *t, float r_center[2])
-{
-  float cursor_local_buf[2];
-  const float *cursor = nullptr;
-
-  if (t->spacetype == SPACE_IMAGE) {
-    SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-    cursor = sima->cursor;
-  }
-  else if (t->spacetype == SPACE_CLIP) {
-    SpaceClip *space_clip = static_cast<SpaceClip *>(t->area->spacedata.first);
-    cursor = space_clip->cursor;
-  }
-
-  if (cursor) {
-    if (t->options & CTX_MASK) {
-      float co[2];
-
-      if (t->spacetype == SPACE_IMAGE) {
-        SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-        BKE_mask_coord_from_image(sima->image, &sima->iuser, co, cursor);
-      }
-      else if (t->spacetype == SPACE_CLIP) {
-        SpaceClip *space_clip = static_cast<SpaceClip *>(t->area->spacedata.first);
-        BKE_mask_coord_from_movieclip(space_clip->clip, &space_clip->user, co, cursor);
-      }
-      else {
-        BLI_assert_msg(0, "Shall not happen");
-      }
-
-      r_center[0] = co[0] * t->aspect[0];
-      r_center[1] = co[1] * t->aspect[1];
-    }
-    else if (t->options & CTX_PAINT_CURVE) {
-      if (t->spacetype == SPACE_IMAGE) {
-        r_center[0] = ui::view2d_view_to_region_x(&t->region->v2d, cursor[0]);
-        r_center[1] = ui::view2d_view_to_region_y(&t->region->v2d, cursor[1]);
-      }
-    }
-    else {
-      r_center[0] = cursor[0] * t->aspect[0];
-      r_center[1] = cursor[1] * t->aspect[1];
-    }
-  }
-}
-
-void calculateCenterCursorGraph2D(TransInfo *t, float r_center[2])
-{
-  SpaceGraph *sipo = static_cast<SpaceGraph *>(t->area->spacedata.first);
-  Scene *scene = t->scene;
-
-  /* Cursor is combination of current frame, and graph-editor cursor value. */
-  if (sipo->mode == SIPO_MODE_DRIVERS) {
-    r_center[0] = sipo->cursorTime;
-    r_center[1] = sipo->cursorVal;
-  }
-  else {
-    r_center[0] = float(scene->r.cfra);
-    r_center[1] = sipo->cursorVal;
-  }
-}
-
 static bool transdata_center_global_get(const TransDataContainer *tc,
                                         const TransDataBasic *td_basic,
                                         float r_vec[3])
@@ -982,34 +784,6 @@ static bool transdata_center_global_get(const TransDataContainer *tc,
     }
   }
   return false;
-}
-
-void calculateCenterMedian(TransInfo *t, float r_center[3])
-{
-  float partial[3] = {0.0f, 0.0f, 0.0f};
-  int total = 0;
-
-  FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-    float center[3];
-    for (int i = 0; i < tc->data_len; i++) {
-      if (transdata_center_global_get(tc, static_cast<TransDataBasic *>(&tc->data[i]), center)) {
-        add_v3_v3(partial, center);
-        total++;
-      }
-    }
-    for (int i = 0; i < tc->data_mirror_len; i++) {
-      if (transdata_center_global_get(
-              tc, static_cast<TransDataBasic *>(&tc->data_mirror[i]), center))
-      {
-        add_v3_v3(partial, center);
-        total++;
-      }
-    }
-  }
-  if (total) {
-    mul_v3_fl(partial, 1.0f / float(total));
-  }
-  copy_v3_v3(r_center, partial);
 }
 
 void calculateCenterBound(TransInfo *t, float r_center[3])
@@ -1039,115 +813,11 @@ void calculateCenterBound(TransInfo *t, float r_center[3])
   }
 }
 
-bool calculateCenterActive(TransInfo *t, bool select_only, float r_center[3])
-{
-  TransDataContainer *tc = TRANS_DATA_CONTAINER_FIRST_OK(t);
-
-  if (t->spacetype != SPACE_VIEW3D) {
-    return false;
-  }
-  /* The cursor has no active object concept. Return false so the "active" center isn't used
-   * in contexts where it doesn't make sense ("Active Snap Base" for e.g.), See: #151283. */
-  if (t->options & CTX_CURSOR) {
-    return false;
-  }
-
-  if (tc->obedit) {
-    if (object::calc_active_center_for_editmode(tc->obedit, select_only, r_center)) {
-      mul_m4_v3(tc->obedit->object_to_world().ptr(), r_center);
-      return true;
-    }
-  }
-  else if (t->options & CTX_POSE_BONE) {
-    BKE_view_layer_synced_ensure(*t->bmain, t->scene, t->view_layer);
-    Object *ob = BKE_view_layer_active_object_get(t->view_layer);
-    if (object::calc_active_center_for_posemode(ob, select_only, r_center)) {
-      mul_m4_v3(ob->object_to_world().ptr(), r_center);
-      return true;
-    }
-  }
-  else if (t->options & CTX_PAINT_CURVE) {
-    Paint *paint = BKE_paint_get_active(*t->bmain, t->scene, t->view_layer);
-    Brush *br = BKE_paint_brush(paint);
-    PaintCurve *pc = br->paint_curve;
-    copy_v3_v3(r_center, pc->points[pc->add_index - 1].bez.vec[1]);
-    BKE_brush_tag_unsaved_changes(br);
-    r_center[2] = 0.0f;
-    return true;
-  }
-  else {
-    /* Object mode. */
-    BKE_view_layer_synced_ensure(*t->bmain, t->scene, t->view_layer);
-    Base *base = BKE_view_layer_active_base_get(t->view_layer);
-    if (base && ((!select_only) || ((base->flag & BASE_SELECTED) != 0))) {
-      copy_v3_v3(r_center, base->object->object_to_world().location());
-      return true;
-    }
-  }
-
-  return false;
-}
-
-static void calculateCenter_FromAround(TransInfo *t, int around, float r_center[3])
-{
-  switch (around) {
-    case V3D_AROUND_CENTER_BOUNDS:
-      calculateCenterBound(t, r_center);
-      break;
-    case V3D_AROUND_CENTER_MEDIAN:
-      calculateCenterMedian(t, r_center);
-      break;
-    case V3D_AROUND_CURSOR:
-      if (ELEM(t->spacetype, SPACE_IMAGE, SPACE_CLIP)) {
-        calculateCenterCursor2D(t, r_center);
-      }
-      else if (t->spacetype == SPACE_GRAPH) {
-        calculateCenterCursorGraph2D(t, r_center);
-      }
-      else {
-        calculateCenterCursor(t, r_center);
-      }
-      break;
-    case V3D_AROUND_LOCAL_ORIGINS:
-      /* Individual element center uses median center for helpline and such. */
-      calculateCenterMedian(t, r_center);
-      break;
-    case V3D_AROUND_ACTIVE: {
-      if (calculateCenterActive(t, false, r_center)) {
-        /* Pass. */
-      }
-      else {
-        /* Fallback. */
-        calculateCenterMedian(t, r_center);
-      }
-      break;
-    }
-  }
-}
-
 static void calculateZfac(TransInfo *t)
 {
-  /* #ED_view3d_calc_zfac() defines a factor for perspective depth correction,
-   * used in #ED_view3d_win_to_delta(). */
-
-  /* `zfac` is only used #convertViewVec only in cases operator was invoked in #RGN_TYPE_WINDOW
-   * and never used in other cases.
-   *
-   * We need special case here as well, since #ED_view3d_calc_zfac will crash when called
-   * for a region different from #RGN_TYPE_WINDOW.
-   */
-  if ((t->spacetype == SPACE_VIEW3D) && (t->region->regiontype == RGN_TYPE_WINDOW)) {
-    t->zfac = ED_view3d_calc_zfac(static_cast<const RegionView3D *>(t->region->regiondata),
-                                  t->center_global);
-  }
-  else if (t->spacetype == SPACE_IMAGE) {
-    SpaceImage *sima = static_cast<SpaceImage *>(t->area->spacedata.first);
-    t->zfac = 1.0f / sima->zoom;
-  }
-  else if (t->region) {
+  if (t->region) {
     View2D *v2d = &t->region->v2d;
-    /* Get zoom factor the same way as in
-     * #ui_view2d_curRect_validate_resize - better keep in sync! */
+    /* Get zoom factor the same way as in #ui_view2d_curRect_validate_resize. */
     const float zoomx = float(BLI_rcti_size_x(&v2d->mask) + 1) / BLI_rctf_size_x(&v2d->cur);
     t->zfac = 1.0f / zoomx;
   }
@@ -1156,76 +826,22 @@ static void calculateZfac(TransInfo *t)
 void calculateCenter(TransInfo *t)
 {
   if ((t->flag & T_OVERRIDE_CENTER) == 0) {
-    calculateCenter_FromAround(t, t->around, t->center_global);
+    calculateCenterBound(t, t->center_global);
   }
   calculateCenterLocal(t, t->center_global);
 
   calculateCenter2D(t);
-
-  /* For panning from the camera-view. */
-  if ((t->options & CTX_OBJECT) && (t->flag & T_OVERRIDE_CENTER) == 0) {
-    if (t->spacetype == SPACE_VIEW3D && t->region && t->region->regiontype == RGN_TYPE_WINDOW) {
-
-      if (t->options & CTX_CAMERA) {
-        float axis[3];
-        /* `persinv` is nasty, use `viewinv` instead, always right. */
-        copy_v3_v3(axis, t->viewinv[2]);
-        normalize_v3(axis);
-
-        /* 6.0 = 6 grid units. */
-        axis[0] = t->center_global[0] - 6.0f * axis[0];
-        axis[1] = t->center_global[1] - 6.0f * axis[1];
-        axis[2] = t->center_global[2] - 6.0f * axis[2];
-
-        projectFloatView(t, axis, t->center2d);
-
-        /* Rotate only needs correct 2d center, grab needs #ED_view3d_calc_zfac() value. */
-        if (t->mode == TFM_TRANSLATION) {
-          copy_v3_v3(t->center_global, axis);
-        }
-      }
-    }
-  }
 
   calculateZfac(t);
 }
 
 void transformViewUpdate(TransInfo *t)
 {
-  float zoom_prev = t->zfac;
-  float zoom_new;
-  if ((t->spacetype == SPACE_VIEW3D) && (t->region->regiontype == RGN_TYPE_WINDOW)) {
-    if (!t->persp) {
-      zoom_prev *= len_v3(t->persinv[0]);
-    }
-
-    setTransformViewMatrices(t);
-    calculateZfac(t);
-
-    zoom_new = t->zfac;
-    if (!t->persp) {
-      zoom_new *= len_v3(t->persinv[0]);
-    }
-
-    for (int i = 0; i < ARRAY_SIZE(t->orient); i++) {
-      if (t->orient[i].type == V3D_ORIENT_VIEW) {
-        copy_m3_m4(t->orient[i].matrix, t->viewinv);
-        normalize_m3(t->orient[i].matrix);
-        if (t->orient_curr == i) {
-          copy_m3_m3(t->spacemtx, t->orient[i].matrix);
-          invert_m3_m3_safe_ortho(t->spacemtx_inv, t->spacemtx);
-        }
-      }
-    }
-  }
-  else {
-    calculateZfac(t);
-    zoom_new = t->zfac;
-  }
-
+  const float zoom_prev = t->zfac;
+  calculateZfac(t);
   calculateCenter2D(t);
   transform_snap_grid_init(t, t->snap_spatial, &t->snap_spatial_precision);
-  transform_input_update(t, zoom_prev / zoom_new);
+  transform_input_update(t, zoom_prev / t->zfac);
 }
 
 void calculatePropRatio(TransInfo *t)
