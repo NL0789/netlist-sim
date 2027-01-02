@@ -73,10 +73,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   Main *bmain = CTX_data_main(C);
   Scene *sce = CTX_data_scene(C);
   ViewLayer *view_layer = CTX_data_view_layer(C);
-  BKE_view_layer_synced_ensure(*bmain, sce, view_layer);
-  Object *obact = BKE_view_layer_active_object_get(view_layer);
-  const eObjectMode object_mode = obact ? obact->mode : OB_MODE_OBJECT;
-  ToolSettings *ts = CTX_data_tool_settings(C);
   ARegion *region = CTX_wm_region(C);
   ScrArea *area = CTX_wm_area(C);
   t->scene = sce;
@@ -90,27 +86,14 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
   t->area = area;
   t->region = region;
-  t->settings = ts;
+  t->settings = CTX_data_tool_settings(C);
   t->reports = op ? op->reports : nullptr;
 
   t->helpline = HLP_NONE;
 
   t->flag = eTFlag(0);
 
-  if (obact && !(t->options & (CTX_CURSOR | CTX_TEXTURE_SPACE)) &&
-      ELEM(object_mode, OB_MODE_EDIT, OB_MODE_EDIT_GPENCIL_LEGACY))
-  {
-    t->obedit_type = obact->type;
-  }
-  else {
-    t->obedit_type = -1;
-  }
-
-  if (t->options & CTX_CURSOR) {
-    /* Cursor should always use the drag start as the combination of click-drag to place & move
-     * doesn't work well if the click location isn't used when transforming. */
-    t->flag |= T_EVENT_DRAG_START;
-  }
+  t->obedit_type = -1;
 
   /* Many kinds of transform only use a single handle. */
   if (t->data_container == nullptr) {
@@ -122,12 +105,7 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
   float2 mval;
   if (event) {
-    if (t->flag & T_EVENT_DRAG_START) {
-      WM_event_drag_start_mval_fl(event, region, mval);
-    }
-    else {
-      mval = float2(event->mval);
-    }
+    mval = float2(event->mval);
   }
   else {
     mval = float2(0, 0);
@@ -156,11 +134,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     t->flag |= T_MODAL;
   }
 
-  /* Crease needs edge flag. */
-  if (ELEM(t->mode, TFM_EDGE_CREASE, TFM_BWEIGHT)) {
-    t->options |= CTX_EDGE_DATA;
-  }
-
   t->remove_on_cancel = false;
 
   if (op && (prop = RNA_struct_find_property(op->ptr, "remove_on_cancel")) &&
@@ -171,41 +144,8 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     }
   }
 
-  /* Grease Pencil editing context. */
-  if (t->obedit_type == OB_GREASE_PENCIL && object_mode == OB_MODE_EDIT &&
-      ((area == nullptr) || (area->spacetype == SPACE_VIEW3D)))
-  {
-    t->options |= CTX_GPENCIL_STROKES;
-  }
-
-  /* Assign the space type, some exceptions for running in different mode. */
-  if (area == nullptr) {
-    /* Background mode. */
-    t->spacetype = SPACE_EMPTY;
-  }
-  else if (((region == nullptr) || (region->regiondata == nullptr)) &&
-           (area->spacetype == SPACE_VIEW3D))
-  {
-    /* Running the operator through the text editor where e.g. `area.type` was
-     * set to 'VIEW_3D' but the viewport was not updated. */
-    t->spacetype = SPACE_EMPTY;
-  }
-  else {
-    /* Normal operation. */
-    t->spacetype = area->spacetype;
-  }
-
-  /* Handle #T_ALT_TRANSFORM initialization, we may use for different operators. */
-  if (op) {
-    const char *prop_id = nullptr;
-    if (t->mode == TFM_SHRINKFATTEN) {
-      prop_id = "use_even_offset";
-    }
-
-    if (prop_id && (prop = RNA_struct_find_property(op->ptr, prop_id))) {
-      SET_FLAG_FROM_TEST(t->flag, RNA_property_boolean_get(op->ptr, prop), T_ALT_TRANSFORM);
-    }
-  }
+  /* The transform context is the Netlist editor (or background mode). */
+  t->spacetype = area ? area->spacetype : SPACE_EMPTY;
 
   setTransformViewAspect(t, t->aspect);
 
@@ -219,17 +159,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
   t->view = t_view_get(t);
   t->around = t_around_get(t);
-
-  /* Exceptional case. */
-  if (t->around == V3D_AROUND_LOCAL_ORIGINS) {
-    if (ELEM(t->mode, TFM_ROTATION, TFM_RESIZE, TFM_TRACKBALL)) {
-      const bool use_island = transdata_check_local_islands(t, t->around);
-
-      if ((t->obedit_type != -1) && !use_island) {
-        t->options |= CTX_NO_PET;
-      }
-    }
-  }
 
   bool t_values_set_is_array = false;
 
@@ -428,95 +357,11 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     }
   }
 
-  if (op &&
-      ((prop = RNA_struct_find_property(op->ptr, "mirror")) && RNA_property_is_set(op->ptr, prop)))
-  {
-    if (!RNA_property_boolean_get(op->ptr, prop)) {
-      t->flag |= T_NO_MIRROR;
-    }
-  }
-  else if ((t->spacetype == SPACE_VIEW3D) && (t->obedit_type == OB_MESH)) {
-    /* Pass. */
-  }
-  else {
-    /* Avoid mirroring for unsupported contexts. */
-    t->flag |= T_NO_MIRROR;
-  }
+  /* Mirroring is not supported by the Netlist editor. */
+  t->flag |= T_NO_MIRROR;
 
-  /* Setting proportional editing flag only if property exist in operator. Otherwise, assume it's
-   * not supported. */
-  if (op && (prop = RNA_struct_find_property(op->ptr, "use_proportional_edit"))) {
-    if (RNA_property_is_set(op->ptr, prop)) {
-      if (RNA_property_boolean_get(op->ptr, prop)) {
-        t->flag |= T_PROP_EDIT;
-        if (RNA_boolean_get(op->ptr, "use_proportional_connected")) {
-          t->flag |= T_PROP_CONNECTED;
-        }
-        if (RNA_boolean_get(op->ptr, "use_proportional_projected")) {
-          t->flag |= T_PROP_PROJECTED;
-        }
-      }
-    }
-    else {
-      /* Use settings from scene only if modal. */
-      if (t->flag & T_MODAL) {
-        if ((t->options & CTX_NO_PET) == 0) {
-          bool use_prop_edit = false;
-          if (t->spacetype == SPACE_GRAPH) {
-            use_prop_edit = ts->proportional_fcurve;
-          }
-          else if (t->spacetype == SPACE_ACTION) {
-            use_prop_edit = ts->proportional_action;
-          }
-          else if (object_mode == OB_MODE_OBJECT) {
-            /* No active object means #TransConvertType_Object [see #convert_type_get()], so use
-             * tool-setting for *object*. */
-            use_prop_edit = ts->proportional_objects;
-          }
-          else {
-            use_prop_edit = (ts->proportional_edit & PROP_EDIT_USE) != 0;
-          }
-
-          if (use_prop_edit) {
-            t->flag |= T_PROP_EDIT;
-            if (ts->proportional_edit & PROP_EDIT_CONNECTED) {
-              t->flag |= T_PROP_CONNECTED;
-            }
-            if (ts->proportional_edit & PROP_EDIT_PROJECTED) {
-              t->flag |= T_PROP_PROJECTED;
-            }
-          }
-        }
-      }
-    }
-
-    if (op && ((prop = RNA_struct_find_property(op->ptr, "proportional_size")) &&
-               RNA_property_is_set(op->ptr, prop)))
-    {
-      t->prop_size = RNA_property_float_get(op->ptr, prop);
-    }
-    else {
-      t->prop_size = ts->proportional_size;
-    }
-
-    /* TRANSFORM_FIX_ME rna restrictions. */
-    if (t->prop_size <= 0.00001f) {
-      printf("Proportional size (%f) under 0.00001, resetting to 1!\n", t->prop_size);
-      t->prop_size = 1.0f;
-    }
-
-    if (op && ((prop = RNA_struct_find_property(op->ptr, "proportional_edit_falloff")) &&
-               RNA_property_is_set(op->ptr, prop)))
-    {
-      t->prop_mode = RNA_property_enum_get(op->ptr, prop);
-    }
-    else {
-      t->prop_mode = ts->prop_mode;
-    }
-  }
-  else { /* Add not pet option to context when not available. */
-    t->options |= CTX_NO_PET;
-  }
+  /* Proportional editing is not supported by the Netlist editor. */
+  t->options |= CTX_NO_PET;
 
   if (op && (prop = RNA_struct_find_property(op->ptr, "use_automerge_and_split")) &&
       RNA_property_is_set(op->ptr, prop))
@@ -1085,35 +930,6 @@ Object *transform_object_deform_pose_armature_get(const TransInfo *t, Object *ob
     }
   }
   return nullptr;
-}
-
-std::optional<float3> mouse_delta_to_world_dir(const TransInfo *t, const float2 &delta)
-{
-  if (math::is_zero(delta)) {
-    return std::nullopt;
-  }
-  float3 dir;
-
-  if (t->spacetype == SPACE_VIEW3D) {
-    if (!(t->region && t->region->regiondata)) {
-      return std::nullopt;
-    }
-
-    const RegionView3D *rv3d = static_cast<const RegionView3D *>(t->region->regiondata);
-    dir = (float4x4(rv3d->viewinv) * float4(delta, 0.0f, 0.0f)).xyz();
-  }
-  else {
-    /* In 2D views (UV Editor), use the mouse movement directly on the XY plane. */
-    dir = float3(delta.x, delta.y, 0.0f);
-  }
-
-  dir = math::normalize(dir);
-  /* Skip zero length results after transform. */
-  if (math::is_zero(dir)) {
-    return std::nullopt;
-  }
-
-  return dir;
 }
 
 }  // namespace blender::ed::transform

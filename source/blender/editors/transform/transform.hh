@@ -98,15 +98,12 @@ enum eTContext {
 
   /* These are similar to TransInfo::data_type. */
   CTX_CAMERA = (1 << 0),
-  CTX_CURSOR = (1 << 1),
-  CTX_EDGE_DATA = (1 << 2),
   CTX_GPENCIL_STROKES = (1 << 3),
   CTX_MASK = (1 << 4),
   CTX_MOVIECLIP = (1 << 5),
   CTX_OBJECT = (1 << 6),
   CTX_PAINT_CURVE = (1 << 7),
   CTX_POSE_BONE = (1 << 8),
-  CTX_TEXTURE_SPACE = (1 << 9),
 
   CTX_NO_PET = (1 << 11),
   CTX_AUTOCONFIRM = (1 << 12),
@@ -171,7 +168,6 @@ enum eTFlag {
   T_AUTOSPLIT = 1 << 21,
 
   /** Use drag-start position of the event, otherwise use the cursor coordinates (unmodified). */
-  T_EVENT_DRAG_START = 1 << 22,
 
   /** No cursor wrapping on region bounds. */
   T_NO_CURSOR_WRAP = 1 << 23,
@@ -1010,8 +1006,6 @@ void view_vector_calc(const TransInfo *t, const float focus[3], float r_vec[3]);
  * \{ */
 
 /** Calculates projection vector based on a location. */
-void transform_view_vector_calc(const TransInfo *t, const float focus[3], float r_vec[3]);
-bool transdata_check_local_islands(TransInfo *t, short around);
 
 /** \} */
 
@@ -1114,7 +1108,6 @@ void freeCustomNormalArray(TransInfo *t, TransDataContainer *tc, TransCustomData
 bool checkUseAxisMatrix(TransInfo *t);
 
 /** Converts 2D mouse movement to a normalized 3D direction in world space. */
-std::optional<float3> mouse_delta_to_world_dir(const TransInfo *t, const float2 &delta);
 
 /** \} */
 
