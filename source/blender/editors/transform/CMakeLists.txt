@@ -23,7 +23,6 @@ set(SRC
   transform_mode.cc
   transform_mode_translate.cc
   transform_ops.cc
-  transform_orientations.cc
   transform_snap.cc
 
   transform.hh
@@ -31,7 +30,6 @@ set(SRC
   transform_convert.hh
   transform_draw_cursors.hh
   transform_mode.hh
-  transform_orientations.hh
   transform_snap.hh
 )
 

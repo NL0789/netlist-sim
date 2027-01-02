@@ -38,7 +38,6 @@
 #include "transform_convert.hh"
 #include "transform_draw_cursors.hh"
 #include "transform_mode.hh"
-#include "transform_orientations.hh"
 #include "transform_snap.hh"
 
 /* Disabling, since when you type you know what you are doing,
@@ -731,45 +730,6 @@ void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
     }
   }
 
-  if ((prop = RNA_struct_find_property(op->ptr, "orient_axis"))) {
-    if (t->flag & T_MODAL) {
-      if (t->con.mode & CON_APPLY) {
-        int orient_axis = constraintModeToIndex(t);
-        if (orient_axis != -1) {
-          RNA_property_enum_set(op->ptr, prop, orient_axis);
-        }
-      }
-      else {
-        RNA_property_enum_set(op->ptr, prop, t->orient_axis);
-      }
-    }
-  }
-  if ((prop = RNA_struct_find_property(op->ptr, "orient_axis_ortho"))) {
-    if (t->flag & T_MODAL) {
-      RNA_property_enum_set(op->ptr, prop, t->orient_axis_ortho);
-    }
-  }
-
-  if ((prop = RNA_struct_find_property(op->ptr, "orient_type"))) {
-    short orient_type_set, orient_type_curr;
-    orient_type_set = RNA_property_is_set(op->ptr, prop) ? RNA_property_enum_get(op->ptr, prop) :
-                                                           -1;
-    orient_type_curr = t->orient[t->orient_curr].type;
-
-    if (!ELEM(orient_type_curr, orient_type_set, V3D_ORIENT_CUSTOM_MATRIX)) {
-      RNA_property_enum_set(op->ptr, prop, orient_type_curr);
-      orient_type_set = orient_type_curr;
-    }
-
-    if ((prop = RNA_struct_find_property(op->ptr, "orient_matrix_type")) &&
-        !RNA_property_is_set(op->ptr, prop))
-    {
-      /* Set the first time to register on redo. */
-      RNA_property_enum_set(op->ptr, prop, orient_type_set);
-      RNA_float_set_array(op->ptr, "orient_matrix", &t->spacemtx[0][0]);
-    }
-  }
-
   if ((prop = RNA_struct_find_property(op->ptr, "constraint_axis"))) {
     bool constraint_axis[3] = {false, false, false};
     if (t->con.mode & CON_APPLY) {
@@ -924,18 +884,6 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
   if (t->state == TRANS_CANCEL) {
     postTrans(C, t);
     return false;
-  }
-
-  /* Transformation axis from operator. */
-  if ((prop = RNA_struct_find_property(op->ptr, "orient_axis")) &&
-      RNA_property_is_set(op->ptr, prop))
-  {
-    t->orient_axis = RNA_property_enum_get(op->ptr, prop);
-  }
-  if ((prop = RNA_struct_find_property(op->ptr, "orient_axis_ortho")) &&
-      RNA_property_is_set(op->ptr, prop))
-  {
-    t->orient_axis_ortho = RNA_property_enum_get(op->ptr, prop);
   }
 
   /* Constraint init from operator. */

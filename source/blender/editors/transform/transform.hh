@@ -254,12 +254,6 @@ enum eTHelpline {
   HLP_ERROR_DASH = 8,
 };
 
-enum eTOType {
-  O_DEFAULT = 0,
-  O_SCENE,
-  O_SET,
-};
-
 /** \} */
 
 /* -------------------------------------------------------------------- */
@@ -839,21 +833,6 @@ struct TransInfo {
    */
   bool is_launch_event_drag;
 
-  bool is_orient_default_overwrite;
-
-  struct {
-    short type;
-    float matrix[3][3];
-  } orient[3];
-
-  eTOType orient_curr;
-
-  /**
-   * All values from `TransInfo.orient[].type` converted into a flag
-   * to allow quickly checking which orientation types are used.
-   */
-  int orient_type_mask;
-
   short prop_mode;
 
   /** Value taken as input, either through mouse coordinates or entered as a parameter. */
@@ -869,13 +848,6 @@ struct TransInfo {
 
   /** Cache safe value for constraints that require iteration or are slow to calculate. */
   float values_inside_constraints[4];
-
-  /* Axis members for modes that use an axis separate from the orientation (rotate & shear). */
-
-  /** Primary axis, rotate only uses this. */
-  int orient_axis;
-  /** Secondary axis, shear uses this. */
-  int orient_axis_ortho;
 
   /** Remove elements if operator is canceled. */
   bool remove_on_cancel;

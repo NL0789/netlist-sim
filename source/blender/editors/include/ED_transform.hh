@@ -17,14 +17,6 @@ namespace blender {
 
 struct ARegion;
 struct bContext;
-struct Main;
-struct Scene;
-struct ReportList;
-struct TransformOrientation;
-struct Object;
-struct RegionView3D;
-struct View3D;
-struct ViewLayer;
 struct wmGizmoGroupType;
 struct wmKeyConfig;
 struct wmOperatorType;
@@ -83,31 +75,6 @@ enum eTfmMode {
  */
 bool calculateTransformCenter(bContext *C, int centerMode, float cent3d[3], float cent2d[2]);
 
-/* UNUSED */
-// int BIF_snappingSupported(Object *obedit);
-
-void BIF_clearTransformOrientation(bContext *C);
-void BIF_removeTransformOrientation(bContext *C, TransformOrientation *target);
-void BIF_removeTransformOrientationIndex(bContext *C, int index);
-bool BIF_createTransformOrientation(bContext *C,
-                                    ReportList *reports,
-                                    const char *name,
-                                    bool use_view,
-                                    bool activate,
-                                    bool overwrite);
-void BIF_selectTransformOrientation(bContext *C, TransformOrientation *target);
-
-void ED_getTransformOrientationMatrix(const Main &bmain,
-                                      const Scene *scene,
-                                      ViewLayer *view_layer,
-                                      const View3D *v3d,
-                                      Object *ob,
-                                      Object *obedit,
-                                      short around,
-                                      float r_orientation_mat[3][3]);
-
-int BIF_countTransformOrientation(const bContext *C);
-
 /* to be able to add operator properties to other operators */
 
 #define P_MIRROR (1 << 0)
@@ -130,30 +97,6 @@ int BIF_countTransformOrientation(const bContext *C);
 #define P_TRANSLATE_ORIGIN (1 << 19)
 
 void properties_register(wmOperatorType *ot, int flags);
-
-/* `transform_orientations.cc` */
-void calc_orientation_from_type(const bContext *C, float r_mat[3][3]);
-/**
- * \note The resulting matrix may not be orthogonal,
- * callers that depend on `r_mat` to be orthogonal should use #orthogonalize_m3.
- *
- * A non orthogonal matrix may be returned when:
- * - #V3D_ORIENT_GIMBAL the result won't be orthogonal unless the object has no rotation.
- * - #V3D_ORIENT_LOCAL may contain shear from non-uniform scale in parent/child relationships.
- * - #V3D_ORIENT_CUSTOM may have been created from #V3D_ORIENT_LOCAL.
- */
-short calc_orientation_from_type_ex(const Main &bmain,
-                                    const Scene *scene,
-                                    ViewLayer *view_layer,
-                                    const View3D *v3d,
-                                    const RegionView3D *rv3d,
-                                    Object *ob,
-                                    Object *obedit,
-                                    short orientation_index,
-                                    int pivot_point,
-                                    float r_mat[3][3]);
-
-bool calc_pivot_pos(const bContext *C, const short pivot_type, float r_pivot_pos[3]);
 
 /* transform gizmos */
 

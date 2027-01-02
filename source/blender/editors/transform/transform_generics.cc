@@ -38,7 +38,6 @@
 
 #include "transform.hh"
 #include "transform_convert.hh"
-#include "transform_orientations.hh"
 #include "transform_snap.hh"
 
 namespace blender::ed::transform {
@@ -125,10 +124,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
   unit_m3(t->mat);
 
-  /* Default to rotate on the Z axis. */
-  t->orient_axis = 2;
-  t->orient_axis_ortho = 1;
-
   /* If there's an event, we're modal. */
   if (event) {
     t->flag |= T_MODAL;
@@ -210,13 +205,6 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     }
   }
 
-  for (int i = 0; i < 3; i++) {
-    t->orient[i].type = V3D_ORIENT_GLOBAL;
-    unit_m3(t->orient[i].matrix);
-  }
-  t->orient_type_mask = 1 << V3D_ORIENT_GLOBAL;
-  t->orient_curr = O_DEFAULT;
-  t->is_orient_default_overwrite = false;
   unit_m3(t->spacemtx);
   unit_m3(t->spacemtx_inv);
 
