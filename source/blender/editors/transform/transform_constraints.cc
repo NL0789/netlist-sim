@@ -33,7 +33,6 @@
 #include "UI_resources.hh"
 
 #include "transform.hh"
-#include "transform_orientations.hh"
 #include "transform_snap.hh"
 
 /* Own include. */
@@ -346,14 +345,9 @@ static void planeProjection(const TransInfo *t,
   }
 }
 
-static short transform_orientation_or_default(const TransInfo *t)
+static short transform_orientation_or_default(const TransInfo * /*t*/)
 {
-  short orientation = t->orient[t->orient_curr].type;
-  if (orientation == V3D_ORIENT_CUSTOM_MATRIX) {
-    /* Use the real value of the "orient_type". */
-    orientation = t->orient[O_DEFAULT].type;
-  }
-  return orientation;
+  return V3D_ORIENT_GLOBAL;
 }
 
 static const float (*transform_object_axismtx_get(const TransInfo *t,
@@ -677,34 +671,10 @@ void setLocalConstraint(TransInfo *t, int mode, const char text[])
 void setUserConstraint(TransInfo *t, int mode, const char text_[])
 {
   char text[256];
-  const short orientation = transform_orientation_or_default(t);
-  const char *spacename = transform_orientations_spacename_get(t, orientation);
-  SNPRINTF_UTF8(text, text_, spacename);
-
-  switch (orientation) {
-    case V3D_ORIENT_LOCAL:
-    case V3D_ORIENT_GIMBAL:
-      setLocalConstraint(t, mode, text);
-      break;
-    case V3D_ORIENT_NORMAL:
-      if (checkUseAxisMatrix(t)) {
-        setAxisMatrixConstraint(t, mode, text);
-        break;
-      }
-      ATTR_FALLTHROUGH;
-    case V3D_ORIENT_GLOBAL:
-    case V3D_ORIENT_VIEW:
-    case V3D_ORIENT_CURSOR:
-    case V3D_ORIENT_CUSTOM_MATRIX:
-    case V3D_ORIENT_CUSTOM:
-    default: {
-      setConstraint(t, mode, text);
-      break;
-    }
-  }
+  SNPRINTF_UTF8(text, text_, IFACE_("Global"));
+  setConstraint(t, mode, text);
   t->con.mode |= CON_USER;
 }
-
 /** \} */
 
 /* -------------------------------------------------------------------- */
@@ -1034,10 +1004,6 @@ void startConstraint(TransInfo *t)
 
 void stopConstraint(TransInfo *t)
 {
-  if (t->orient_curr != O_DEFAULT) {
-    transform_orientations_current_set(t, O_DEFAULT);
-  }
-
   t->con.mode &= ~(CON_APPLY | CON_SELECT);
   *t->con.text = '\0';
   t->num.idx_max = t->idx_max;
@@ -1051,10 +1017,6 @@ void stopConstraint(TransInfo *t)
 
 void initSelectConstraint(TransInfo *t)
 {
-  if (t->orient_curr == O_DEFAULT) {
-    transform_orientations_current_set(t, O_SCENE);
-  }
-
   setUserConstraint(t, CON_APPLY | CON_SELECT, "%s");
 }
 

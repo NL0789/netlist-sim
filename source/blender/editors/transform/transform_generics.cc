@@ -210,135 +210,16 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     }
   }
 
-  {
-    eTOType orient_types[3];
-    eTOType orient_type_apply = O_DEFAULT;
-    float custom_matrix[3][3];
-
-    int orient_type_scene = V3D_ORIENT_GLOBAL;
-    int orient_type_default = -1;
-    int orient_type_set = -1;
-    int orient_type_matrix_set = -1;
-
-    if ((t->spacetype == SPACE_VIEW3D) && (t->region->regiontype == RGN_TYPE_WINDOW)) {
-      TransformOrientationSlot *orient_slot = &t->scene->orientation_slots[SCE_ORIENT_DEFAULT];
-      orient_type_scene = orient_slot->type;
-      if (orient_type_scene == V3D_ORIENT_CUSTOM) {
-        const int index_custom = orient_slot->index_custom;
-        orient_type_scene += index_custom;
-      }
-    }
-
-    if (op && ((prop = RNA_struct_find_property(op->ptr, "orient_type")) &&
-               RNA_property_is_set(op->ptr, prop)))
-    {
-      orient_type_set = RNA_property_enum_get(op->ptr, prop);
-      if (orient_type_set >= V3D_ORIENT_CUSTOM + BIF_countTransformOrientation(C)) {
-        orient_type_set = V3D_ORIENT_GLOBAL;
-      }
-    }
-
-    if (op && (prop = RNA_struct_find_property(op->ptr, "orient_axis"))) {
-      t->orient_axis = RNA_property_enum_get(op->ptr, prop);
-    }
-
-    if (op && (prop = RNA_struct_find_property(op->ptr, "orient_axis_ortho"))) {
-      t->orient_axis_ortho = RNA_property_enum_get(op->ptr, prop);
-    }
-
-    /* The properties "orient_matrix" and "orient_matrix_type" are used to store the orientation
-     * calculated in the first operator call. This allows for reuse of the orientation during
-     * subsequent calls of the same operator. When making adjustments through the Redo panel
-     * (#OP_IS_REPEAT), reusing the orientation prevents unpredictable changes that can occur when
-     * using #V3D_ORIENT_VIEW. However, when activated by #SCREEN_OT_repeat_last
-     * (#OP_IS_REPEAT_LAST), it's best to avoid reusing the orientation to prevent unintended
-     * changes. */
-    if (op && !(op->flag & OP_IS_REPEAT_LAST) &&
-        ((prop = RNA_struct_find_property(op->ptr, "orient_matrix")) &&
-         RNA_property_is_set(op->ptr, prop)))
-    {
-      RNA_property_float_get_array(op->ptr, prop, &custom_matrix[0][0]);
-
-      if ((prop = RNA_struct_find_property(op->ptr, "orient_matrix_type")) &&
-          RNA_property_is_set(op->ptr, prop))
-      {
-        orient_type_matrix_set = RNA_property_enum_get(op->ptr, prop);
-      }
-      else if (orient_type_set == -1) {
-        orient_type_set = V3D_ORIENT_CUSTOM_MATRIX;
-      }
-    }
-
-    orient_type_default = orient_type_scene;
-
-    if (orient_type_set != -1) {
-      if (!(t->con.mode & CON_APPLY)) {
-        /* Only overwrite default if not constrained. */
-        orient_type_default = orient_type_set;
-        t->is_orient_default_overwrite = true;
-      }
-    }
-    else if (orient_type_matrix_set != -1) {
-      orient_type_set = orient_type_matrix_set;
-      if (!(t->con.mode & CON_APPLY)) {
-        /* Only overwrite default if not constrained. */
-        orient_type_default = orient_type_set;
-        t->is_orient_default_overwrite = true;
-      }
-    }
-
-    if (orient_type_set == -1) {
-      if (orient_type_scene == V3D_ORIENT_GLOBAL) {
-        orient_type_set = V3D_ORIENT_LOCAL;
-      }
-      else {
-        orient_type_set = V3D_ORIENT_GLOBAL;
-      }
-
-      if (t->con.mode & CON_APPLY) {
-        orient_type_apply = O_SCENE;
-      }
-    }
-    else {
-      orient_type_apply = O_SET;
-    }
-
-    BLI_assert(!ELEM(-1, orient_type_default, orient_type_set));
-    if (orient_type_matrix_set == orient_type_set) {
-      /* Constraints are forced to use the custom matrix when redoing. */
-      orient_type_set = V3D_ORIENT_CUSTOM_MATRIX;
-    }
-
-    orient_types[O_DEFAULT] = eTOType(orient_type_default);
-    orient_types[O_SCENE] = eTOType(orient_type_scene);
-    orient_types[O_SET] = eTOType(orient_type_set);
-
-    for (int i = 0; i < 3; i++) {
-      /* For efficiency, avoid calculating the same orientation twice. */
-      int j;
-      for (j = 0; j < i; j++) {
-        if (orient_types[j] == orient_types[i]) {
-          memcpy(&t->orient[i], &t->orient[j], sizeof(*t->orient));
-          break;
-        }
-      }
-      if (j == i) {
-        t->orient[i].type = transform_orientation_matrix_get(
-            C, t, orient_types[i], custom_matrix, t->orient[i].matrix);
-      }
-    }
-
-    t->orient_type_mask = 0;
-    for (int i = 0; i < 3; i++) {
-      const int type = t->orient[i].type;
-      if (type < V3D_ORIENT_CUSTOM_MATRIX) {
-        BLI_assert(type < 32);
-        t->orient_type_mask |= (1 << type);
-      }
-    }
-
-    transform_orientations_current_set(t, orient_type_apply);
+  for (int i = 0; i < 3; i++) {
+    t->orient[i].type = V3D_ORIENT_GLOBAL;
+    unit_m3(t->orient[i].matrix);
   }
+  t->orient_type_mask = 1 << V3D_ORIENT_GLOBAL;
+  t->orient_curr = O_DEFAULT;
+  t->is_orient_default_overwrite = false;
+  unit_m3(t->spacemtx);
+  unit_m3(t->spacemtx_inv);
+
 
   if (op && ((prop = RNA_struct_find_property(op->ptr, "release_confirm")) &&
              RNA_property_is_set(op->ptr, prop)))

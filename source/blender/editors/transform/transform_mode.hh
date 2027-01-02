@@ -66,7 +66,6 @@ struct TransDataGenericSlideVert {
 /* `transform_mode.cc` */
 
 void transform_mode_init(TransInfo *t, wmOperator *op, int mode);
-void transform_mode_default_modal_orientation_set(TransInfo *t, int type);
 
 /* `transform_mode_translate.cc` */
 
