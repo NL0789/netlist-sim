@@ -837,40 +837,6 @@ bool initTransform(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
     return false;
   }
 
-  /* When proportional editing is enabled, data_len_all can be non zero when
-   * nothing is selected, if this is the case we can end the transform early.
-   *
-   * By definition transform-data has selected items in beginning,
-   * so only the first item in each container needs to be checked
-   * when looking for the presence of selected data. */
-  if (t->flag & T_PROP_EDIT) {
-    bool has_selected_any = false;
-    FOREACH_TRANS_DATA_CONTAINER (t, tc) {
-      if (tc->data_len == 0) {
-        continue;
-      }
-
-      if (!tc->sorted_index_map) {
-        BLI_assert_msg(tc->data[0].flag & TD_SELECTED,
-                       "Without sorted_index_map, all items are expected to be selected");
-        has_selected_any = true;
-        break;
-      }
-
-      const int first_selected_index = tc->sorted_index_map[0];
-      TransData *td = &tc->data[first_selected_index];
-      if (td->flag & TD_SELECTED) {
-        has_selected_any = true;
-        break;
-      }
-    }
-
-    if (!has_selected_any) {
-      postTrans(C, t);
-      return false;
-    }
-  }
-
   if (event) {
     /* Keymap for shortcut header prints. */
     t->keymap = WM_keymap_active(CTX_wm_manager(C), op->type->modalkeymap);

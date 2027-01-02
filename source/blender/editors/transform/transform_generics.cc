@@ -490,7 +490,6 @@ void postTrans(bContext *C, TransInfo *t)
       MEM_SAFE_DELETE(tc->data_mirror);
       MEM_SAFE_DELETE(tc->data_ext);
       MEM_SAFE_DELETE(tc->data_2d);
-      MEM_SAFE_DELETE(tc->sorted_index_map);
     }
   }
 

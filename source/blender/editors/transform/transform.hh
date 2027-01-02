@@ -153,9 +153,6 @@ enum eTFlag {
 
   T_RELEASE_CONFIRM = 1 << 15,
 
-  /** Alternative transformation. used to add offset to tracking markers. */
-  T_ALT_TRANSFORM = 1 << 16,
-
   /** #TransInfo.center has been set, don't change it. */
   T_OVERRIDE_CENTER = 1 << 17,
 
@@ -701,30 +698,10 @@ struct TransDataContainer {
   TransCustomDataContainer custom;
 
   /**
-   * Array of indices for the `data`, `data_ext`, and `data_2d` arrays.
-   *
-   * When using this index map to traverse the arrays, they will be sorted primarily by selection
-   * state (selected before unselected). Depending on the sort function used (see below),
-   * unselected items are then sorted by their "distance" for proportional editing.
-   *
-   * At the moment of writing, this map is only used in cases where `tc->data` has a mixture of
-   * selected and unselected items (as far as I, Sybren, know, just for proportial editing).
-   * Without `tc->sorted_index_map`, all items in `tc->data` are expected to be selected.
-   *
-   * NOTE: this is set to `nullptr` by default; use one of the sorting functions below to
-   * initialize the array.
-   *
-   * \see #sort_trans_data_selected_first Sorts only by selection state.
-   * \see #sort_trans_data_dist Sorts by selection state and distance.
-   */
-  int *sorted_index_map;
-
-  /**
    * Call the given function for each index in the data. This index can then be
    * used to access the `data`, `data_ext`, and `data_2d` arrays.
    *
-   * If there is a `sorted_index_map` (see above), this will be used. Otherwise
-   * it is assumed that the arrays can be iterated in their natural array order.
+   * Items are always iterated in their natural array order.
    *
    * \param fn: function that's called for each index. The function should
    * return whether to keep looping (true) or break out of the loop (false).
@@ -733,18 +710,9 @@ struct TransDataContainer {
    */
   bool foreach_index(FunctionRef<bool(int)> fn) const
   {
-    if (this->sorted_index_map) {
-      for (const int i : Span(this->sorted_index_map, this->data_len)) {
-        if (!fn(i)) {
-          return false;
-        }
-      }
-    }
-    else {
-      for (const int i : IndexRange(this->data_len)) {
-        if (!fn(i)) {
-          return false;
-        }
+    for (const int i : IndexRange(this->data_len)) {
+      if (!fn(i)) {
+        return false;
       }
     }
     return true;
@@ -760,17 +728,11 @@ struct TransDataContainer {
    */
   void foreach_index_selected(FunctionRef<void(int)> fn) const
   {
-    this->foreach_index([&](const int i) {
-      const bool is_selected = (this->data[i].flag & TD_SELECTED);
-      if (!is_selected) {
-        /* Selected items are sorted first. Either this is trivially true
-         * (proportional editing off, so the only transformed data is the
-         * selected data) or it's handled by `sorted_index_map`. */
-        return false;
+    for (const int i : IndexRange(this->data_len)) {
+      if (this->data[i].flag & TD_SELECTED) {
+        fn(i);
       }
-      fn(i);
-      return true;
-    });
+    }
   }
 };
 
