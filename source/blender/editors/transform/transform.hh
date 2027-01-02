@@ -96,20 +96,9 @@ enum eTContext {
   CTX_NONE = 0,
 
   /* These are similar to TransInfo::data_type. */
-  CTX_CAMERA = (1 << 0),
-  CTX_GPENCIL_STROKES = (1 << 3),
-  CTX_MASK = (1 << 4),
-  CTX_MOVIECLIP = (1 << 5),
-  CTX_OBJECT = (1 << 6),
-  CTX_PAINT_CURVE = (1 << 7),
-  CTX_POSE_BONE = (1 << 8),
 
   CTX_NO_PET = (1 << 11),
   CTX_AUTOCONFIRM = (1 << 12),
-  /** When transforming object's, adjust the object data so it stays in the same place. */
-  CTX_OBMODE_XFORM_OBDATA = (1 << 13),
-  /** Transform object parents without moving their children. */
-  CTX_OBMODE_XFORM_SKIP_CHILDREN = (1 << 14),
   /** Enable edge scrolling in 2D views. */
   CTX_VIEW2D_EDGE_PAN = (1 << 15),
 };
