@@ -666,7 +666,6 @@ void resetTransRestrictions(TransInfo *t);
 void restoreTransObjects(TransInfo *t);
 
 void calculateCenter2D(TransInfo *t);
-void calculateCenterLocal(TransInfo *t, const float center_global[3]);
 
 void calculateCenter(TransInfo *t);
 /**

@@ -102,8 +102,7 @@ void initTransInfo(bContext *C, TransInfo *t, wmOperator *op, const wmEvent *eve
 
   t->mval = mval;
 
-  /* Initialize this mouse variable in advance as it is required by
-   * `transform_convert_frame_side_dir_get` which is called before `initMouseInput`. */
+  /* Initialize mouse input coordinates before `initMouseInput`. */
   t->mouse.imval = mval;
 
   t->mode_info = nullptr;
@@ -388,7 +387,6 @@ void calculateCenter(TransInfo *t)
   if ((t->flag & T_OVERRIDE_CENTER) == 0) {
     calculateCenterBound(t, t->center_global);
   }
-  calculateCenterLocal(t, t->center_global);
 
   calculateCenter2D(t);
 
