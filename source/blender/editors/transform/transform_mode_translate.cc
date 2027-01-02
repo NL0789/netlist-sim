@@ -391,8 +391,6 @@ static void initTranslation(TransInfo *t, wmOperator * /*op*/)
   t->num.unit_type[1] = B_UNIT_NONE;
   t->num.unit_type[2] = B_UNIT_NONE;
 
-  transform_mode_default_modal_orientation_set(t, V3D_ORIENT_GLOBAL);
-
   TranslateCustomData *custom_data = MEM_new_zeroed<TranslateCustomData>(__func__);
   t->custom.mode.data = custom_data;
   t->custom.mode.use_free = true;

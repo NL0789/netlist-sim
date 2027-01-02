@@ -658,13 +658,6 @@ static void drawTransformView(const bContext * /*C*/, ARegion *region, void *arg
     return;
   }
 
-  GPU_line_width(1.0f);
-
-  drawConstraint(t);
-
-  drawPropCircle(t);
-
-
   if (region == t->region && t->mode_info && t->mode_info->draw_fn) {
     t->mode_info->draw_fn(t);
   }
@@ -910,7 +903,6 @@ void transformApply(bContext *C, TransInfo *t)
   t->context = C;
 
   if (t->redraw == TREDRAW_HARD) {
-    selectConstraint(t);
     if (t->mode_info) {
       t->mode_info->transform_fn(t); /* Calls #recalc_data(). */
     }

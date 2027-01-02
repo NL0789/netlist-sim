@@ -219,8 +219,6 @@ enum eTConstraint {
   CON_AXIS0 = 1 << 1,
   CON_AXIS1 = 1 << 2,
   CON_AXIS2 = 1 << 3,
-  CON_SELECT = 1 << 4,
-  CON_USER = 1 << 5,
 };
 ENUM_OPERATORS(eTConstraint)
 
@@ -524,29 +522,12 @@ struct TransCon {
   float pmtx[3][3];
   /** Mode flags of the constraint. */
   eTConstraint mode;
-  void (*drawExtra)(TransInfo *t);
-
-  /* NOTE: if 'tc' is NULL, 'td' must also be NULL.
-   * For constraints that needs to draw differently from the other
-   * uses this instead of the generic draw function. */
-
-  /** Apply function pointer for linear vectorial transformation
-   * The last three parameters are pointers to the in/out/printable vectors. */
+  /** Apply the translation constraint to the global movement vector. */
   void (*applyVec)(const TransInfo *t,
                    const TransDataContainer *tc,
                    const TransData *td,
                    const float in[3],
                    float r_out[3]);
-  /** Apply function pointer for size transformation. */
-  void (*applySize)(const TransInfo *t,
-                    const TransDataContainer *tc,
-                    const TransData *td,
-                    float r_smat[3][3]);
-  /** Apply function pointer for rotation transformation. */
-  void (*applyRot)(const TransInfo *t,
-                   const TransDataContainer *tc,
-                   const TransData *td,
-                   float r_axis[3]);
 };
 
 struct MouseInput {
