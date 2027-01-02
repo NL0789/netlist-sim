@@ -391,13 +391,6 @@ float transform_snap_increment_get(const TransInfo *t)
 /** \name Generic callbacks
  * \{ */
 
-float transform_snap_distance_len_squared_fn(TransInfo * /*t*/,
-                                             const float p1[3],
-                                             const float p2[3])
-{
-  return len_squared_v3v3(p1, p2);
-}
-
 /** \} */
 
 }  // namespace blender::ed::transform

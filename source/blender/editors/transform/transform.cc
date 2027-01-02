@@ -492,9 +492,6 @@ wmOperatorStatus transformEvent(TransInfo *t, wmOperator *op, const wmEvent *eve
   }
 
   /* Per transform event, if present. */
-  if (t->mode_info && t->mode_info->handle_event_fn) {
-    t->redraw |= t->mode_info->handle_event_fn(t, event);
-  }
 
   /* Try to init modal numinput now, if possible. */
   if (!t->redraw && ((event->val == KM_PRESS) || (event->type == EVT_MODAL_MAP)) &&
@@ -593,13 +590,6 @@ void saveTransform(bContext *C, TransInfo *t, wmOperator *op)
     else {
       RNA_property_float_set(op->ptr, prop, t->values_final[0]);
     }
-  }
-
-  /* Shear uses offset internally, but the operator property is angle.
-   * Convert offset to angle before saving. */
-  if (t->mode == TFM_SHEAR) {
-    const float angle_rad = atanf(t->values_final[0]);
-    RNA_float_set(op->ptr, "angle", angle_rad);
   }
 
   /* Save snapping settings. */

@@ -9,16 +9,9 @@
 
 #pragma once
 
-#include "ED_transform.hh"
-
 #include "transform.hh"
-struct TransData;
-struct TransDataContainer;
-struct TransInfo;
 namespace blender {
 
-struct BMVert;
-struct LinkNode;
 struct bContext;
 struct wmOperator;
 struct wmEvent;
@@ -40,25 +33,8 @@ struct TransModeInfo {
    */
   void (*transform_matrix_fn)(TransInfo *, float[4][4]);
 
-  /* Event handler function that determines whether the viewport needs to be redrawn. */
-  enum eRedrawFlag (*handle_event_fn)(TransInfo *, const wmEvent *);
-
-  /**
-   * Get the transform distance between two points (used by Closest snap)
-   *
-   * \note Return value can be anything,
-   * where the smallest absolute value defines what's closest.
-   */
-  float (*snap_distance_fn)(TransInfo *t, const float p1[3], const float p2[3]);
   void (*snap_apply_fn)(TransInfo *, float *);
 
-};
-
-/* Header of #TransDataEdgeSlideVert, #TransDataEdgeSlideEdge. */
-struct TransDataGenericSlideVert {
-  BMVert *v;
-  LinkNode **cd_loop_groups;
-  float co_orig_3d[3];
 };
 
 /* `transform_mode.cc` */

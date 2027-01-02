@@ -43,7 +43,6 @@ blender::eSnapFlag *transform_snap_flag_from_spacetype_ptr(TransInfo *t,
 
 void getSnapPoint(const TransInfo *t, float vec[3]);
 
-float transform_snap_distance_len_squared_fn(TransInfo *t, const float p1[3], const float p2[3]);
 
 }  // namespace ed::transform
 }  // namespace blender
