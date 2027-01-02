@@ -16,6 +16,8 @@ namespace blender {
 /* ******************* Registration Function ********************** */
 
 struct ARegion;
+struct RegionView3D;
+struct Scene;
 struct bContext;
 struct wmGizmoGroupType;
 struct wmKeyConfig;
